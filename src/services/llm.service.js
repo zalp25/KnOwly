@@ -29,8 +29,8 @@ class LLMService {
     try {
       this.client = new GoogleGenAI({ apiKey });
       
-      // Use the configured model name (default: gemini-3.5-flash)
-      this.model = config.get('llm.gemini.model');
+      // GEMINI_MODEL in .env overrides the default from config.js
+      this.model = this.getPrimaryModel();
       this.isInitialized = true;
       
       logger.info('Gemini AI client initialized successfully', {
@@ -816,7 +816,7 @@ class LLMService {
     // Knowledge base content (+ language rule), exactly as for typed chat.
     const knowledge = promptLoader.getSkillPrompt(activeSkill, programmingLanguage);
     if (knowledge) {
-      sections.push(`## База знань${topic ? ` «${topic}»` : ''}\n\n${knowledge}`);
+      sections.push(topic ? `## База знань «${topic}»\n\n${knowledge}` : knowledge);
     }
 
     sections.push(SPEAKER_SOURCES_DIRECTIVE);
@@ -880,7 +880,7 @@ class LLMService {
           const requestPromise = this.client.models.generateContent({
             model: modelName,
             contents: geminiRequest.contents,
-            config: geminiRequest.generationConfig,
+            config: this._requestForModel(geminiRequest, modelName).generationConfig,
             systemInstruction: geminiRequest.systemInstruction
           });
           const result = await Promise.race([requestPromise, timeoutPromise]);
@@ -936,12 +936,16 @@ class LLMService {
             model: modelName
           });
 
-          // For model-unavailable / overloaded / rate-limit errors, move to
-          // the next fallback model immediately instead of burning all retries.
-          const isModelUnavailable = errorInfo.type === 'RATE_LIMIT_ERROR' ||
-            error.message.includes('503') ||
-            error.message.includes('UNAVAILABLE') ||
-            error.message.includes('high demand');
+          // For model-unavailable / overloaded / retired / stalled errors, move
+          // to the next fallback model immediately instead of burning retries.
+          // Model rejected thinkingBudget (e.g. gemini-3.5-flash-lite): retry
+          // the same model right away without it.
+          if (this._learnUnsupportedThinking(error, modelName, geminiRequest)) {
+            attempt--;
+            continue;
+          }
+
+          const isModelUnavailable = this.shouldSwitchModel(error, errorInfo);
 
           if (isModelUnavailable && modelName !== modelsToTry[modelsToTry.length - 1]) {
             logger.info(`Switching to fallback model after ${modelName} unavailable`, {
@@ -1096,10 +1100,14 @@ class LLMService {
             model: modelName
           });
 
-          const isModelUnavailable = errorInfo.type === 'RATE_LIMIT_ERROR' ||
-            error.message.includes('503') ||
-            error.message.includes('UNAVAILABLE') ||
-            error.message.includes('high demand');
+          // Model rejected thinkingBudget (e.g. gemini-3.5-flash-lite): retry
+          // the same model right away without it.
+          if (this._learnUnsupportedThinking(error, modelName, geminiRequest)) {
+            attempt--;
+            continue;
+          }
+
+          const isModelUnavailable = this.shouldSwitchModel(error, errorInfo);
 
           if (isModelUnavailable && modelName !== modelsToTry[modelsToTry.length - 1]) {
             break; // try next fallback model
@@ -1119,11 +1127,65 @@ class LLMService {
     throw lastError || new Error('Gemini streaming request failed');
   }
 
+  /**
+   * Some models (e.g. gemini-3.5-flash-lite) answer 400 INVALID_ARGUMENT to
+   * thinkingConfig.thinkingBudget. Remember them and send requests without it.
+   * Returns true when the model was just learned (caller retries once).
+   */
+  _learnUnsupportedThinking(error, modelName, request) {
+    if (!this.modelsWithoutThinkingBudget) {
+      this.modelsWithoutThinkingBudget = new Set();
+    }
+    const message = (error && error.message) || '';
+    const hasThinking = !!(request && request.generationConfig && request.generationConfig.thinkingConfig);
+    if (hasThinking && /\b400\b/.test(message) && /INVALID_ARGUMENT|invalid argument/i.test(message) &&
+        !this.modelsWithoutThinkingBudget.has(modelName)) {
+      this.modelsWithoutThinkingBudget.add(modelName);
+      logger.info('Model rejects thinkingConfig; retrying without it', { model: modelName });
+      return true;
+    }
+    return false;
+  }
+
+  /** Request adjusted for a specific model (drops unsupported thinkingConfig). */
+  _requestForModel(request, modelName) {
+    if (!this.modelsWithoutThinkingBudget || !this.modelsWithoutThinkingBudget.has(modelName) ||
+        !request.generationConfig || !request.generationConfig.thinkingConfig) {
+      return request;
+    }
+    const { thinkingConfig, ...generationConfig } = request.generationConfig;
+    return { ...request, generationConfig };
+  }
+
+  getPrimaryModel() {
+    const fromEnv = (process.env.GEMINI_MODEL || '').trim();
+    return fromEnv || config.get('llm.gemini.model');
+  }
+
+  /**
+   * Errors where retrying the SAME model is pointless and the next fallback
+   * should be tried right away: overloaded (503/429), retired or unknown
+   * model (404 "no longer available"), or a stalled request (timeout).
+   */
+  shouldSwitchModel(error, errorInfo = null) {
+    const message = (error && error.message) || '';
+    return (errorInfo && errorInfo.type === 'RATE_LIMIT_ERROR') ||
+      /\b(503|429|404)\b/.test(message) ||
+      message.includes('UNAVAILABLE') ||
+      message.includes('high demand') ||
+      message.includes('NOT_FOUND') ||
+      message.includes('no longer available') ||
+      /\b400\b/.test(message) ||
+      /timeout/i.test(message);
+  }
+
   _streamRequestForModel(geminiRequest, modelName, apiKey, onDelta) {
     const https = require('https');
-    const timeout = config.get('llm.gemini.timeout');
+    // Idle timeout between streamed chunks: a healthy stream starts in ~1-3s,
+    // so a shorter limit lets a stalled model fail over quickly.
+    const timeout = config.get('llm.gemini.streamTimeout') || config.get('llm.gemini.timeout');
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse`;
-    const postData = JSON.stringify(geminiRequest);
+    const postData = JSON.stringify(this._requestForModel(geminiRequest, modelName));
     const agent = new https.Agent({ keepAlive: true, maxSockets: 1 });
 
     const options = {
@@ -1518,9 +1580,9 @@ class LLMService {
     this.applyResponseLanguage(geminiRequest);
     const https = require('https');
     const apiKey = config.getApiKey('GEMINI');
-    const primaryModel = config.get('llm.gemini.model');
+    const primaryModel = this.getPrimaryModel();
     const fallbackModels = config.get('llm.gemini.fallbackModels') || [];
-    const modelsToTry = [primaryModel, ...fallbackModels];
+    const modelsToTry = [primaryModel, ...fallbackModels.filter((m) => m !== primaryModel)];
 
     logger.info('Using alternative HTTPS request method', { modelsToTry });
 
@@ -1537,9 +1599,15 @@ class LLMService {
           model: modelName
         });
 
-        const isModelUnavailable = error.message.includes('503') ||
-          error.message.includes('UNAVAILABLE') ||
-          error.message.includes('high demand');
+        if (this._learnUnsupportedThinking(error, modelName, geminiRequest)) {
+          try {
+            return await this._executeAlternativeRequestForModel(geminiRequest, modelName, apiKey);
+          } catch (retryError) {
+            lastError = retryError;
+          }
+        }
+
+        const isModelUnavailable = this.shouldSwitchModel(lastError);
 
         if (!isModelUnavailable && modelName === primaryModel) {
           break;
@@ -1555,7 +1623,7 @@ class LLMService {
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
 
-    const postData = JSON.stringify(geminiRequest);
+    const postData = JSON.stringify(this._requestForModel(geminiRequest, modelName));
 
     const agent = new https.Agent({ keepAlive: true, maxSockets: 1 });
 

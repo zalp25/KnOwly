@@ -40,10 +40,16 @@ class ConfigManager {
 
       llm: {
         gemini: {
+          // Override with GEMINI_MODEL in .env.
           model: 'gemini-3.1-flash-lite',
-          fallbackModels: ['gemini-2.5-flash-lite', 'gemini-3.5-flash'],
+          // Tried in order when the primary is overloaded (503) or stalls.
+          // gemini-2.5-flash-lite was removed: Google retired it (404), and
+          // retrying it added ~6s to every failover.
+          fallbackModels: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'],
           maxRetries: 3,
           timeout: 30000,
+          // Idle timeout for streamed answers (time without any new chunk).
+          streamTimeout: 12000,
           fallbackEnabled: true,
           enableFallbackMethod: true,
           generation: {
