@@ -3,6 +3,7 @@ const fs = require("fs");
 const { fileURLToPath } = require("url");
 const { app, BrowserWindow, globalShortcut, session, ipcMain, desktopCapturer } = require("electron");
 const { SOURCE_LABELS } = require("./src/core/language");
+const { promptLoader, PromptLoader } = require("./prompt-loader");
 
 // ── Resolve a stable .env location ──
 // In packaged builds process.cwd() is unstable and frequently read-only
@@ -113,9 +114,10 @@ class ApplicationController {
   constructor() {
     this.isReady = false;
     this.starting = false;
-    this.activeSkill = "dsa";
-  // Default to C++ so language is enforced from first run
-  this.codingLanguage = "cpp";
+    // Knowledge bases come from ./knowledge/*.md; default = first real one.
+    this.activeSkill = promptLoader.getDefaultSkill();
+    // Default to C++ so language is enforced from first run ("none" disables it)
+    this.codingLanguage = "cpp";
     this.speechAvailable = false;
 
     // Utterance coalescing: VAD emits a transcript per natural pause, but a
@@ -445,6 +447,21 @@ class ApplicationController {
   }
 
   setupServiceEventHandlers() {
+    // A .md file added/removed/renamed in ./knowledge -> update every window.
+    promptLoader.watch();
+    promptLoader.on("skills-changed", (skills) => {
+      const stillExists = skills.some((s) => s.id === this.activeSkill);
+      if (!stillExists) {
+        const resolved = this.setActiveSkill(promptLoader.getDefaultSkill());
+        windowManager.broadcastToAllWindows("skill-updated", { skill: resolved });
+      }
+      logger.info("Knowledge bases changed", { skills: skills.map((s) => s.id) });
+      windowManager.broadcastToAllWindows("skills-changed", {
+        skills,
+        activeSkill: this.activeSkill
+      });
+    });
+
     speechService.on("recording-started", (payload) => {
       windowManager.handleRecordingStarted(payload);
     });
@@ -887,10 +904,16 @@ class ApplicationController {
     });
 
     ipcMain.handle("update-active-skill", (event, skill) => {
-      this.activeSkill = skill;
-      windowManager.broadcastToAllWindows("skill-changed", { skill });
-      return { success: true };
+      const resolved = this.setActiveSkill(skill);
+      windowManager.broadcastToAllWindows("skill-changed", { skill: resolved });
+      return { success: true, skill: resolved };
     });
+
+    // Knowledge bases = ./knowledge/*.md (the list is live).
+    ipcMain.handle("get-skills", () => ({
+      skills: promptLoader.getSkills(),
+      activeSkill: this.activeSkill
+    }));
 
     ipcMain.handle("restart-app-for-stealth", () => {
       // Force restart the app to ensure stealth name changes take effect
@@ -962,8 +985,8 @@ class ApplicationController {
 
     // Handle update skill
     ipcMain.on("update-skill", (event, skill) => {
-      this.activeSkill = skill;
-      windowManager.broadcastToAllWindows("skill-updated", { skill });
+      const resolved = this.setActiveSkill(skill);
+      windowManager.broadcastToAllWindows("skill-updated", { skill: resolved });
     });
 
     // Handle quit app (alternative method)
@@ -1065,18 +1088,27 @@ class ApplicationController {
     // Interactive mode: Right arrow does nothing
   }
 
-  navigateSkill(direction) {
-    const availableSkills = [
-      "dsa",
-    ];
+  /** Programming language for prompts, or null when "None" is selected. */
+  getProgrammingLanguage() {
+    return PromptLoader.normalizeProgrammingLanguage(this.codingLanguage);
+  }
 
-    const currentIndex = availableSkills.indexOf(this.activeSkill);
+  /** Switch knowledge base; unknown names fall back to the default one. */
+  setActiveSkill(skill) {
+    const resolved = promptLoader.normalizeSkillName(skill);
+    this.activeSkill = resolved;
+    sessionManager.setActiveSkill(resolved);
+    return resolved;
+  }
+
+  navigateSkill(direction) {
+    // Live list from ./knowledge/*.md
+    const availableSkills = promptLoader.getAvailableSkills();
+
+    let currentIndex = availableSkills.indexOf(this.activeSkill);
     if (currentIndex === -1) {
-      logger.warn("Current skill not found in available skills", {
-        currentSkill: this.activeSkill,
-        availableSkills,
-      });
-      return;
+      // Active knowledge base was deleted/renamed: start from the beginning.
+      currentIndex = 0;
     }
 
     // Calculate new index with wrapping
@@ -1125,8 +1157,8 @@ class ApplicationController {
       // Use image directly with LLM and active skill; do not send chat messages here
       const sessionHistory = sessionManager.getOptimizedHistory();
 
-      const skillsRequiringProgrammingLanguage = ['dsa'];
-      const needsProgrammingLanguage = skillsRequiringProgrammingLanguage.includes(this.activeSkill);
+      // null when "None" is selected: no programming language is enforced.
+      const programmingLanguage = this.getProgrammingLanguage();
 
       this._responseSeq = (this._responseSeq || 0) + 1;
       const messageId = `img-${Date.now()}-${this._responseSeq}`;
@@ -1140,7 +1172,7 @@ class ApplicationController {
         capture.mimeType || 'image/png',
         this.activeSkill,
         sessionHistory.recent,
-        needsProgrammingLanguage ? this.codingLanguage : null,
+        programmingLanguage,
         (delta) => {
           windowManager.broadcastToAllWindows("transcription-llm-response-chunk", {
             messageId,
@@ -1191,8 +1223,8 @@ class ApplicationController {
       sessionManager.addUserInput(text, 'llm_input');
 
       // Check if current skill needs programming language context
-      const skillsRequiringProgrammingLanguage = ['dsa'];
-      const needsProgrammingLanguage = skillsRequiringProgrammingLanguage.includes(this.activeSkill);
+      // null when "None" is selected: no programming language is enforced.
+      const programmingLanguage = this.getProgrammingLanguage();
 
       this._responseSeq = (this._responseSeq || 0) + 1;
       const messageId = `chat-${Date.now()}-${this._responseSeq}`;
@@ -1206,7 +1238,7 @@ class ApplicationController {
         text,
         this.activeSkill,
         sessionHistory.recent,
-        needsProgrammingLanguage ? this.codingLanguage : null,
+        programmingLanguage,
         (delta) => {
           windowManager.broadcastToAllWindows("transcription-llm-response-chunk", {
             messageId,
@@ -1219,7 +1251,7 @@ class ApplicationController {
       logger.info("LLM processing completed, showing response", {
         responseLength: llmResult.response.length,
         skill: this.activeSkill,
-        programmingLanguage: needsProgrammingLanguage ? this.codingLanguage : 'not applicable',
+        programmingLanguage: programmingLanguage || 'none',
         processingTime: llmResult.metadata.processingTime,
         responsePreview: llmResult.response.substring(0, 200) + "...",
       });
@@ -1372,8 +1404,8 @@ class ApplicationController {
       });
 
       // Check if current skill needs programming language context
-      const skillsRequiringProgrammingLanguage = ['dsa'];
-      const needsProgrammingLanguage = skillsRequiringProgrammingLanguage.includes(this.activeSkill);
+      // null when "None" is selected: no programming language is enforced.
+      const programmingLanguage = this.getProgrammingLanguage();
 
       // Stream the answer progressively to the configured speech target.
       // A unique messageId ties the start/chunk/final events to one bubble so
@@ -1391,7 +1423,7 @@ class ApplicationController {
         cleanText,
         this.activeSkill,
         sessionHistory.recent,
-        needsProgrammingLanguage ? this.codingLanguage : null,
+        programmingLanguage,
         (delta) => {
           this.sendToVoiceResponseWindows("transcription-llm-response-chunk", {
             messageId,
@@ -1422,7 +1454,7 @@ class ApplicationController {
       logger.info("Transcription LLM response completed", {
         responseLength: llmResult.response.length,
         skill: this.activeSkill,
-        programmingLanguage: needsProgrammingLanguage ? this.codingLanguage : 'not applicable',
+        programmingLanguage: programmingLanguage || 'none',
         processingTime: llmResult.metadata.processingTime
       });
 
@@ -1640,7 +1672,8 @@ class ApplicationController {
     // distinguish "unset" from "stale value from a previous load".
     return {
       codingLanguage: this.codingLanguage || "cpp",
-      activeSkill: this.activeSkill || "dsa",
+      activeSkill: this.activeSkill || promptLoader.getDefaultSkill(),
+      skills: promptLoader.getSkills(),
       appIcon: this.appIcon || "terminal",
       selectedIcon: this.appIcon || "terminal",
       windowGap: windowManager.windowGap,
@@ -1673,9 +1706,9 @@ class ApplicationController {
         });
       }
       if (settings.activeSkill) {
-        this.activeSkill = settings.activeSkill;
+        const resolved = this.setActiveSkill(settings.activeSkill);
         windowManager.broadcastToAllWindows("skill-updated", {
-          skill: settings.activeSkill,
+          skill: resolved,
         });
       }
       if (settings.appIcon) {

@@ -31,6 +31,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   formatSessionHistory: () => ipcRenderer.invoke('format-session-history'),
   sendChatMessage: (text) => ipcRenderer.invoke('send-chat-message', text),
   getSkillPrompt: (skillName) => ipcRenderer.invoke('get-skill-prompt', skillName),
+  // Knowledge bases (./knowledge/*.md): { skills: [{id, name}], activeSkill }
+  getSkills: () => ipcRenderer.invoke('get-skills'),
+  onSkillsChanged: (callback) => ipcRenderer.on('skills-changed', callback),
   
   // Gemini LLM configuration
   setGeminiApiKey: (apiKey) => ipcRenderer.invoke('set-gemini-api-key', apiKey),

@@ -10,7 +10,7 @@ class MainWindowUI {
     constructor() {
         this.isInteractive = false;
         this.isHidden = false;
-        this.currentSkill = 'dsa'; // Default, will be updated from settings
+        this.currentSkill = ''; // Loaded from main (knowledge/*.md)
         this.statusDot = null;
         this.skillIndicator = null;
         this.micButton = null;
@@ -23,10 +23,9 @@ class MainWindowUI {
         this._scriptNode = null;
         this._captureInterval = null;
         
-        // Define available skills for navigation
-        this.availableSkills = [
-            'dsa'
-        ];
+        // Knowledge bases for navigation: filled from knowledge/*.md and kept
+        // in sync via 'skills-changed' when files are added/removed.
+        this.availableSkills = [];
         
         this.init();
     }
@@ -73,6 +72,9 @@ class MainWindowUI {
         try {
             if (window.electronAPI && window.electronAPI.getSettings) {
                 const settings = await window.electronAPI.getSettings();
+                if (settings && Array.isArray(settings.skills)) {
+                    this.availableSkills = settings.skills.map((s) => s.id);
+                }
                 if (settings && settings.activeSkill) {
                     this.currentSkill = settings.activeSkill;
                     logger.debug('Loaded current skill from settings', {
@@ -288,17 +290,10 @@ class MainWindowUI {
             }
         });
 
-        // Skill indicator click handler toggles DSA skill
+        // Clicking the knowledge-base indicator cycles to the next one
         this.skillIndicator.addEventListener('click', () => {
             if (!this.isInteractive) return;
-            const newSkill = 'dsa';
-            if (window.electronAPI && window.electronAPI.updateActiveSkill) {
-                window.electronAPI.updateActiveSkill(newSkill).then(() => {
-                    this.handleSkillActivated(newSkill);
-                });
-            } else {
-                this.handleSkillActivated(newSkill);
-            }
+            this.navigateSkill(1);
         });
 
         // Check for required elements (settingsIndicator is optional)
@@ -425,6 +420,18 @@ class MainWindowUI {
                 this.handleInteractionModeChanged(interactive);
             });
 
+            // New/removed .md files in knowledge/ update the list immediately
+            if (window.electronAPI.onSkillsChanged) {
+                window.electronAPI.onSkillsChanged((_event, data) => {
+                    if (!data || !Array.isArray(data.skills)) return;
+                    this.availableSkills = data.skills.map((s) => s.id);
+                    if (data.activeSkill && data.activeSkill !== this.currentSkill) {
+                        this.currentSkill = data.activeSkill;
+                        this.updateSkillIndicator();
+                    }
+                });
+            }
+
             window.electronAPI.onRecordingStarted((_event, options) => {
                 this.handleRecordingStarted(options || {});
             });
@@ -518,19 +525,8 @@ class MainWindowUI {
 
     handleLLMResponse(data) {
         const skill = data.skill || data.metadata?.skill || 'General';
-        const skillNames = {
-            'dsa': 'DSA',
-            'behavioral': 'Behavioral', 
-            'sales': 'Sales',
-            'presentation': 'Presentation',
-            'data-science': 'Data Science',
-            'programming': 'Programming',
-            'devops': 'DevOps',
-            'system-design': 'System Design',
-            'negotiation': 'Negotiation'
-        };
         
-        const displaySkill = skillNames[skill] || skill.toUpperCase();
+        const displaySkill = skill; // = knowledge/<name>.md
         
         logger.info('LLM response received', {
             component: 'MainWindowUI',
@@ -845,17 +841,6 @@ class MainWindowUI {
     }
 
     updateSkillIndicator() {
-        const skillNames = {
-            'dsa': 'DSA',
-            'behavioral': 'Behavioral', 
-            'sales': 'Sales',
-            'presentation': 'Presentation',
-            'data-science': 'Data Science',
-            'programming': 'Programming',
-            'devops': 'DevOps',
-            'system-design': 'System Design',
-            'negotiation': 'Negotiation'
-        };
         
         logger.info('Updating skill indicator', {
             component: 'MainWindowUI',
@@ -868,7 +853,7 @@ class MainWindowUI {
             return;
         }
         
-        const skillName = skillNames[this.currentSkill] || this.currentSkill.toUpperCase();
+        const skillName = this.currentSkill || "—"; // = knowledge/<name>.md
         const skillSpan = this.skillIndicator.querySelector('span');
         
         logger.info('Looking for skill span element', {
@@ -917,11 +902,11 @@ class MainWindowUI {
             return;
         }
         
-        const currentIndex = this.availableSkills.indexOf(this.currentSkill);
-        if (currentIndex === -1) {
-            logger.error('Current skill not found in available skills array');
+        if (this.availableSkills.length === 0) {
             return;
         }
+        // -1 (e.g. the file was just deleted) starts from the first entry.
+        const currentIndex = Math.max(0, this.availableSkills.indexOf(this.currentSkill));
         
         // Calculate new index with wrapping
         let newIndex = currentIndex + direction;
@@ -958,25 +943,14 @@ class MainWindowUI {
     }
 
     showSkillChangeNotification(skill, direction) {
-        const skillNames = {
-            'dsa': 'DSA',
-            'behavioral': 'Behavioral', 
-            'sales': 'Sales',
-            'presentation': 'Presentation',
-            'data-science': 'Data Science',
-            'programming': 'Programming',
-            'devops': 'DevOps',
-            'system-design': 'System Design',
-            'negotiation': 'Negotiation'
-        };
         
-        const displayName = skillNames[skill] || skill.toUpperCase();
+        const displayName = skill;
         const arrow = direction > 0 ? '↓' : '↑';
         
         // Create temporary notification
         const notification = document.createElement('div');
         notification.className = 'skill-change-notification';
-        notification.innerHTML = `${arrow} ${displayName}`;
+        notification.textContent = `${arrow} ${displayName}`;
         notification.style.cssText = `
             position: fixed;
             top: 50%;

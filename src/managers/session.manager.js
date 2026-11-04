@@ -8,52 +8,20 @@ class SessionManager {
     this.compressionEnabled = true;
     this.maxSize = config.get('session.maxMemorySize');
     this.compressionThreshold = config.get('session.compressionThreshold');
-    this.currentSkill = 'dsa'; // Default skill is DSA
+    // Default = first knowledge base in ./knowledge (no skill hardcoded here).
+    this.currentSkill = promptLoader.getDefaultSkill();
     this.isInitialized = false;
-    
+
     this.initializeWithSkillPrompts();
   }
 
   /**
-   * Initialize session memory with all available skill prompts
+   * Knowledge-base prompts are read from ./knowledge/*.md on every request
+   * (see getSkillContext), so nothing is cached in session memory anymore —
+   * that way new/edited .md files apply immediately.
    */
-  async initializeWithSkillPrompts() {
-    if (this.isInitialized) return;
-    
-    try {
-      // Load prompts from the prompt loader
-      promptLoader.loadPrompts();
-      const availableSkills = promptLoader.getAvailableSkills();
-      
-      // Add initial system context for each skill
-      for (const skill of availableSkills) {
-        const skillPrompt = promptLoader.getSkillPrompt(skill);
-        if (skillPrompt) {
-          const event = this.createConversationEvent({
-            role: 'system',
-            content: skillPrompt,
-            skill: skill,
-            action: 'skill_prompt_initialization',
-            metadata: {
-              isInitialization: true,
-              skillName: skill
-            }
-          });
-          this.sessionMemory.push(event);
-        }
-      }
-      
-      this.isInitialized = true;
-      logger.info('Session memory initialized with skill prompts', {
-        skillCount: availableSkills.length,
-        totalEvents: this.sessionMemory.length
-      });
-      
-    } catch (error) {
-      logger.error('Failed to initialize session memory with skill prompts', {
-        error: error.message
-      });
-    }
+  initializeWithSkillPrompts() {
+    this.isInitialized = true;
   }
 
   /**
@@ -231,19 +199,8 @@ class SessionManager {
   getSkillContext(skillName = null, programmingLanguage = null) {
     const targetSkill = skillName || this.currentSkill;
     
-    // Get skill prompt with programming language injection if provided
-    let skillPrompt = null;
-    if (programmingLanguage && promptLoader.requiresProgrammingLanguage(targetSkill)) {
-      // Use prompt loader to get language-enhanced prompt
-      skillPrompt = promptLoader.getSkillPrompt(targetSkill, programmingLanguage);
-    } else {
-      // Find skill prompt from session memory (fallback)
-      const skillPromptEvent = this.sessionMemory.find(event => 
-        event.action === 'skill_prompt_initialization' && 
-        event.skill === targetSkill
-      );
-      skillPrompt = skillPromptEvent?.content || null;
-    }
+    // Live content of knowledge/<skill>.md (+ language rule if one is chosen).
+    const skillPrompt = promptLoader.getSkillPrompt(targetSkill, programmingLanguage);
     
     // Get recent events for this skill
     const skillEvents = this.sessionMemory
@@ -583,7 +540,6 @@ class SessionManager {
     
     logger.info('Session memory cleared', { eventCount });
     
-    // Reinitialize with skill prompts
     this.initializeWithSkillPrompts();
   }
 

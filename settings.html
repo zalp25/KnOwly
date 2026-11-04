@@ -304,6 +304,7 @@
                             <div class="settings-item-description">Select your preferred programming language</div>
                         </div>
                         <select class="input-field" id="codingLanguage">
+                            <option value="none">None (без мови програмування)</option>
                             <option value="cpp">C++</option>
                             <option value="c">C</option>
                             <option value="python">Python</option>
@@ -313,12 +314,11 @@
                     </div>
                     <div class="settings-item">
                         <div>
-                            <div class="settings-item-label">Active Skill</div>
-                            <div class="settings-item-description">Choose your current focus area</div>
+                            <div class="settings-item-label">Knowledge Base</div>
+                            <div class="settings-item-description">Files from the knowledge/ folder (add a .md file to create one)</div>
                         </div>
-                        <select class="input-field" id="activeSkill">
-                            <option value="dsa">Data Structures & Algorithms</option>
-                        </select>
+                        <!-- Filled at runtime from knowledge/*.md -->
+                        <select class="input-field" id="activeSkill"></select>
                     </div>
                 </div>
             </div>

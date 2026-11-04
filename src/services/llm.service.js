@@ -1,7 +1,7 @@
 const { GoogleGenAI } = require('@google/genai');
 const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
-const { promptLoader } = require('../../prompt-loader');
+const { promptLoader, PromptLoader } = require('../../prompt-loader');
 const { RESPONSE_LANGUAGE_DIRECTIVE, SPEAKER_SOURCES_DIRECTIVE } = require('../core/language');
 
 class LLMService {
@@ -117,7 +117,7 @@ class LLMService {
    * For image-based queries, we include the skill prompt (e.g., DSA) as systemInstruction.
    * @param {Buffer} imageBuffer - PNG/JPEG image bytes
    * @param {string} mimeType - e.g., 'image/png' or 'image/jpeg'
-   * @param {string} activeSkill - current skill (e.g. 'dsa')
+   * @param {string} activeSkill - current knowledge base (file name in knowledge/)
    * @param {Array} sessionMemory - optional (not required for image)
    * @param {string|null} programmingLanguage - optional language context for skills that need it
    * @returns {Promise<{response: string, metadata: object}>}
@@ -299,8 +299,11 @@ class LLMService {
   }
 
   formatImageInstruction(activeSkill, programmingLanguage) {
-    const langNote = programmingLanguage ? ` Для коду використовуй лише ${programmingLanguage.toUpperCase()}.` : '';
-    return `Проаналізуй це зображення як задачу з ${activeSkill.toUpperCase()}. Стисло виділи умову і дай найкраще рішення з поясненням українською та фінальним кодом.${langNote}`;
+    const languageTitle = PromptLoader.getLanguageTitle(programmingLanguage);
+    const langNote = languageTitle ? ` Для коду використовуй лише ${languageTitle}.` : '';
+    const topic = promptLoader.getSkillTopic(activeSkill);
+    const task = topic ? ` як задачу з теми ${topic}` : '';
+    return `Проаналізуй це зображення${task}. Стисло виділи умову чи запитання і дай найкращу відповідь з поясненням українською (і фінальним кодом, якщо це задача з програмування).${langNote}`;
   }
 
   async processTextWithSkill(text, activeSkill, sessionMemory = [], programmingLanguage = null) {
@@ -532,10 +535,8 @@ class LLMService {
    */
   enforceProgrammingLanguage(text, programmingLanguage) {
     try {
-      if (!text || !programmingLanguage) return text;
-      const norm = String(programmingLanguage).toLowerCase();
-      const fenceTagMap = { cpp: 'cpp', c: 'c', python: 'python', java: 'java', javascript: 'javascript', js: 'javascript' };
-      const fenceTag = fenceTagMap[norm] || norm || 'text';
+      const fenceTag = PromptLoader.getLanguageFenceTag(programmingLanguage);
+      if (!text || !fenceTag) return text; // "None" = leave code fences alone
 
       // Replace all triple-backtick fences' language token with the selected tag
       const replacedBackticks = text.replace(/```([^\n]*)\n/g, (match, info) => {
@@ -720,7 +721,7 @@ class LLMService {
 
     this.applyGenerationDefaults(request);
 
-  // For chat/transcription messages, DO NOT include the full skill prompt; use only the intelligent filter prompt
+  // Voice prompt already embeds the knowledge base (knowledge/<skill>.md).
   const intelligentPrompt = this.getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage);
   request.systemInstruction = { parts: [{ text: intelligentPrompt }] };
 
@@ -779,66 +780,52 @@ class LLMService {
     return request;
   }
 
+  /**
+   * Voice prompt = generic voice rules + the active knowledge base
+   * (knowledge/<skill>.md, same as typed chat and screenshots) + the
+   * programming-language rule + speaker labels. Nothing skill-specific is
+   * hardcoded here; with "None" there is no topic filter at all.
+   */
   getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage) {
-    let prompt = `# Відповіді на голосові запитання (транскрипція)
+    const topic = promptLoader.getSkillTopic(activeSkill);
 
-Тобі ставлять запитання в режимі ${activeSkill.toUpperCase()}. Твоє завдання — розумно відповідати на запитання чи повідомлення з доречною стислістю.
-Ти — сильний помічник із теми ${activeSkill.toUpperCase()}, який допомагає швидко розібратися в задачі.
-Відповідай по суті, не повторюй запитання і не додавай інформацію, не пов'язану з ${activeSkill}.`;
+    const sections = [`# Відповіді на голосові запитання (транскрипція)
 
-    // Add programming language context if provided
-    if (programmingLanguage) {
-      const lang = String(programmingLanguage).toLowerCase();
-      const languageMap = { cpp: 'C++', c: 'C', python: 'Python', java: 'Java', javascript: 'JavaScript', js: 'JavaScript' };
-      const fenceTagMap = { cpp: 'cpp', c: 'c', python: 'python', java: 'java', javascript: 'javascript', js: 'javascript' };
-      const languageTitle = languageMap[lang] || (lang.charAt(0).toUpperCase() + lang.slice(1));
-      const fenceTag = fenceTagMap[lang] || lang || 'text';
-      prompt += `\n\nКОНТЕКСТ КОДУ: весь код пиши ТІЛЬКИ мовою ${languageTitle}. Усі блоки коду — у потрійних зворотних лапках з тегом мови \`\`\`${fenceTag}\`\`\`. Не додавай інших мов програмування, якщо про це прямо не просять.`;
-    }
+Вхідний текст — транскрипція мовлення. Відповідай по суті, з доречною стислістю, не повторюй запитання.
+Якщо надиктовано умову задачі з програмування без коду — одразу дай повне робоче рішення, не перепитуючи; фінальну реалізацію став у блок коду з тегом мови.
+Транскрипція може містити помилки розпізнавання — розумій зміст за контекстом.`];
 
-    prompt += `
+    if (topic) {
+      sections.push(`## Тема: ${topic}
 
-## Правила відповіді
+### Якщо це побутова розмова, привітання або НЕ стосується теми «${topic}»:
+- Відповідай коротко: "Слухаю. Постав запитання з теми ${topic}."
 
-### Якщо транскрипція — це побутова розмова, привітання або НЕ стосується ${activeSkill}:
-- Відповідай коротко: "Слухаю. Постав запитання з теми ${activeSkill}."
-- Або схожим коротким підтвердженням: "Я тут, яке в тебе запитання з ${activeSkill}?"
-
-### Якщо транскрипція СТОСУЄТЬСЯ ${activeSkill} або це уточнювальне запитання:
-- Дай повну, детальну відповідь
-- Використовуй списки, приклади та пояснення
-- Зосередься на практичних висновках і повних відповідях
+### Якщо це стосується теми «${topic}» або це уточнення до попередньої відповіді:
+- Дай повну, детальну відповідь: списки, приклади, пояснення
 - Не обрізай і не скорочуй відповідь
 
-### Приклади побутових/нерелевантних повідомлень:
-- "Привіт", "Як справи?"
-- "Яка сьогодні погода?"
-- "Я просто перевіряю, чи працює"
-- Випадкові розмови, не пов'язані з ${activeSkill}
+Приклади нерелевантного: "Привіт", "Як справи?", "Я просто перевіряю, чи працює".`);
+    } else {
+      sections.push(`### Якщо це лише привітання чи перевірка мікрофона ("Привіт", "Перевірка"):
+- Відповідай коротко: "Слухаю."
+### Інакше:
+- Дай повну, корисну відповідь на запитання.`);
+    }
 
-### Приклади релевантних повідомлень:
-- Справжні запитання про поняття ${activeSkill}
-- Уточнення до попередніх відповідей
-- Прохання пояснити тему з ${activeSkill}
-- Прохання розв'язати задачу з ${activeSkill}
+    // Knowledge base content (+ language rule), exactly as for typed chat.
+    const knowledge = promptLoader.getSkillPrompt(activeSkill, programmingLanguage);
+    if (knowledge) {
+      sections.push(`## База знань${topic ? ` «${topic}»` : ''}\n\n${knowledge}`);
+    }
 
-## Формат відповіді:
-- Відповіді детальні
-- Структуруй відповіді списками
-- Будь доброзичливим і корисним
-- Тримайся теми ${activeSkill}
-
-Якщо користувач надиктував умову задачі з програмування чи DSA без коду — одразу дай повне робоче рішення обраною мовою програмування, не перепитуючи. Фінальну реалізацію завжди став у блок коду з правильним тегом мови.
-
-Пам'ятай: розумно фільтруй — детально відповідай лише тоді, коли користувачеві справді потрібна допомога з ${activeSkill}. Транскрипція може містити помилки розпізнавання — розумій зміст за контекстом.
-
-${SPEAKER_SOURCES_DIRECTIVE}`;
-
-    return prompt;
+    sections.push(SPEAKER_SOURCES_DIRECTIVE);
+    return sections.join('\n\n');
   }
 
   formatUserMessage(text, activeSkill) {
-    return `Контекст: запит у режимі ${activeSkill.toUpperCase()}\n\nТекст для аналізу:\n${text}`;
+    const topic = promptLoader.getSkillTopic(activeSkill);
+    return topic ? `Контекст: запит у режимі ${topic}\n\nТекст для аналізу:\n${text}` : text;
   }
 
   /**
@@ -1346,14 +1333,8 @@ ${SPEAKER_SOURCES_DIRECTIVE}`;
   generateFallbackResponse(text, activeSkill) {
     logger.info('Generating fallback response', { activeSkill });
 
-    const fallbackResponses = {
-      'dsa': 'Схоже на задачу з алгоритмів і структур даних. Розбий її на менші частини та визнач, який алгоритм або структура даних тут підходить. (AI зараз недоступний — перевір підключення та API-ключ Gemini.)',
-      'system-design': 'Для задачі з проєктування систем зважай на масштабованість, надійність і компроміси між архітектурними підходами. (AI зараз недоступний.)',
-      'programming': 'Схоже на задачу з програмування. Зосередься на вимогах, граничних випадках і оптимальній часовій/просторовій складності. (AI зараз недоступний.)',
-      'default': 'AI зараз недоступний. Перевір, чи правильно налаштований API-ключ Gemini, і спробуй ще раз.'
-    };
-
-    const response = fallbackResponses[activeSkill] || fallbackResponses.default;
+    // Skill-agnostic: knowledge bases live in knowledge/*.md, not in code.
+    const response = 'AI зараз недоступний. Перевір підключення до інтернету та API-ключ Gemini і спробуй ще раз.';
     
     return {
       response,
@@ -1369,36 +1350,15 @@ ${SPEAKER_SOURCES_DIRECTIVE}`;
   generateIntelligentFallbackResponse(text, activeSkill) {
     logger.info('Generating intelligent fallback response for transcription', { activeSkill });
 
-    // Simple heuristic to determine if message seems skill-related
-    const skillKeywords = {
-      'dsa': ['algorithm', 'data structure', 'array', 'tree', 'graph', 'sort', 'search', 'complexity', 'big o',
-        'алгоритм', 'структур', 'масив', 'дерев', 'граф', 'сортув', 'пошук', 'складніст', 'задач'],
-      'programming': ['code', 'function', 'variable', 'class', 'method', 'bug', 'debug', 'syntax',
-        'код', 'функці', 'змінн', 'клас', 'метод', 'баг', 'помилк', 'синтаксис'],
-      'system-design': ['scalability', 'database', 'architecture', 'microservice', 'load balancer', 'cache'],
-      'behavioral': ['interview', 'experience', 'situation', 'leadership', 'conflict', 'team'],
-      'sales': ['customer', 'deal', 'negotiation', 'price', 'revenue', 'prospect'],
-      'presentation': ['slide', 'audience', 'public speaking', 'presentation', 'nervous'],
-      'data-science': ['data', 'model', 'machine learning', 'statistics', 'analytics', 'python', 'pandas'],
-      'devops': ['deployment', 'ci/cd', 'docker', 'kubernetes', 'infrastructure', 'monitoring'],
-      'negotiation': ['negotiate', 'compromise', 'agreement', 'terms', 'conflict resolution']
-    };
-
+    // Skill-agnostic heuristic: does this look like a question at all?
     const textLower = text.toLowerCase();
-    const relevantKeywords = skillKeywords[activeSkill] || [];
-    const hasRelevantKeywords = relevantKeywords.some(keyword => textLower.includes(keyword));
-    
-    // Check for question indicators
     const questionIndicators = ['how', 'what', 'why', 'when', 'where', 'can you', 'could you', 'should i', '?',
       'як ', 'що ', 'чому', 'коли', 'де ', 'чи ', 'можеш', 'поясни', 'розв\'яж', 'напиши'];
     const seemsLikeQuestion = questionIndicators.some(indicator => textLower.includes(indicator));
 
-    let response;
-    if (hasRelevantKeywords || seemsLikeQuestion) {
-      response = `Зараз не вдається обробити запит, але схоже на запитання з ${activeSkill}. Спробуй переформулювати або уточнити, з чим саме потрібна допомога.`;
-    } else {
-      response = `Слухаю. Постав запитання з теми ${activeSkill}.`;
-    }
+    const response = seemsLikeQuestion
+      ? 'Зараз не вдається обробити запит (AI недоступний). Перевір підключення та API-ключ Gemini і спробуй ще раз.'
+      : 'Слухаю. Постав своє запитання.';
     
     return {
       response,

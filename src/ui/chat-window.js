@@ -293,32 +293,20 @@ class ChatWindowUI {
             if (skillPrompt) {
                 // Extract the title/first line for display
                 const lines = skillPrompt.split('\n').filter(line => line.trim());
-                const title = lines.find(line => line.startsWith('#')) || `# ${skillName.toUpperCase()} Mode`;
+                const title = lines.find(line => line.startsWith('#')) || `# ${skillName}`;
                 const cleanTitle = title.replace(/^#+\s*/, '').trim();
                 
                 // Show a brief activation message with the skill title
-                const icons = {
-                    'dsa': '🧠',
-                    'behavioral': '💼', 
-                    'sales': '💰',
-                    'presentation': '🎤',
-                    'data-science': '📊',
-                    'programming': '💻',
-                    'devops': '🚀',
-                    'system-design': '🏗️',
-                    'negotiation': '🤝'
-                };
-                
-                const icon = icons[skillName] || '🎯';
+                const icon = "📘"; // knowledge base from knowledge/<name>.md
                 this.addMessage(`${icon} ${cleanTitle} - Ready to help!`, 'system');
             } else {
                 // Fallback if prompt not found
-                this.addMessage(`🎯 ${skillName.toUpperCase()} Mode: Ready to help!`, 'system');
+                this.addMessage(`📘 ${skillName}: Ready to help!`, 'system');
             }
         } catch (error) {
             logger.error('Failed to load skill prompt', { skill: skillName, error: error.message });
             // Fallback message
-            this.addMessage(`🎯 ${skillName.toUpperCase()} Mode: Ready to help!`, 'system');
+            this.addMessage(`📘 ${skillName}: Ready to help!`, 'system');
         }
         
         logger.info('Skill activated in chat', { skill: skillName });

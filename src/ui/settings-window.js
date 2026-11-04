@@ -22,6 +22,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeSkillSelect = document.getElementById('activeSkill');
     const iconGrid = document.getElementById('iconGrid');
 
+    // Knowledge bases come from knowledge/*.md; rebuild the <select> from the list.
+    const populateSkills = (skills, selected) => {
+        if (!activeSkillSelect || !Array.isArray(skills)) return;
+        const keep = selected || activeSkillSelect.value;
+        activeSkillSelect.innerHTML = '';
+        skills.forEach(({ id, name }) => {
+            const option = document.createElement('option');
+            option.value = id;
+            option.textContent = name;
+            activeSkillSelect.appendChild(option);
+        });
+        if (keep && skills.some((s) => s.id === keep)) {
+            activeSkillSelect.value = keep;
+        }
+    };
+
+    if (window.electronAPI && window.electronAPI.onSkillsChanged) {
+        window.electronAPI.onSkillsChanged((_event, data) => {
+            if (data) populateSkills(data.skills, data.activeSkill);
+        });
+    }
+
     // Check if window.api exists
     if (!window.api) {
         console.error('window.api not available');
@@ -95,7 +117,11 @@ document.addEventListener('DOMContentLoaded', () => {
             codingLanguageSelect.value = settings.codingLanguage || 'cpp';
         }
 
-        if (settings.activeSkill && activeSkillSelect) activeSkillSelect.value = settings.activeSkill;
+        if (Array.isArray(settings.skills)) {
+            populateSkills(settings.skills, settings.activeSkill);
+        } else if (settings.activeSkill && activeSkillSelect) {
+            activeSkillSelect.value = settings.activeSkill;
+        }
 
         // Handle icon selection
         const selectedIcon = settings.selectedIcon || settings.appIcon;
