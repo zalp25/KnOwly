@@ -1183,7 +1183,8 @@
         // Listen for speech errors
         whysperAPI.onSpeechError((event, data) => {
           if (data && data.error) {
-            addMessage(`Error in recognizing speech`, 'error');
+            const reason = typeof data.error === 'string' ? data.error : '';
+            addMessage(reason ? `Error in recognizing speech: ${reason}` : `Error in recognizing speech`, 'error');
             handleRecordingStopped();
           }
         });

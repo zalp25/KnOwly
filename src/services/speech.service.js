@@ -647,7 +647,13 @@ class SpeechService extends EventEmitter {
 
       if (e.reason === sdk.CancellationReason.Error) {
         const details = e.errorDetails || '';
-        if (details.includes('1006')) {
+        // Auth failures also arrive as WebSocket code 1006, so check the HTTP
+        // status first; otherwise a wrong key/region looks like a network issue.
+        if (/\b401\b/.test(details)) {
+          this.emit('error', 'Azure відхилив ключ (401): ключ не підходить до регіону AZURE_SPEECH_REGION або належить іншому ресурсу.');
+        } else if (/\b403\b/.test(details)) {
+          this.emit('error', 'Azure заборонив доступ (403): перевірте підписку/квоту ресурсу Speech.');
+        } else if (details.includes('1006')) {
           this.emit('error', 'Network connection failed. Please check your internet connection.');
         } else if (details.includes('InvalidServiceCredentials')) {
           this.emit('error', 'Invalid Azure Speech credentials. Please check AZURE_SPEECH_KEY and AZURE_SPEECH_REGION.');
