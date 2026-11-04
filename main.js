@@ -1093,6 +1093,33 @@ class ApplicationController {
     return PromptLoader.normalizeProgrammingLanguage(this.codingLanguage);
   }
 
+  /**
+   * Tell the model, inside the conversation history, that the programming
+   * language setting changed. The system prompt alone isn't enough: with old
+   * C++ answers in the history the model keeps writing C++ (verified against
+   * the real API); this note makes it drop that inertia.
+   */
+  noteLanguageChangeInHistory(newLanguage) {
+    const hasConversation = sessionManager.getConversationHistory(50)
+      .some((event) => event.role === "model");
+    if (!hasConversation) {
+      return; // nothing to override yet
+    }
+    const label = PromptLoader.getLanguageTitle(newLanguage) || "не задана";
+    sessionManager.addConversationEvent({
+      role: "user",
+      content: `[Системна примітка: користувач змінив налаштування мови програмування — тепер «${label}». Код у попередніх відповідях був іншою мовою лише через старе налаштування.]`,
+      action: "language_setting_change",
+      metadata: { programmingLanguage: newLanguage || "none" }
+    });
+    sessionManager.addConversationEvent({
+      role: "model",
+      content: "Зрозумів.",
+      action: "language_setting_ack",
+      metadata: {}
+    });
+  }
+
   /** Switch knowledge base; unknown names fall back to the default one. */
   setActiveSkill(skill) {
     const resolved = promptLoader.normalizeSkillName(skill);
@@ -1700,7 +1727,12 @@ class ApplicationController {
     try {
       // ── In-memory updates + window broadcasts ──
       if (settings.codingLanguage) {
+        const previousLanguage = this.getProgrammingLanguage();
         this.codingLanguage = settings.codingLanguage;
+        const newLanguage = this.getProgrammingLanguage();
+        if (previousLanguage !== newLanguage) {
+          this.noteLanguageChangeInHistory(newLanguage);
+        }
         windowManager.broadcastToAllWindows("coding-language-changed", {
           language: settings.codingLanguage,
         });

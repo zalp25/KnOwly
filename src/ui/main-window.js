@@ -290,11 +290,28 @@ class MainWindowUI {
             }
         });
 
-        // Clicking the knowledge-base indicator cycles to the next one
-        this.skillIndicator.addEventListener('click', () => {
-            if (!this.isInteractive) return;
-            this.navigateSkill(1);
-        });
+        // Knowledge-base dropdown (options = knowledge/*.md)
+        this.skillSelect = document.getElementById('skillSelect');
+        if (this.skillSelect) {
+            this.skillSelect.addEventListener('change', (e) => {
+                const skill = e.target.value;
+                this.currentSkill = skill;
+                if (window.electronAPI && window.electronAPI.updateActiveSkill) {
+                    window.electronAPI.updateActiveSkill(skill).then((result) => {
+                        if (result && result.skill && result.skill !== this.currentSkill) {
+                            this.currentSkill = result.skill;
+                            this.updateSkillIndicator();
+                        }
+                    }).catch((error) => {
+                        logger.error('Failed to switch knowledge base', {
+                            component: 'MainWindowUI',
+                            error: error.message
+                        });
+                    });
+                }
+                this.resizeToCommandTab();
+            });
+        }
 
         // Check for required elements (settingsIndicator is optional)
         if (this.settingsIndicator) {
@@ -425,10 +442,10 @@ class MainWindowUI {
                 window.electronAPI.onSkillsChanged((_event, data) => {
                     if (!data || !Array.isArray(data.skills)) return;
                     this.availableSkills = data.skills.map((s) => s.id);
-                    if (data.activeSkill && data.activeSkill !== this.currentSkill) {
+                    if (data.activeSkill) {
                         this.currentSkill = data.activeSkill;
-                        this.updateSkillIndicator();
                     }
+                    this.updateSkillIndicator(); // refresh dropdown options
                 });
             }
 
@@ -854,35 +871,49 @@ class MainWindowUI {
         }
         
         const skillName = this.currentSkill || "—"; // = knowledge/<name>.md
-        const skillSpan = this.skillIndicator.querySelector('span');
-        
-        logger.info('Looking for skill span element', {
-            component: 'MainWindowUI',
-            spanExists: !!skillSpan,
-            skillName: skillName
-        });
-        
-        if (skillSpan) {
-            const oldText = skillSpan.textContent;
-            skillSpan.textContent = skillName;
-                        
-            const tooltip = this.isInteractive ? 
-                `${skillName} - Use ⌘↑/↓ to navigate skills` : 
-                `${skillName} - Enable interactive mode (Alt+A) to navigate`;
-            this.skillIndicator.title = tooltip;
-            
-            // Add visual feedback for skill change
-            this.animateSkillChange();
-            
-            logger.info('Skill indicator updated successfully', {
-                component: 'MainWindowUI',
-                oldText: oldText,
-                newText: skillName,
-                interactive: this.isInteractive
-            });
-        } else {
-            logger.error('Skill span element not found within skill indicator!');
+        const select = this.skillSelect || this.skillIndicator.querySelector('select');
+        if (!select) {
+            logger.error('Knowledge-base dropdown not found!');
+            return;
         }
+
+        // Rebuild options only when the list changed (keeps the dropdown stable).
+        const wanted = this.availableSkills.length ? this.availableSkills : (this.currentSkill ? [this.currentSkill] : []);
+        const existing = Array.from(select.options).map((o) => o.value);
+        if (existing.join('\n') !== wanted.join('\n')) {
+            select.innerHTML = '';
+            wanted.forEach((id) => {
+                const option = document.createElement('option');
+                option.value = id;
+                option.textContent = id;
+                select.appendChild(option);
+            });
+        }
+
+        const previous = select.value;
+        if (this.currentSkill && wanted.includes(this.currentSkill)) {
+            select.value = this.currentSkill;
+        }
+
+        this.skillIndicator.title = this.isInteractive
+            ? `${skillName} — база знань (Ctrl+↑/↓ або вибір у списку)`
+            : `${skillName} — увімкни інтерактивний режим (Alt+A), щоб змінити`;
+
+        if (previous !== select.value) {
+            this.animateSkillChange();
+            this.resizeToCommandTab();
+        }
+    }
+
+    /** Fit the overlay window to the command bar (e.g. after a longer name). */
+    resizeToCommandTab() {
+        setTimeout(() => {
+            const commandTab = document.querySelector('.command-tab');
+            if (commandTab && window.electronAPI && window.electronAPI.resizeWindow) {
+                const rect = commandTab.getBoundingClientRect();
+                window.electronAPI.resizeWindow(Math.ceil(rect.width), Math.ceil(rect.height));
+            }
+        }, 50);
     }
 
     animateSkillChange() {

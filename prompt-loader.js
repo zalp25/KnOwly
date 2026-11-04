@@ -20,7 +20,11 @@ const NONE_SKILL = 'None';
 // "none" in the language selector means: don't force any programming language.
 const NO_LANGUAGE_VALUES = new Set(['', 'none', 'null', 'off']);
 
-const LANGUAGE_TITLES = { cpp: 'C++', c: 'C', python: 'Python', java: 'Java', javascript: 'JavaScript', js: 'JavaScript' };
+const NO_LANGUAGE_RULE = `## Мова програмування: не задана
+- Користувач не обрав мову програмування. Якщо мову названо в запиті або вона видна з умови/шаблону коду — використовуй її.
+- Інакше обирай мову, найдоречнішу для задачі, і не продовжуй автоматично мову з попередніх відповідей у цій розмові — налаштування мови могло змінитися.`;
+
+const LANGUAGE_TITLES ={ cpp: 'C++', c: 'C', python: 'Python', java: 'Java', javascript: 'JavaScript', js: 'JavaScript' };
 const LANGUAGE_FENCE_TAGS = { cpp: 'cpp', c: 'c', python: 'python', java: 'java', javascript: 'javascript', js: 'javascript' };
 
 class PromptLoader extends EventEmitter {
@@ -125,6 +129,11 @@ class PromptLoader extends EventEmitter {
     const language = PromptLoader.normalizeProgrammingLanguage(programmingLanguage);
     if (language) {
       prompt = this.injectProgrammingLanguage(prompt, language);
+    } else {
+      // Without this, the model keeps writing the language of its earlier
+      // answers (e.g. C++ from before "None" was selected), even with the
+      // empty "None" knowledge base.
+      prompt = prompt ? `${prompt}\n\n${NO_LANGUAGE_RULE}` : NO_LANGUAGE_RULE;
     }
     prompt = prompt.trim();
     return prompt.length ? prompt : null;
