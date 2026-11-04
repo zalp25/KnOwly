@@ -387,6 +387,7 @@ const { EventEmitter } = require('events');
 const logger = require('../core/logger').createServiceLogger('SPEECH');
 const config = require('../core/config');
 const WhisperWorkerService = require('./whisper-worker.service');
+const SystemAudioChannel = require('./system-audio-channel');
 
 let sdk = null;
 try {
@@ -429,6 +430,9 @@ class SpeechService extends EventEmitter {
     this.isProcessingAudio = false;
     this.manualStopRequested = false;
     this._resetVadState();
+    // Desktop/system sound ("the other person"). Must exist before
+    // initializeClient(), which calls _cleanup().
+    this.systemChannel = new SystemAudioChannel(this);
 
     this.initializeClient();
   }
@@ -611,13 +615,13 @@ class SpeechService extends EventEmitter {
 
     // Emit only once the push stream exists, so the renderer starts sending
     // audio into a ready pipeline (and doesn't start at all on failure).
-    this.emit('recording-started');
+    this.emit('recording-started', this._recordingStartedPayload());
     this.emit('status', 'Azure recording started');
 
     this.recognizer.recognizing = (s, e) => {
       try {
         if (e.result.reason === sdk.ResultReason.RecognizingSpeech) {
-          this.emit('interim-transcription', e.result.text);
+          this.emit('interim-transcription', e.result.text, { source: 'mic' });
         }
       } catch (error) {
         logger.error('Error in recognizing handler', { error: error.message });
@@ -627,7 +631,7 @@ class SpeechService extends EventEmitter {
     this.recognizer.recognized = (s, e) => {
       try {
         if (e.result.reason === sdk.ResultReason.RecognizedSpeech && e.result.text && e.result.text.trim()) {
-          this.emit('transcription', e.result.text);
+          this.emit('transcription', e.result.text, { source: 'mic' });
         }
       } catch (error) {
         logger.error('Error in recognized handler', { error: error.message });
@@ -698,7 +702,7 @@ class SpeechService extends EventEmitter {
     this.pendingFinal = false;
     this.manualStopRequested = false;
     this._resetVadState();
-    this.emit('recording-started');
+    this.emit('recording-started', this._recordingStartedPayload());
     this.emit('status', 'Local Whisper recording started');
 
     if (this.whisperWorker.isConfigured()) {
@@ -800,7 +804,7 @@ class SpeechService extends EventEmitter {
    * Receive raw 16kHz mono 16-bit PCM audio from the renderer and add it to
    * the current Whisper segment buffer.
    */
-  handleAudioChunkFromRenderer(chunk) {
+  handleAudioChunkFromRenderer(chunk, source = 'mic') {
     if (!this.isRecording || !this.useRendererCapture) {
       return;
     }
@@ -808,6 +812,12 @@ class SpeechService extends EventEmitter {
       return;
     }
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    if (source === 'system') {
+      if (this.isSystemAudioCaptureEnabled()) {
+        this.systemChannel.write(buffer);
+      }
+      return;
+    }
     if (this.provider === 'azure') {
       // Same routing as native capture: write into the Azure push stream.
       this._handleAudioChunk(buffer);
@@ -977,6 +987,9 @@ class SpeechService extends EventEmitter {
     });
 
     if (this.provider === 'azure' && this.recognizer) {
+      this.systemChannel.finalize().catch((error) => {
+        logger.error('Failed to stop system-audio channel', { error: error.message });
+      });
       try {
         this.recognizer.stopContinuousRecognitionAsync(
           () => {
@@ -1021,7 +1034,17 @@ class SpeechService extends EventEmitter {
     }
 
     try {
-      await this._flushWhisperSegment({ final: true });
+      // Flush both sources; a system-audio failure must not lose the mic text.
+      const [micResult, systemResult] = await Promise.allSettled([
+        this._flushWhisperSegment({ final: true }),
+        this.systemChannel.finalize()
+      ]);
+      if (systemResult.status === 'rejected') {
+        logger.error('Final system-audio transcription failed', { error: systemResult.reason?.message });
+      }
+      if (micResult.status === 'rejected') {
+        throw micResult.reason;
+      }
     } catch (error) {
       logger.error('Final Whisper transcription failed', { error: error.message });
       this.emit('error', `Whisper transcription failed: ${error.message}`);
@@ -1032,6 +1055,9 @@ class SpeechService extends EventEmitter {
       if (!captureAlreadyStopped) {
         this.emit('recording-stopped');
       }
+      // All transcripts of this session have been emitted (manual mode waits
+      // for this so mic + system text become ONE request, not two).
+      this.emit('transcription-complete');
       this.emit('status', 'Recording stopped');
     }
   }
@@ -1096,6 +1122,29 @@ class SpeechService extends EventEmitter {
     this._resetVadState();
     this._audioDataLogged = false;
     this.useRendererCapture = false;
+    if (this.systemChannel) {
+      this.systemChannel.close();
+    }
+  }
+
+  /**
+   * Whether desktop/system sound should be captured as a second source.
+   * Windows only: Electron's getDisplayMedia 'loopback' audio is unsupported
+   * elsewhere in this Electron version. Disable with CAPTURE_SYSTEM_AUDIO=false.
+   */
+  isSystemAudioCaptureEnabled() {
+    if (process.platform !== 'win32') {
+      return false;
+    }
+    const raw = this._getSetting('captureSystemAudio') ?? process.env.CAPTURE_SYSTEM_AUDIO ?? config.get('speech.captureSystemAudio');
+    if (raw === undefined || raw === null || raw === '') {
+      return true;
+    }
+    return !['false', '0', 'no', 'off'].includes(String(raw).trim().toLowerCase());
+  }
+
+  _recordingStartedPayload() {
+    return { captureSystemAudio: this.isSystemAudioCaptureEnabled() };
   }
 
   async recognizeFromFile(audioFilePath) {
@@ -1859,7 +1908,7 @@ class SpeechService extends EventEmitter {
       const transcript = await this._transcribeWhisperBuffer(audioBuffer);
       const clean = transcript ? transcript.trim() : '';
       if (clean && !this._isHallucinatedTranscript(clean)) {
-        this.emit('transcription', clean);
+        this.emit('transcription', clean, { source: 'mic' });
       } else if (clean) {
         logger.debug('Dropped likely Whisper silence hallucination', { transcript: clean });
       }

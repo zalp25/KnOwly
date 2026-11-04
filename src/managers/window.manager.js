@@ -1792,11 +1792,12 @@ class WindowManager {
     }
   }
 
-  handleRecordingStarted() {
+  handleRecordingStarted(payload = {}) {
     this.isRecording = true;
     this.showChatWindow();
-    // Notify all windows about recording state
-    this.broadcastToAllWindows('recording-started');
+    // Notify all windows about recording state (payload carries capture
+    // options, e.g. whether to also capture system sound).
+    this.broadcastToAllWindows('recording-started', payload);
     logger.debug('Recording started, chat window shown');
   }
 

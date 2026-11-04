@@ -2,7 +2,7 @@ const { GoogleGenAI } = require('@google/genai');
 const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
 const { promptLoader } = require('../../prompt-loader');
-const { RESPONSE_LANGUAGE_DIRECTIVE } = require('../core/language');
+const { RESPONSE_LANGUAGE_DIRECTIVE, SPEAKER_SOURCES_DIRECTIVE } = require('../core/language');
 
 class LLMService {
   constructor() {
@@ -830,7 +830,9 @@ class LLMService {
 
 Якщо користувач надиктував умову задачі з програмування чи DSA без коду — одразу дай повне робоче рішення обраною мовою програмування, не перепитуючи. Фінальну реалізацію завжди став у блок коду з правильним тегом мови.
 
-Пам'ятай: розумно фільтруй — детально відповідай лише тоді, коли користувачеві справді потрібна допомога з ${activeSkill}. Транскрипція може містити помилки розпізнавання — розумій зміст за контекстом.`;
+Пам'ятай: розумно фільтруй — детально відповідай лише тоді, коли користувачеві справді потрібна допомога з ${activeSkill}. Транскрипція може містити помилки розпізнавання — розумій зміст за контекстом.
+
+${SPEAKER_SOURCES_DIRECTIVE}`;
 
     return prompt;
   }

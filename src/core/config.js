@@ -58,6 +58,10 @@ class ConfigManager {
 
       speech: {
         provider: 'azure',
+        // Also capture desktop/system sound (the other person in a call, a
+        // lecture video...) as a separate, labelled source. Windows only.
+        // Override with CAPTURE_SYSTEM_AUDIO=false.
+        captureSystemAudio: true,
         azure: {
           language: 'uk-UA',
           enableDictation: true,

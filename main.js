@@ -1,7 +1,8 @@
 const path = require("path");
 const fs = require("fs");
 const { fileURLToPath } = require("url");
-const { app, BrowserWindow, globalShortcut, session, ipcMain } = require("electron");
+const { app, BrowserWindow, globalShortcut, session, ipcMain, desktopCapturer } = require("electron");
+const { SOURCE_LABELS } = require("./src/core/language");
 
 // ── Resolve a stable .env location ──
 // In packaged builds process.cwd() is unstable and frequently read-only
@@ -338,8 +339,11 @@ class ApplicationController {
       if (!webContents || webContents.isDestroyed()) {
         return false;
       }
+      return isTrustedAppUrl(webContents.getURL());
+    };
+    const isTrustedAppUrl = (url) => {
       try {
-        const pagePath = path.resolve(fileURLToPath(webContents.getURL()));
+        const pagePath = path.resolve(fileURLToPath(url));
         const appRoot = path.resolve(__dirname);
         const normalizeForComparison = (value) => process.platform === "win32"
           ? value.toLowerCase()
@@ -386,6 +390,30 @@ class ApplicationController {
         callback(granted);
       }
     );
+
+    // System/desktop sound capture: the renderer calls getDisplayMedia() and
+    // we answer with Windows loopback audio (everything the PC plays). A video
+    // source is mandatory for getDisplayMedia; the renderer stops that video
+    // track immediately and only keeps the audio. Only our own pages may ask.
+    appSession.setDisplayMediaRequestHandler((request, callback) => {
+      const frameUrl = request && request.frame ? request.frame.url : "";
+      if (process.platform !== "win32" || !request.audioRequested || !isTrustedAppUrl(frameUrl)) {
+        callback({});
+        return;
+      }
+      desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } })
+        .then((sources) => {
+          if (!sources.length) {
+            callback({});
+            return;
+          }
+          callback({ video: sources[0], audio: "loopback" });
+        })
+        .catch((error) => {
+          logger.warn("System audio capture request failed", { error: error.message });
+          callback({});
+        });
+    });
   }
 
   setupGlobalShortcuts() {
@@ -417,21 +445,30 @@ class ApplicationController {
   }
 
   setupServiceEventHandlers() {
-    speechService.on("recording-started", () => {
-      windowManager.handleRecordingStarted();
+    speechService.on("recording-started", (payload) => {
+      windowManager.handleRecordingStarted(payload);
     });
 
     speechService.on("recording-stopped", () => {
       windowManager.handleRecordingStopped();
     });
 
-    speechService.on("transcription", (text) => {
-      this.handleTranscriptionFragment(text);
+    speechService.on("transcription", (text, meta) => {
+      this.handleTranscriptionFragment(text, meta && meta.source);
     });
 
-    speechService.on("interim-transcription", (text) => {
+    // Manual (push-to-talk) mode: mic + system transcripts arrive after stop;
+    // answer once, after both are in.
+    speechService.on("transcription-complete", () => {
+      if (speechService.isManualCaptureMode()) {
+        this.dispatchCoalescedUtterance();
+      }
+    });
+
+    speechService.on("interim-transcription", (text, meta) => {
+      const label = SOURCE_LABELS[(meta && meta.source) || "mic"] || SOURCE_LABELS.mic;
       BrowserWindow.getAllWindows().forEach((window) => {
-        window.webContents.send("interim-transcription", { text });
+        window.webContents.send("interim-transcription", { text: `${label}: ${text}` });
       });
     });
 
@@ -489,7 +526,8 @@ class ApplicationController {
     // Raw PCM audio captured by the renderer's Web Audio API (Windows Whisper path)
     ipcMain.on("audio-chunk", (_event, data) => {
       if (data && data.buffer) {
-        speechService.handleAudioChunkFromRenderer(Buffer.from(data.buffer));
+        const source = data.source === "system" ? "system" : "mic";
+        speechService.handleAudioChunkFromRenderer(Buffer.from(data.buffer), source);
       }
     });
 
@@ -1227,29 +1265,40 @@ class ApplicationController {
    * asked once the speaker has actually paused — this is what stops one spoken
    * line from producing two separate, slow answers.
    */
-  handleTranscriptionFragment(text) {
+  handleTranscriptionFragment(text, source = "mic") {
     const fragment = (text || "").trim();
     if (!fragment) {
       return;
     }
 
-    // Route speech UI events according to the user's response-target setting.
-    sessionManager.addUserInput(fragment, 'speech');
-    this.sendToVoiceResponseWindows("transcription-received", { text: fragment });
+    // Label by audio source: system sound = the other person, mic = the user.
+    const speaker = source === "system" ? "system" : "mic";
+    const label = SOURCE_LABELS[speaker];
+    const labeled = `[${label}]: ${fragment}`;
 
-    this._utteranceBuffer = this._utteranceBuffer
-      ? `${this._utteranceBuffer} ${fragment}`
-      : fragment;
+    // Route speech UI events according to the user's response-target setting.
+    sessionManager.addUserInput(labeled, 'speech');
+    this.sendToVoiceResponseWindows("transcription-received", { text: `${label}: ${fragment}`, source: speaker });
+
+    // Consecutive fragments from the same source are joined into one line;
+    // a change of speaker starts a new labelled line.
+    if (!this._utteranceBuffer) {
+      this._utteranceBuffer = labeled;
+    } else if (this._utteranceLastSource === speaker) {
+      this._utteranceBuffer = `${this._utteranceBuffer} ${fragment}`;
+    } else {
+      this._utteranceBuffer = `${this._utteranceBuffer}\n${labeled}`;
+    }
+    this._utteranceLastSource = speaker;
 
     if (this._utteranceTimer) {
       clearTimeout(this._utteranceTimer);
       this._utteranceTimer = null;
     }
 
-    // Manual capture emits one complete transcript after the user presses stop,
-    // so no debounce/coalescing delay is needed.
+    // Manual capture: mic and system transcripts both arrive after stop;
+    // dispatch once on "transcription-complete" so they form one request.
     if (speechService.isManualCaptureMode()) {
-      this.dispatchCoalescedUtterance();
       return;
     }
 
@@ -1273,6 +1322,7 @@ class ApplicationController {
       return;
     }
     this._utteranceBuffer = "";
+    this._utteranceLastSource = null;
     this._utteranceDispatchInFlight = true;
 
     try {

@@ -9,7 +9,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Speech recognition
   startSpeechRecognition: () => ipcRenderer.invoke('start-speech-recognition'),
   stopSpeechRecognition: () => ipcRenderer.invoke('stop-speech-recognition'),
-  sendAudioChunk: (buffer) => ipcRenderer.send('audio-chunk', { buffer }),
+  // source: 'mic' (default) or 'system' (desktop sound loopback)
+  sendAudioChunk: (buffer, source = 'mic') => ipcRenderer.send('audio-chunk', { buffer, source }),
   getSpeechAvailability: () => ipcRenderer.invoke('get-speech-availability'),
   
   // Window management

@@ -425,8 +425,8 @@ class MainWindowUI {
                 this.handleInteractionModeChanged(interactive);
             });
 
-            window.electronAPI.onRecordingStarted(() => {
-                this.handleRecordingStarted();
+            window.electronAPI.onRecordingStarted((_event, options) => {
+                this.handleRecordingStarted(options || {});
             });
 
             window.electronAPI.onRecordingStopped(() => {
@@ -641,7 +641,7 @@ class MainWindowUI {
         logger.debug('Screenshot request received', { component: 'MainWindowUI' });
     }
 
-    handleRecordingStarted() {
+    handleRecordingStarted(options = {}) {
         this.isRecording = true;
         if (this.micButton) {
             this.micButton.classList.add('recording');
@@ -658,6 +658,9 @@ class MainWindowUI {
         const useRendererCapture = platform.includes('win') || platform.includes('mac');
         if (useRendererCapture) {
             this._startRendererAudioCapture();
+            if (options.captureSystemAudio) {
+                this._startSystemAudioCapture();
+            }
         }
         logger.debug('Recording started', { component: 'MainWindowUI' });
     }
@@ -668,6 +671,7 @@ class MainWindowUI {
             this.micButton.classList.remove('recording');
         }
         this._stopRendererAudioCapture();
+        this._stopSystemAudioCapture();
         logger.debug('Recording stopped', { component: 'MainWindowUI' });
     }
 
@@ -750,6 +754,90 @@ class MainWindowUI {
             }
         } catch (error) {
             logger.error('Error stopping renderer audio capture', {
+                component: 'MainWindowUI',
+                error: error.message
+            });
+        }
+    }
+
+    /**
+     * Capture desktop/system sound (Windows loopback) as a second source,
+     * tagged 'system'. The main process answers getDisplayMedia with
+     * audio: 'loopback'. The mandatory video track is dropped immediately.
+     * Failure here is non-fatal: recording simply continues mic-only.
+     */
+    async _startSystemAudioCapture() {
+        try {
+            this._stopSystemAudioCapture();
+
+            const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+            stream.getVideoTracks().forEach((track) => track.stop());
+            if (stream.getAudioTracks().length === 0) {
+                throw new Error('No system audio track returned');
+            }
+            if (!this.isRecording) {
+                stream.getTracks().forEach((track) => track.stop());
+                return;
+            }
+            this._systemStream = stream;
+
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)({
+                sampleRate: 16000
+            });
+            this._systemAudioContext = audioContext;
+
+            const source = audioContext.createMediaStreamSource(stream);
+            const scriptNode = audioContext.createScriptProcessor(4096, 1, 1);
+            this._systemScriptNode = scriptNode;
+
+            scriptNode.onaudioprocess = (event) => {
+                if (!this.isRecording || !window.electronAPI || !window.electronAPI.sendAudioChunk) {
+                    return;
+                }
+                const inputData = event.inputBuffer.getChannelData(0);
+                const pcm16 = new Int16Array(inputData.length);
+                for (let i = 0; i < inputData.length; i++) {
+                    const s = Math.max(-1, Math.min(1, inputData[i]));
+                    pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                }
+                window.electronAPI.sendAudioChunk(pcm16.buffer, 'system');
+            };
+
+            source.connect(scriptNode);
+            // Route through a muted gain node: ScriptProcessor needs a path to
+            // the destination to run, but we must not play system sound back.
+            const mute = audioContext.createGain();
+            mute.gain.value = 0;
+            scriptNode.connect(mute);
+            mute.connect(audioContext.destination);
+
+            logger.info('System audio capture started', { component: 'MainWindowUI' });
+        } catch (error) {
+            logger.warn('System audio capture unavailable; continuing with microphone only', {
+                component: 'MainWindowUI',
+                error: error.message
+            });
+            this._stopSystemAudioCapture();
+        }
+    }
+
+    _stopSystemAudioCapture() {
+        try {
+            if (this._systemScriptNode) {
+                this._systemScriptNode.disconnect();
+                this._systemScriptNode.onaudioprocess = null;
+                this._systemScriptNode = null;
+            }
+            if (this._systemStream) {
+                this._systemStream.getTracks().forEach((track) => track.stop());
+                this._systemStream = null;
+            }
+            if (this._systemAudioContext) {
+                this._systemAudioContext.close().catch(() => {});
+                this._systemAudioContext = null;
+            }
+        } catch (error) {
+            logger.error('Error stopping system audio capture', {
                 component: 'MainWindowUI',
                 error: error.message
             });
