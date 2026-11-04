@@ -698,7 +698,13 @@ class WindowManager {
     const { x: displayX, y: displayY, width: screenWidth, height: screenHeight } = display.workArea || display.workAreaSize;
     
     if (this.bindWindows && (type === 'main' || type === 'llmResponse')) {
-      // Position bound windows together
+      // createWindow() positions the window before the caller registers it in
+      // this.windows; register it now, otherwise positionBoundWindows() finds
+      // nothing and the overlay stays where Electron put it (screen centre)
+      // until some later event "teleports" it to the top.
+      if (!this.windows.has(type)) {
+        this.windows.set(type, window);
+      }
       this.positionBoundWindows();
       return;
     }
@@ -729,12 +735,21 @@ class WindowManager {
   positionBoundWindows() {
     const mainWindow = this.windows.get('main');
     const llmWindow = this.windows.get('llmResponse');
-    
-    if (!mainWindow || !llmWindow) return;
-    
+
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+
     const display = this.currentDisplay || screen.getPrimaryDisplay();
     const { x: displayX, y: displayY, width: screenWidth, height: screenHeight } = display.workArea;
-    
+
+    if (!llmWindow || llmWindow.isDestroyed()) {
+      // Response window not created yet: still put the overlay at top-centre.
+      const [onlyWidth] = mainWindow.getSize();
+      const x = displayX + Math.round((screenWidth - onlyWidth) / 2);
+      mainWindow.setPosition(Math.max(displayX, x), displayY + 20);
+      this.boundWindowsPosition = { x: Math.max(displayX, x), y: displayY + 20 };
+      return;
+    }
+
     const [mainWidth, mainHeight] = mainWindow.getSize();
     const [llmWidth, llmHeight] = llmWindow.getSize();
     
