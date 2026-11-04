@@ -1,0 +1,9 @@
+{
+  "name": "knowly-settings",
+  "productName": "KnOwly Settings",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KnOwly Settings — standalone settings app for KnOwly",
+  "author": "Oleksandr Kyrychenko & Claude Code",
+  "main": "main.js"
+}

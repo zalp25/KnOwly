@@ -6,7 +6,7 @@
  * ELECTRON_RUN_AS_NODE=1 (set e.g. by VS Code's integrated terminal) makes
  * Electron behave like plain Node with no windows, so we drop it here.
  *
- * Usage: node scripts/start.js [extra electron args]
+ * Usage: node scripts/start.js [--settings] [extra electron args]
  */
 const { spawn } = require('child_process');
 const path = require('path');
@@ -17,8 +17,13 @@ const electronBinary = require('electron');
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 
-const appDir = path.join(__dirname, '..');
-const child = spawn(electronBinary, [appDir, ...process.argv.slice(2)], {
+// --settings starts the separate KnOwly Settings app instead of KnOwly.
+const args = process.argv.slice(2);
+const settingsMode = args.includes('--settings');
+const appDir = settingsMode
+  ? path.join(__dirname, '..', 'settings-app')
+  : path.join(__dirname, '..');
+const child = spawn(electronBinary, [appDir, ...args.filter((arg) => arg !== '--settings')], {
   stdio: 'inherit',
   env
 });

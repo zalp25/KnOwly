@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+  <title>KnOwly Settings</title>
+  <link rel="stylesheet" href="../assests/vendor/fontawesome/all.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand">
+      <span class="logo">K</span>
+      <span class="brand-name">Kn<b>O</b>wly</span>
+      <span class="brand-sub">Settings</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" aria-label="Розділи">
+      <button class="nav-item active" data-page="connections"><i class="fa-solid fa-plug"></i><span>Підключення</span></button>
+      <button class="nav-item" data-page="model"><i class="fa-solid fa-microchip"></i><span>Модель ШІ</span></button>
+      <button class="nav-item" data-page="speech"><i class="fa-solid fa-microphone-lines"></i><span>Розпізнавання мови</span></button>
+      <button class="nav-item" data-page="general"><i class="fa-solid fa-sliders"></i><span>Загальне</span></button>
+
+      <div class="nav-group">Незабаром</div>
+      <button class="nav-item soon" disabled><i class="fa-solid fa-layer-group"></i><span>Провайдери ШІ</span><em>скоро</em></button>
+      <button class="nav-item soon" disabled><i class="fa-solid fa-paper-plane"></i><span>Голос і відправка</span><em>скоро</em></button>
+      <button class="nav-item soon" disabled><i class="fa-solid fa-image"></i><span>Скриншоти</span><em>скоро</em></button>
+      <button class="nav-item soon" disabled><i class="fa-solid fa-keyboard"></i><span>Гарячі клавіші</span><em>скоро</em></button>
+      <button class="nav-item soon" disabled><i class="fa-solid fa-book"></i><span>Бази знань</span><em>скоро</em></button>
+
+      <div class="sidebar-spacer"></div>
+      <button class="nav-item" data-page="about"><i class="fa-solid fa-circle-info"></i><span>Про програму</span></button>
+    </nav>
+
+    <main class="content">
+      <!-- ── Підключення ─────────────────────────────────────────── -->
+      <section class="page active" id="page-connections">
+        <h1>Підключення</h1>
+        <p class="lead">Ключі доступу до сервісів. Кнопка «Перевірити» робить справжній запит, тож ви одразу бачите, чи все працює.</p>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-icon gemini"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+            <div>
+              <h2>Google Gemini</h2>
+              <p>Відповідає на запитання. Обов'язковий.</p>
+            </div>
+            <span class="status" id="geminiStatus"></span>
+          </div>
+          <label class="field">
+            <span>API-ключ</span>
+            <div class="input-row">
+              <div class="secret">
+                <input type="password" id="geminiKey" spellcheck="false" autocomplete="off" placeholder="AIza…">
+                <button class="icon-btn reveal" data-target="geminiKey" title="Показати / сховати"><i class="fa-regular fa-eye"></i></button>
+              </div>
+              <button class="btn" id="geminiTest"><i class="fa-solid fa-bolt"></i>Перевірити</button>
+            </div>
+          </label>
+          <button class="link" data-url="https://aistudio.google.com/apikey"><i class="fa-solid fa-arrow-up-right-from-square"></i>Отримати безкоштовний ключ</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-icon azure"><i class="fa-solid fa-wave-square"></i></div>
+            <div>
+              <h2>Azure Speech</h2>
+              <p>Хмарне розпізнавання мови. Потрібне, лише якщо обрано Azure.</p>
+            </div>
+            <span class="status" id="azureStatus"></span>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span>Ключ (KEY 1 або KEY 2)</span>
+              <div class="secret">
+                <input type="password" id="azureKey" spellcheck="false" autocomplete="off">
+                <button class="icon-btn reveal" data-target="azureKey" title="Показати / сховати"><i class="fa-regular fa-eye"></i></button>
+              </div>
+            </label>
+            <label class="field">
+              <span>Регіон (Location ресурсу)</span>
+              <input type="text" id="azureRegion" list="azureRegions" spellcheck="false" placeholder="westeurope">
+              <datalist id="azureRegions">
+                <option value="westeurope"><option value="northeurope"><option value="swedencentral">
+                <option value="polandcentral"><option value="germanywestcentral"><option value="francecentral">
+                <option value="uksouth"><option value="eastus"><option value="eastus2"><option value="westus2">
+                <option value="centralindia"><option value="japaneast"><option value="southeastasia">
+              </datalist>
+            </label>
+          </div>
+          <div class="row-end">
+            <button class="link" data-url="https://portal.azure.com/"><i class="fa-solid fa-arrow-up-right-from-square"></i>Azure Portal → ресурс → Keys and Endpoint</button>
+            <button class="btn" id="azureTest"><i class="fa-solid fa-bolt"></i>Перевірити</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Модель ШІ ───────────────────────────────────────────── -->
+      <section class="page" id="page-model">
+        <h1>Модель ШІ</h1>
+        <p class="lead">Основна модель Gemini. Якщо вона перевантажена чи недоступна, KnOwly сам переходить на запасні.</p>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-icon model"><i class="fa-solid fa-microchip"></i></div>
+            <div>
+              <h2>Основна модель</h2>
+              <p id="modelCurrent">—</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn ghost" id="modelsRefresh"><i class="fa-solid fa-rotate"></i>Оновити список</button>
+              <button class="btn" id="modelsProbeAll"><i class="fa-solid fa-gauge-high"></i>Заміряти швидкість</button>
+            </div>
+          </div>
+          <div class="model-list" id="modelList">
+            <div class="empty">Перевірте ключ Gemini або натисніть «Оновити список».</div>
+          </div>
+          <p class="hint"><i class="fa-solid fa-life-ring"></i>Запасні моделі: <span id="fallbackModels">—</span></p>
+        </div>
+      </section>
+
+      <!-- ── Розпізнавання мови ──────────────────────────────────── -->
+      <section class="page" id="page-speech">
+        <h1>Розпізнавання мови</h1>
+        <p class="lead">Чим KnOwly перетворює голос на текст.</p>
+
+        <div class="card">
+          <h2 class="card-title">Провайдер</h2>
+          <div class="segmented" id="speechProvider">
+            <button data-value="azure"><i class="fa-solid fa-cloud"></i>Azure<small>хмара, швидко</small></button>
+            <button data-value="whisper"><i class="fa-solid fa-laptop"></i>Whisper<small>локально, безкоштовно</small></button>
+          </div>
+        </div>
+
+        <div class="card" id="whisperCard">
+          <h2 class="card-title">Whisper</h2>
+          <div class="grid-2">
+            <label class="field">
+              <span>Модель</span>
+              <select id="whisperModel">
+                <option value="tiny">tiny: найшвидша, низька якість</option>
+                <option value="base">base</option>
+                <option value="small">small: баланс (за замовчуванням)</option>
+                <option value="medium">medium: краще для української</option>
+                <option value="turbo">turbo: висока якість, потрібна відеокарта</option>
+                <option value="large-v3">large-v3: найкраща, повільна</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Мова</span>
+              <input type="text" id="whisperLanguage" spellcheck="false" placeholder="uk">
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="toggle-row">
+            <div>
+              <h2>Системний звук</h2>
+              <p>Записувати й звук комп'ютера (дзвінок, лекцію, відео) як окреме джерело «Співрозмовник». Лише Windows. Краще з навушниками.</p>
+            </div>
+            <label class="switch"><input type="checkbox" id="captureSystemAudio"><span></span></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Загальне ────────────────────────────────────────────── -->
+      <section class="page" id="page-general">
+        <h1>Загальне</h1>
+        <p class="lead">Що KnOwly вибирає під час запуску. Перемикання в самій програмі теж запам'ятовується.</p>
+
+        <div class="card">
+          <div class="grid-2">
+            <label class="field">
+              <span>База знань</span>
+              <select id="activeSkill"></select>
+            </label>
+            <label class="field">
+              <span>Мова програмування</span>
+              <select id="codingLanguage">
+                <option value="none">None: без мови програмування</option>
+                <option value="cpp">C++</option>
+                <option value="c">C</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+                <option value="javascript">JavaScript</option>
+              </select>
+            </label>
+          </div>
+          <div class="row-end">
+            <button class="btn ghost" id="openKnowledge"><i class="fa-regular fa-folder-open"></i>Відкрити папку knowledge</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Про програму ────────────────────────────────────────── -->
+      <section class="page" id="page-about">
+        <div class="about">
+          <div class="about-logo">K</div>
+          <h1>Kn<b>O</b>wly</h1>
+          <p class="about-tag">AI-помічник для навчання та швидкого пошуку рішень</p>
+          <p class="about-sign">by Oleksandr Kyrychenko &amp; Claude Code</p>
+          <p class="about-fork">Форк OpenCluely · Apache-2.0 · версія <span id="appVersion">—</span></p>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Файли налаштувань</h2>
+          <div class="path-row"><span title=".env, knowly-settings.json">Конфігурація</span><code id="pathConfig">—</code><button class="icon-btn" data-open="config" title="Відкрити"><i class="fa-regular fa-folder-open"></i></button></div>
+          <div class="path-row"><span>Бази знань</span><code id="pathKnowledge">—</code><button class="icon-btn" data-open="knowledge" title="Відкрити"><i class="fa-regular fa-folder-open"></i></button></div>
+          <div class="path-row"><span>Логи</span><code id="pathLogs">—</code><button class="icon-btn" data-open="logs" title="Відкрити"><i class="fa-regular fa-folder-open"></i></button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Unsaved-changes bar -->
+  <div class="savebar" id="savebar">
+    <span><i class="fa-solid fa-circle-exclamation"></i>Є незбережені зміни</span>
+    <div>
+      <button class="btn ghost" id="discard">Скасувати</button>
+      <button class="btn primary" id="save"><i class="fa-solid fa-check"></i>Зберегти</button>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

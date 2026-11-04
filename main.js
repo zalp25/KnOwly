@@ -12,16 +12,14 @@ const { promptLoader, PromptLoader } = require("./prompt-loader");
 // project-local .env in development (npm start) so the dev workflow is
 // unchanged. Both onboarding (FirstRunManager) and persistEnvUpdates() write
 // to this same path so settings survive restarts on every platform.
+// The same logic is shared with the separate KnOwly Settings app
+// (src/core/paths.js) so both always edit the same files.
+const { resolveEnvPath: resolveSharedEnvPath, userSettingsPathFor } = require("./src/core/paths");
+const { formatEnvValue, readEnvFile } = require("./src/core/env-file");
+const { readUserSettings, writeUserSettings } = require("./src/core/user-settings");
 function resolveEnvPath() {
   try {
-    const userDataEnv = path.join(app.getPath("userData"), ".env");
-    const projectEnv = path.join(process.cwd(), ".env");
-    // Prefer a project .env only when it already exists and userData has none
-    // (i.e. a developer running from the repo). Otherwise use userData.
-    if (!fs.existsSync(userDataEnv) && fs.existsSync(projectEnv)) {
-      return projectEnv;
-    }
-    return userDataEnv;
+    return resolveSharedEnvPath({ userDataDir: app.getPath("userData"), projectDir: process.cwd() });
   } catch (_) {
     // On packaged macOS builds, process.cwd() may be inside a read-only .app
     // bundle. Fall back to userData so .env writes never fail.
@@ -34,19 +32,9 @@ function resolveEnvPath() {
 }
 const ENV_PATH = resolveEnvPath();
 require("dotenv").config({ path: ENV_PATH });
-
-// Format a value for a single .env line. Newlines are collapsed to spaces and
-// backslashes are kept verbatim (doubling them corrupts Windows paths on the
-// next load). Values containing whitespace, a double-quote, or a leading '#'
-// are wrapped in single quotes so dotenv parses them as one token — essential
-// for Whisper commands like:  "C:\Users\Jane Doe\...\python.exe" -m whisper
-function formatEnvValue(raw) {
-  const v = String(raw).replace(/[\r\n]+/g, " ").trim();
-  if (!/[\s"#]/.test(v)) return v;
-  if (!v.includes("'")) return `'${v}'`;
-  // Rare: value already contains a single quote — fall back to double quotes.
-  return `"${v.replace(/"/g, '\\"')}"`;
-}
+// Non-secret preferences (active knowledge base, programming language),
+// next to .env; also edited by KnOwly Settings.
+const USER_SETTINGS_PATH = userSettingsPathFor(ENV_PATH);
 
 // ── Linux GPU process crash workaround ──
 // On many Linux setups (Wayland, X11 without GPU drivers, Docker, headless,
@@ -114,10 +102,13 @@ class ApplicationController {
   constructor() {
     this.isReady = false;
     this.starting = false;
-    // Knowledge bases come from ./knowledge/*.md; default = first real one.
-    this.activeSkill = promptLoader.getDefaultSkill();
-    // Default to C++ so language is enforced from first run ("none" disables it)
-    this.codingLanguage = "cpp";
+    // Remembered between runs in knowly-settings.json (also editable in
+    // KnOwly Settings). Knowledge bases come from ./knowledge/*.md.
+    const prefs = readUserSettings(USER_SETTINGS_PATH);
+    this.activeSkill = promptLoader.resolveSkillId(prefs.activeSkill) || promptLoader.getDefaultSkill();
+    sessionManager.currentSkill = this.activeSkill;
+    // "none" = no programming language enforced
+    this.codingLanguage = prefs.codingLanguage || "cpp";
     this.speechAvailable = false;
 
     // Utterance coalescing: VAD emits a transcript per natural pause, but a
@@ -447,6 +438,9 @@ class ApplicationController {
   }
 
   setupServiceEventHandlers() {
+    // Changes made in the separate KnOwly Settings app apply live.
+    this.setupConfigWatchers();
+
     // A .md file added/removed/renamed in ./knowledge -> update every window.
     promptLoader.watch();
     promptLoader.on("skills-changed", (skills) => {
@@ -1125,7 +1119,122 @@ class ApplicationController {
     const resolved = promptLoader.normalizeSkillName(skill);
     this.activeSkill = resolved;
     sessionManager.setActiveSkill(resolved);
+    this.persistUserPrefs();
     return resolved;
+  }
+
+  /** Remember knowledge base + language in knowly-settings.json. */
+  persistUserPrefs() {
+    try {
+      const current = readUserSettings(USER_SETTINGS_PATH);
+      if (current.activeSkill === this.activeSkill && current.codingLanguage === this.codingLanguage) {
+        return; // unchanged: avoid rewriting (and re-triggering the watcher)
+      }
+      writeUserSettings(USER_SETTINGS_PATH, {
+        activeSkill: this.activeSkill,
+        codingLanguage: this.codingLanguage
+      });
+    } catch (error) {
+      logger.warn("Failed to save preferences", { error: error.message });
+    }
+  }
+
+  /**
+   * KnOwly Settings is a separate app that edits .env and
+   * knowly-settings.json; watch both and apply changes live.
+   */
+  setupConfigWatchers() {
+    const dir = path.dirname(ENV_PATH);
+    const envName = path.basename(ENV_PATH);
+    const settingsName = path.basename(USER_SETTINGS_PATH);
+    const timers = {};
+    const debounce = (key, fn) => {
+      clearTimeout(timers[key]);
+      timers[key] = setTimeout(fn, 300); // editors/atomic renames fire bursts
+    };
+    try {
+      this._configWatcher = fs.watch(dir, (_event, filename) => {
+        if (filename === envName) {
+          debounce("env", () => this.reloadEnvFromDisk());
+        } else if (filename === settingsName) {
+          debounce("settings", () => this.reloadUserSettingsFromDisk());
+        }
+      });
+      this._configWatcher.on("error", (error) => {
+        logger.warn("Config watcher error", { error: error.message });
+      });
+    } catch (error) {
+      logger.warn("Cannot watch config files; changes apply after restart", { error: error.message });
+    }
+  }
+
+  reloadEnvFromDisk() {
+    const parsed = readEnvFile(ENV_PATH);
+    const changed = Object.keys(parsed).filter((key) => process.env[key] !== parsed[key]);
+    if (changed.length === 0) {
+      return; // e.g. our own persistEnvUpdates() write
+    }
+    changed.forEach((key) => { process.env[key] = parsed[key]; });
+    logger.info(".env changed on disk; applying", { keys: changed }); // keys only, never values
+
+    if (changed.some((key) => key.startsWith("GEMINI_"))) {
+      try {
+        llmService.initializeClient();
+      } catch (error) {
+        logger.warn("Failed to reinitialize LLM after .env change", { error: error.message });
+      }
+    }
+
+    const speechKeys = changed.filter((key) => /^(SPEECH_PROVIDER|AZURE_SPEECH_|WHISPER_)/.test(key));
+    if (speechKeys.length) {
+      this.reinitSpeechWhenIdle(speechKeys);
+    }
+  }
+
+  /** Re-create the speech client, but never in the middle of a recording. */
+  reinitSpeechWhenIdle(envKeys) {
+    // Values typed in the old settings window take precedence over .env;
+    // drop them so the new file values win.
+    const envToSetting = {
+      SPEECH_PROVIDER: "speechProvider", AZURE_SPEECH_KEY: "azureKey", AZURE_SPEECH_REGION: "azureRegion",
+      WHISPER_COMMAND: "whisperCommand", WHISPER_MODEL: "whisperModel", WHISPER_LANGUAGE: "whisperLanguage",
+      WHISPER_DEVICE: "whisperDevice", WHISPER_CAPTURE_MODE: "whisperCaptureMode", WHISPER_SEGMENT_MS: "whisperSegmentMs"
+    };
+    envKeys.forEach((key) => {
+      if (envToSetting[key] && speechService.runtimeSettings) {
+        delete speechService.runtimeSettings[envToSetting[key]];
+      }
+    });
+
+    const apply = () => {
+      try {
+        speechService.initializeClient();
+        logger.info("Speech service reinitialized after .env change", { keys: envKeys });
+      } catch (error) {
+        logger.warn("Failed to reinitialize speech after .env change", { error: error.message });
+      }
+    };
+    if (speechService.isRecording) {
+      speechService.once("recording-stopped", apply);
+    } else {
+      apply();
+    }
+  }
+
+  reloadUserSettingsFromDisk() {
+    const prefs = readUserSettings(USER_SETTINGS_PATH);
+    const patch = {};
+    if (prefs.codingLanguage && prefs.codingLanguage !== this.codingLanguage) {
+      patch.codingLanguage = prefs.codingLanguage;
+    }
+    const skill = promptLoader.resolveSkillId(prefs.activeSkill);
+    if (skill && skill !== this.activeSkill) {
+      patch.activeSkill = skill;
+    }
+    if (Object.keys(patch).length) {
+      logger.info("Preferences changed on disk; applying", patch);
+      this.saveSettings(patch); // same path as the in-app settings (broadcasts to windows)
+    }
   }
 
   navigateSkill(direction) {
@@ -1733,6 +1842,7 @@ class ApplicationController {
         if (previousLanguage !== newLanguage) {
           this.noteLanguageChangeInHistory(newLanguage);
         }
+        this.persistUserPrefs();
         windowManager.broadcastToAllWindows("coding-language-changed", {
           language: settings.codingLanguage,
         });

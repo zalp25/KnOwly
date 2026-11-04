@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node scripts/start.js",
     "dev": "node scripts/start.js --no-sandbox --disable-gpu",
+    "settings": "node scripts/start.js --settings",
     "test-speech": "node scripts/test-speech.js",
     "build": "electron-builder",
     "build:mac": "electron-builder --mac",
