@@ -489,17 +489,6 @@
       .join('');
   }
 
-  $('#starBtn').addEventListener('click', () => {
-    if (window.electronAPI && window.electronAPI.openExternal) {
-      window.electronAPI.openExternal('https://github.com/TechyCSR/OpenCluely');
-    } else {
-      window.open('https://github.com/TechyCSR/OpenCluely', '_blank');
-    }
-  });
-  $('#skipStarBtn').addEventListener('click', () => {
-    // No-op — just visual closure
-  });
-
   // ── Wire up: Hero CTA (welcome screen) ────────────────────────────
   // The big inline "Get Started" button on the welcome screen reuses
   // the existing nav-button handler so all validation, persistence,

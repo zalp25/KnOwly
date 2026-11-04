@@ -1,0 +1,9 @@
+KnOwly
+Copyright 2026 Oleksandr Kyrychenko
+
+This product is a fork of OpenCluely (https://github.com/TechyCSR/OpenCluely)
+by TechyCSR, licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Modifications to the original work were made by Oleksandr Kyrychenko with
+Claude Code; they are described in the "Що змінено порівняно з OpenCluely"
+section of README.md.

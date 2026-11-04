@@ -1970,7 +1970,7 @@ class SpeechService extends EventEmitter {
   }
 
   async _transcribeWhisperBuffer(audioBuffer) {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opencluely-whisper-'));
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'knowly-whisper-'));
     const audioFilePath = path.join(tempDir, 'segment.wav');
 
     try {
@@ -2012,7 +2012,7 @@ class SpeechService extends EventEmitter {
       }
     }
 
-    const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opencluely-whisper-out-'));
+    const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'knowly-whisper-out-'));
     const args = [
       ...this.whisperCommand.baseArgs,
       audioFilePath,

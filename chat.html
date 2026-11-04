@@ -742,7 +742,9 @@
       let speechAvailable = false;
 
       // Chat persistence and deduplication
-      const CHAT_HISTORY_KEY = 'opencluely_chat_history_v1';
+      const CHAT_HISTORY_KEY = 'knowly_chat_history_v1';
+      // Key used before the rename to KnOwly (kept only to migrate old history)
+      const LEGACY_CHAT_HISTORY_KEY = 'opencluely_chat_history_v1';
       let chatHistory = [];
       const recentResponseHashes = new Set();
       const RECENT_HASH_LIMIT = 50;
@@ -770,7 +772,15 @@
 
       function loadHistory() {
         try {
-          const raw = localStorage.getItem(CHAT_HISTORY_KEY);
+          let raw = localStorage.getItem(CHAT_HISTORY_KEY);
+          if (!raw) {
+            // Migrate history saved under the pre-rename key
+            raw = localStorage.getItem(LEGACY_CHAT_HISTORY_KEY);
+            if (raw) {
+              localStorage.setItem(CHAT_HISTORY_KEY, raw);
+              localStorage.removeItem(LEGACY_CHAT_HISTORY_KEY);
+            }
+          }
           if (!raw) return;
           const items = JSON.parse(raw);
           if (Array.isArray(items)) {
