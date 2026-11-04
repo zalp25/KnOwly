@@ -584,22 +584,35 @@ class SpeechService extends EventEmitter {
       throw new Error('Azure Speech client not initialized');
     }
 
-    this.isRecording = true;
-    this.emit('recording-started');
-    this.emit('status', 'Azure recording started');
     this._cleanup();
+    this.isRecording = true;
 
     try {
+      // Push stream default format is 16 kHz / 16-bit / mono PCM, which is
+      // exactly what the renderer's Web Audio capture sends.
       this.pushStream = sdk.AudioInputStream.createPushStream();
       this.audioConfig = sdk.AudioConfig.fromStreamInput(this.pushStream);
-      this._startMicrophoneCapture();
+      // On Windows/macOS there is no sox/arecord, so (like the Whisper path)
+      // audio comes from the renderer via getUserMedia -> 'audio-chunk' IPC.
+      // Previously Azure always used the native recorder and failed on
+      // Windows with "Microphone capture needs sox or arecord".
+      this.useRendererCapture = process.platform === 'win32' || process.platform === 'darwin';
+      if (!this.useRendererCapture) {
+        this._startMicrophoneCapture();
+      }
       this.recognizer = new sdk.SpeechRecognizer(this.speechConfig, this.audioConfig);
     } catch (error) {
       logger.error('Failed to start Azure recording session', { error: error.message });
       this.emit('error', `Audio configuration failed: ${error.message}`);
       this.isRecording = false;
+      this._cleanup();
       return;
     }
+
+    // Emit only once the push stream exists, so the renderer starts sending
+    // audio into a ready pipeline (and doesn't start at all on failure).
+    this.emit('recording-started');
+    this.emit('status', 'Azure recording started');
 
     this.recognizer.recognizing = (s, e) => {
       try {
@@ -788,14 +801,21 @@ class SpeechService extends EventEmitter {
    * the current Whisper segment buffer.
    */
   handleAudioChunkFromRenderer(chunk) {
-    if (!this.isRecording || this.provider !== 'whisper' || !this.useRendererCapture) {
+    if (!this.isRecording || !this.useRendererCapture) {
       return;
     }
     if (!chunk || !chunk.length) {
       return;
     }
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    this._ingestWhisperAudio(buffer);
+    if (this.provider === 'azure') {
+      // Same routing as native capture: write into the Azure push stream.
+      this._handleAudioChunk(buffer);
+      return;
+    }
+    if (this.provider === 'whisper') {
+      this._ingestWhisperAudio(buffer);
+    }
   }
 
   /**
@@ -1272,8 +1292,13 @@ class SpeechService extends EventEmitter {
     }
   }
 
+  _getWhisperInitialPrompt() {
+    const value = process.env.WHISPER_INITIAL_PROMPT || config.get('speech.whisper.initialPrompt') || '';
+    return value.trim().toLowerCase() === 'none' ? '' : value.trim();
+  }
+
   _getWhisperLanguage() {
-    return this._getSetting('whisperLanguage') || process.env.WHISPER_LANGUAGE || config.get('speech.whisper.language') || 'auto';
+    return this._getSetting('whisperLanguage') || process.env.WHISPER_LANGUAGE || config.get('speech.whisper.language') || 'uk';
   }
 
   _getWhisperSegmentMs() {
@@ -1861,6 +1886,14 @@ class SpeechService extends EventEmitter {
     if (!normalized) {
       return true;
     }
+    // On silence Whisper sometimes echoes the initial prompt back verbatim.
+    const initialPrompt = this._getWhisperInitialPrompt();
+    if (initialPrompt) {
+      const normalizedPrompt = initialPrompt.toLowerCase().replace(/[\s.,!?¡¿"'`]+/g, ' ').trim();
+      if (normalizedPrompt.includes(normalized) && normalized.length >= 20) {
+        return true;
+      }
+    }
     const HALLUCINATIONS = new Set([
       'thank you',
       'thank you for watching',
@@ -1875,7 +1908,8 @@ class SpeechService extends EventEmitter {
       'ok',
       'so',
       'the end',
-      'subtitles by the amara org community'
+      'subtitles by the amara org community',
+      ...require('../core/language').TRANSCRIPTION_HALLUCINATIONS
     ]);
     return HALLUCINATIONS.has(normalized);
   }
@@ -1903,6 +1937,7 @@ class SpeechService extends EventEmitter {
         const result = await this.whisperWorker.transcribe(audioFilePath, {
           model: this._getWhisperModel(),
           language: this._getWhisperLanguage(),
+          initialPrompt: this._getWhisperInitialPrompt(),
           modelDir: this._getWhisperModelDir(),
           device: this._getWhisperDevice()
         });
@@ -1937,6 +1972,11 @@ class SpeechService extends EventEmitter {
     const language = this._getWhisperLanguage();
     if (language && language !== 'auto' && language !== 'detect') {
       args.push('--language', language);
+    }
+
+    const initialPrompt = this._getWhisperInitialPrompt();
+    if (initialPrompt) {
+      args.push('--initial_prompt', initialPrompt);
     }
 
     if (this._getWhisperModelDir()) {

@@ -1,11 +1,11 @@
 {
-  "name": "opencluely",
+  "name": "Knowly",
   "version": "1.0.0",
   "description": "AI Problem Solving Assistant",
   "main": "main.js",
   "scripts": {
-    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
-    "dev": "env -u ELECTRON_RUN_AS_NODE electron . --no-sandbox --disable-gpu",
+    "start": "node scripts/start.js",
+    "dev": "node scripts/start.js --no-sandbox --disable-gpu",
     "test-speech": "node scripts/test-speech.js",
     "build": "electron-builder",
     "build:mac": "electron-builder --mac",
@@ -26,7 +26,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/TechyCSR/OpenCluely"
+    "url": ""
   },
   "license": "ISC",
   "dependencies": {
@@ -46,8 +46,8 @@
     "electron-builder": "^24.13.3"
   },
   "build": {
-    "appId": "com.opencluely.app",
-    "productName": "OpenCluely",
+    "appId": "",
+    "productName": "",
     "directories": {
       "output": "dist"
     },
@@ -91,9 +91,9 @@
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "OpenCluely uses the microphone to transcribe your speech locally with Whisper.",
-        "NSCameraUsageDescription": "OpenCluely does not record video; this entitlement is only present for media-capture compatibility.",
-        "NSScreenCaptureUsageDescription": "OpenCluely captures the screen to read on-screen content for AI assistance."
+        "NSMicrophoneUsageDescription": "Knowly uses the microphone to transcribe your speech locally with Whisper.",
+        "NSCameraUsageDescription": "Knowly does not record video; this entitlement is only present for media-capture compatibility.",
+        "NSScreenCaptureUsageDescription": "Knowly captures the screen to read on-screen content for AI assistance."
       }
     },
     "win": {
@@ -165,7 +165,7 @@
       "artifactName": "OpenCluely-Setup-${version}.${ext}"
     },
     "dmg": {
-      "title": "OpenCluely Interview Assistant",
+      "title": "Knowly",
       "backgroundColor": "#000000",
       "window": {
         "width": 600,

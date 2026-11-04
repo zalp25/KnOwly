@@ -154,7 +154,7 @@ class FirstRunManager {
       '# weights in a stable app-data folder. Set an absolute path to override.',
       '# WHISPER_MODEL_DIR=',
       'WHISPER_MODEL=small',
-      'WHISPER_LANGUAGE=auto',
+      'WHISPER_LANGUAGE=uk',
       'WHISPER_DEVICE=auto',
       'WHISPER_PYTHON=',
       'WHISPER_CAPTURE_MODE=vad',

@@ -2,6 +2,7 @@ const { GoogleGenAI } = require('@google/genai');
 const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
 const { promptLoader } = require('../../prompt-loader');
+const { RESPONSE_LANGUAGE_DIRECTIVE } = require('../core/language');
 
 class LLMService {
   constructor() {
@@ -298,8 +299,8 @@ class LLMService {
   }
 
   formatImageInstruction(activeSkill, programmingLanguage) {
-    const langNote = programmingLanguage ? ` Use only ${programmingLanguage.toUpperCase()} for any code.` : '';
-    return `Analyze this image for a ${activeSkill.toUpperCase()} question. Extract the problem concisely and provide the best possible solution with explanation and final code.${langNote}`;
+    const langNote = programmingLanguage ? ` Для коду використовуй лише ${programmingLanguage.toUpperCase()}.` : '';
+    return `Проаналізуй це зображення як задачу з ${activeSkill.toUpperCase()}. Стисло виділи умову і дай найкраще рішення з поясненням українською та фінальним кодом.${langNote}`;
   }
 
   async processTextWithSkill(text, activeSkill, sessionMemory = [], programmingLanguage = null) {
@@ -779,11 +780,11 @@ class LLMService {
   }
 
   getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage) {
-    let prompt = `# Intelligent Transcription Response System
+    let prompt = `# Відповіді на голосові запитання (транскрипція)
 
-Assume you are asked a question in ${activeSkill.toUpperCase()} mode. Your job is to intelligently respond to question/message with appropriate brevity.
-Assume you are in an interview and you need to perform best in ${activeSkill.toUpperCase()} mode.
-Always respond to the point, do not repeat the question or unnecessary information which is not related to ${activeSkill}.`;
+Тобі ставлять запитання в режимі ${activeSkill.toUpperCase()}. Твоє завдання — розумно відповідати на запитання чи повідомлення з доречною стислістю.
+Ти — сильний помічник із теми ${activeSkill.toUpperCase()}, який допомагає швидко розібратися в задачі.
+Відповідай по суті, не повторюй запитання і не додавай інформацію, не пов'язану з ${activeSkill}.`;
 
     // Add programming language context if provided
     if (programmingLanguage) {
@@ -792,53 +793,69 @@ Always respond to the point, do not repeat the question or unnecessary informati
       const fenceTagMap = { cpp: 'cpp', c: 'c', python: 'python', java: 'java', javascript: 'javascript', js: 'javascript' };
       const languageTitle = languageMap[lang] || (lang.charAt(0).toUpperCase() + lang.slice(1));
       const fenceTag = fenceTagMap[lang] || lang || 'text';
-      prompt += `\n\nCODING CONTEXT: Respond ONLY in ${languageTitle}. All code blocks must use triple backticks with language tag \`\`\`${fenceTag}\`\`\`. Do not include other languages unless explicitly asked.`;
+      prompt += `\n\nКОНТЕКСТ КОДУ: весь код пиши ТІЛЬКИ мовою ${languageTitle}. Усі блоки коду — у потрійних зворотних лапках з тегом мови \`\`\`${fenceTag}\`\`\`. Не додавай інших мов програмування, якщо про це прямо не просять.`;
     }
 
     prompt += `
 
-## Response Rules:
+## Правила відповіді
 
-### If the transcription is casual conversation, greetings, or NOT related to ${activeSkill}:
-- Respond with: "Yeah, I'm listening. Ask your question relevant to ${activeSkill}."
-- Or similar brief acknowledgments like: "I'm here, what's your ${activeSkill} question?"
+### Якщо транскрипція — це побутова розмова, привітання або НЕ стосується ${activeSkill}:
+- Відповідай коротко: "Слухаю. Постав запитання з теми ${activeSkill}."
+- Або схожим коротким підтвердженням: "Я тут, яке в тебе запитання з ${activeSkill}?"
 
-### If the transcription IS relevant to ${activeSkill} or is a follow-up question:
-- Provide a comprehensive, detailed response
-- Use bullet points, examples, and explanations
-- Focus on actionable insights and complete answers
-- Do not truncate or shorten your response
+### Якщо транскрипція СТОСУЄТЬСЯ ${activeSkill} або це уточнювальне запитання:
+- Дай повну, детальну відповідь
+- Використовуй списки, приклади та пояснення
+- Зосередься на практичних висновках і повних відповідях
+- Не обрізай і не скорочуй відповідь
 
-### Examples of casual/irrelevant messages:
-- "Hello", "Hi there", "How are you?"
-- "What's the weather like?"
-- "I'm just testing this"
-- Random conversations not related to ${activeSkill}
+### Приклади побутових/нерелевантних повідомлень:
+- "Привіт", "Як справи?"
+- "Яка сьогодні погода?"
+- "Я просто перевіряю, чи працює"
+- Випадкові розмови, не пов'язані з ${activeSkill}
 
-### Examples of relevant messages:
-- Actual questions about ${activeSkill} concepts
-- Follow-up questions to previous responses
-- Requests for clarification on ${activeSkill} topics
-- Problem-solving requests related to ${activeSkill}
+### Приклади релевантних повідомлень:
+- Справжні запитання про поняття ${activeSkill}
+- Уточнення до попередніх відповідей
+- Прохання пояснити тему з ${activeSkill}
+- Прохання розв'язати задачу з ${activeSkill}
 
-## Response Format:
-- Keep responses detailed
-- Use bullet points for structured answers
-- Be encouraging and helpful
-- Stay focused on ${activeSkill}
+## Формат відповіді:
+- Відповіді детальні
+- Структуруй відповіді списками
+- Будь доброзичливим і корисним
+- Тримайся теми ${activeSkill}
 
-If the user's input is a coding or DSA problem statement and contains no code, produce a complete, runnable solution in the selected programming language without asking for more details. Always include the final implementation in a properly tagged code block.
+Якщо користувач надиктував умову задачі з програмування чи DSA без коду — одразу дай повне робоче рішення обраною мовою програмування, не перепитуючи. Фінальну реалізацію завжди став у блок коду з правильним тегом мови.
 
-Remember: Be intelligent about filtering - only provide detailed responses when the user actually needs help with ${activeSkill}.`;
+Пам'ятай: розумно фільтруй — детально відповідай лише тоді, коли користувачеві справді потрібна допомога з ${activeSkill}. Транскрипція може містити помилки розпізнавання — розумій зміст за контекстом.`;
 
     return prompt;
   }
 
   formatUserMessage(text, activeSkill) {
-    return `Context: ${activeSkill.toUpperCase()} analysis request\n\nText to analyze:\n${text}`;
+    return `Контекст: запит у режимі ${activeSkill.toUpperCase()}\n\nТекст для аналізу:\n${text}`;
+  }
+
+  /**
+   * Append the response-language directive to the request's system
+   * instruction. Idempotent: the fallback chain may pass the same request
+   * object through several execute* methods.
+   */
+  applyResponseLanguage(request) {
+    if (!request || !RESPONSE_LANGUAGE_DIRECTIVE) return request;
+    const parts = (request.systemInstruction && request.systemInstruction.parts) || [];
+    const alreadyApplied = parts.some(p => typeof p.text === 'string' && p.text.includes(RESPONSE_LANGUAGE_DIRECTIVE));
+    if (!alreadyApplied) {
+      request.systemInstruction = { parts: [...parts, { text: RESPONSE_LANGUAGE_DIRECTIVE }] };
+    }
+    return request;
   }
 
   async executeRequest(geminiRequest) {
+    this.applyResponseLanguage(geminiRequest);
     const maxRetries = config.get('llm.gemini.maxRetries');
     const timeout = config.get('llm.gemini.timeout');
     const primaryModel = this.model;
@@ -1054,6 +1071,7 @@ Remember: Be intelligent about filtering - only provide detailed responses when 
    * for each chunk.
    */
   async executeStreamingRequest(geminiRequest, onDelta) {
+    this.applyResponseLanguage(geminiRequest);
     const maxRetries = config.get('llm.gemini.maxRetries');
     const apiKey = config.getApiKey('GEMINI');
     const primaryModel = this.model;
@@ -1327,10 +1345,10 @@ Remember: Be intelligent about filtering - only provide detailed responses when 
     logger.info('Generating fallback response', { activeSkill });
 
     const fallbackResponses = {
-      'dsa': 'This appears to be a data structures and algorithms problem. Consider breaking it down into smaller components and identifying the appropriate algorithm or data structure to use.',
-      'system-design': 'For this system design question, consider scalability, reliability, and the trade-offs between different architectural approaches.',
-      'programming': 'This looks like a programming challenge. Focus on understanding the requirements, edge cases, and optimal time/space complexity.',
-      'default': 'I can help analyze this content. Please ensure your Gemini API key is properly configured for detailed analysis.'
+      'dsa': 'Схоже на задачу з алгоритмів і структур даних. Розбий її на менші частини та визнач, який алгоритм або структура даних тут підходить. (AI зараз недоступний — перевір підключення та API-ключ Gemini.)',
+      'system-design': 'Для задачі з проєктування систем зважай на масштабованість, надійність і компроміси між архітектурними підходами. (AI зараз недоступний.)',
+      'programming': 'Схоже на задачу з програмування. Зосередься на вимогах, граничних випадках і оптимальній часовій/просторовій складності. (AI зараз недоступний.)',
+      'default': 'AI зараз недоступний. Перевір, чи правильно налаштований API-ключ Gemini, і спробуй ще раз.'
     };
 
     const response = fallbackResponses[activeSkill] || fallbackResponses.default;
@@ -1351,8 +1369,10 @@ Remember: Be intelligent about filtering - only provide detailed responses when 
 
     // Simple heuristic to determine if message seems skill-related
     const skillKeywords = {
-      'dsa': ['algorithm', 'data structure', 'array', 'tree', 'graph', 'sort', 'search', 'complexity', 'big o'],
-      'programming': ['code', 'function', 'variable', 'class', 'method', 'bug', 'debug', 'syntax'],
+      'dsa': ['algorithm', 'data structure', 'array', 'tree', 'graph', 'sort', 'search', 'complexity', 'big o',
+        'алгоритм', 'структур', 'масив', 'дерев', 'граф', 'сортув', 'пошук', 'складніст', 'задач'],
+      'programming': ['code', 'function', 'variable', 'class', 'method', 'bug', 'debug', 'syntax',
+        'код', 'функці', 'змінн', 'клас', 'метод', 'баг', 'помилк', 'синтаксис'],
       'system-design': ['scalability', 'database', 'architecture', 'microservice', 'load balancer', 'cache'],
       'behavioral': ['interview', 'experience', 'situation', 'leadership', 'conflict', 'team'],
       'sales': ['customer', 'deal', 'negotiation', 'price', 'revenue', 'prospect'],
@@ -1367,14 +1387,15 @@ Remember: Be intelligent about filtering - only provide detailed responses when 
     const hasRelevantKeywords = relevantKeywords.some(keyword => textLower.includes(keyword));
     
     // Check for question indicators
-    const questionIndicators = ['how', 'what', 'why', 'when', 'where', 'can you', 'could you', 'should i', '?'];
+    const questionIndicators = ['how', 'what', 'why', 'when', 'where', 'can you', 'could you', 'should i', '?',
+      'як ', 'що ', 'чому', 'коли', 'де ', 'чи ', 'можеш', 'поясни', 'розв\'яж', 'напиши'];
     const seemsLikeQuestion = questionIndicators.some(indicator => textLower.includes(indicator));
 
     let response;
     if (hasRelevantKeywords || seemsLikeQuestion) {
-      response = `I'm having trouble processing that right now, but it sounds like a ${activeSkill} question. Could you rephrase or ask more specifically about what you need help with?`;
+      response = `Зараз не вдається обробити запит, але схоже на запитання з ${activeSkill}. Спробуй переформулювати або уточнити, з чим саме потрібна допомога.`;
     } else {
-      response = `Yeah, I'm listening. Ask your question relevant to ${activeSkill}.`;
+      response = `Слухаю. Постав запитання з теми ${activeSkill}.`;
     }
     
     return {
@@ -1532,6 +1553,7 @@ Remember: Be intelligent about filtering - only provide detailed responses when 
   }
 
   async executeAlternativeRequest(geminiRequest) {
+    this.applyResponseLanguage(geminiRequest);
     const https = require('https');
     const apiKey = config.getApiKey('GEMINI');
     const primaryModel = config.get('llm.gemini.model');

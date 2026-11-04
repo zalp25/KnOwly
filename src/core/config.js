@@ -59,14 +59,19 @@ class ConfigManager {
       speech: {
         provider: 'azure',
         azure: {
-          language: 'en-US',
+          language: 'uk-UA',
           enableDictation: true,
           enableAudioLogging: false,
           outputFormat: 'detailed'
         },
         whisper: {
           model: 'small',
-          language: 'auto',
+          // Ukrainian-first. A fixed language is far more accurate than
+          // 'auto' for uk: auto-detect often mislabels Ukrainian as Russian.
+          language: 'uk',
+          // Biases decoding towards Ukrainian spelling + English tech terms.
+          // Override with WHISPER_INITIAL_PROMPT; set it to "none" to disable.
+          initialPrompt: require('./language').WHISPER_INITIAL_PROMPT,
           // segmentMs is the legacy fixed-window size and now acts as the
           // hard upper bound for a single utterance when VAD is enabled.
           segmentMs: 4000,

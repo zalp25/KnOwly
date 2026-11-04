@@ -46,6 +46,7 @@ class WhisperWorkerService {
       audio_path: audioPath,
       model: options.model || 'small',
       language: options.language || 'auto',
+      initial_prompt: options.initialPrompt || null,
       model_dir: options.modelDir || null,
       device: options.device || 'auto'
     });
