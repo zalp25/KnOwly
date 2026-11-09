@@ -1,0 +1,3 @@
+# Бібліотеки CUDA для розпізнавання на відеокарті NVIDIA (≈1 ГБ; системний CUDA Toolkit не потрібен)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12>=9,<10
