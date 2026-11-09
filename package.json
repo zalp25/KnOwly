@@ -1,6 +1,6 @@
 {
   "name": "Knowly",
-  "version": "1.0.0",
+  "version": "0.1.0-alpha.1",
   "description": "KnOwly — AI study assistant (fork of OpenCluely)",
   "main": "main.js",
   "scripts": {
@@ -10,7 +10,7 @@
     "test-speech": "node scripts/test-speech.js",
     "build": "electron-builder",
     "build:mac": "electron-builder --mac",
-    "build:win": "electron-builder --win",
+    "build:win": "node scripts/check-secrets.js && electron-builder --win && node scripts/check-secrets.js --dist",
     "build:linux": "electron-builder --linux",
     "build:all": "electron-builder --mac --win --linux",
     "dist": "npm run build",
@@ -18,7 +18,8 @@
     "clean": "rm -rf dist/",
     "rebuild": "npm run clean && npm run build",
     "release": "npm run clean && npm run build:all",
-    "postinstall": "electron-builder install-app-deps"
+    "postinstall": "electron-builder install-app-deps",
+    "check:secrets": "node scripts/check-secrets.js"
   },
   "author": {
     "name": "Oleksandr Kyrychenko"
@@ -45,8 +46,8 @@
     "electron-builder": "^24.13.3"
   },
   "build": {
-    "appId": "",
-    "productName": "",
+    "appId": "com.knowly.app",
+    "productName": "KnOwly",
     "directories": {
       "output": "dist"
     },
@@ -61,7 +62,14 @@
       "!bin/**/*",
       "!scripts/__pycache__/**/*",
       "!**/*.pyc",
-      "!eng.traineddata"
+      "!eng.traineddata",
+      "!knowly-settings.json",
+      "!.knowly-firstrun-completed",
+      "!**/.env",
+      "!**/.env.*",
+      "!.github/**/*",
+      "!*.bat",
+      "!*.log"
     ],
     "asarUnpack": [
       "assests/icons/**/*",

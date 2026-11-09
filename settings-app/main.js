@@ -232,7 +232,20 @@ function createWindow() {
     }
   });
   win.removeMenu();
-  win.once('ready-to-show', () => win.show());
+  // On some Windows setups 'ready-to-show' never fires for a hidden window
+  // (the window stayed invisible while only the console was open). Show on
+  // whichever comes first, with a timer as a last resort.
+  let shown = false;
+  const reveal = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
+    win.show();
+    win.focus();
+  };
+  win.once('ready-to-show', reveal);
+  win.webContents.once('did-finish-load', reveal);
+  win.webContents.once('did-fail-load', reveal);
+  setTimeout(reveal, 3000);
   // Never navigate away or open new windows from the settings page.
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

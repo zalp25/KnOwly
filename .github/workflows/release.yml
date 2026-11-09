@@ -95,6 +95,12 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run build:${{ matrix.script }} -- --publish never
 
+      # Fail the release if a .env or anything that looks like an API key
+      # made it into git or into the built app.
+      - name: Check for leaked secrets
+        shell: bash
+        run: node scripts/check-secrets.js --dist
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -185,7 +191,7 @@ jobs:
 
           > **macOS:** no pre-built build is shipped. The app is unsigned/un-notarized, so macOS Gatekeeper blocks it as "damaged". Run KnOwly from source instead:
           > ```bash
-          > git clone <your-KnOwly-repo-url> knowly && cd knowly && ./setup.sh
+          > git clone https://github.com/${{ github.repository }}.git knowly && cd knowly && ./setup.sh
           > ```
           > Requires Node.js 18+. See README.md for details.
 
@@ -255,7 +261,8 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: KnOwly ${{ github.ref_name }}
           draft: false
-          prerelease: false
+          # v0.1.0-alpha.1, v1.0.0-beta.2 … → marked as pre-release
+          prerelease: ${{ contains(github.ref_name, '-') }}
           body_path: RELEASE_BODY.md
           files: |
             release/*
