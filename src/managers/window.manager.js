@@ -446,6 +446,20 @@ class WindowManager {
 
   const window = new BrowserWindow(browserWindowOptions);
 
+    if (process.platform === 'win32') {
+      // Electron's default 'floating' level on Windows keeps the window
+      // *behind the taskbar* and re-inserts it there on every call, so after
+      // Alt+Tab the overlay bar could stay covered until the next periodic
+      // enforcement. 'screen-saver' is a plain topmost window above it.
+      const setTop = window.setAlwaysOnTop.bind(window);
+      window.setAlwaysOnTop = (flag, level, relative) =>
+        flag ? setTop(true, !level || level === 'floating' ? 'screen-saver' : level, relative) : setTop(false);
+    }
+    // Remember whether this window may be resized by the user: click-through
+    // mode turns resizing off (otherwise the edges keep the resize cursor
+    // and swallow clicks), interactive mode turns it back on.
+    window._knowlyResizable = !!browserWindowOptions.resizable;
+
     // External links (GitHub, the website, Google AI Studio, etc.) must open in
     // the user's real browser, never inside the frameless overlay windows.
     // Deny any in-app window.open and hand http(s) URLs to the OS browser, and
@@ -473,11 +487,7 @@ class WindowManager {
     this.applyStealthMeasures(window, type);
     
   // Initialize interaction mode based on current state for ALL windows
-    if (this.isInteractive) {
-      window.setIgnoreMouseEvents(false);
-    } else {
-      window.setIgnoreMouseEvents(true, { forward: true });
-    }
+    this.applyInteraction(window);
 
     // Horizontal-only resize behavior for main overlay window
     if (type === 'main') {
@@ -681,8 +691,8 @@ class WindowManager {
         clearInterval(periodicEnforcement);
         return;
       }
-      enforceAlwaysOnTop();
-    }, 3000);
+      if (window.isVisible()) enforceAlwaysOnTop();
+    }, 1500);
     
     logger.debug('Applied enhanced stealth measures with aggressive always-on-top', {
       type,
@@ -1073,8 +1083,14 @@ class WindowManager {
       return;
     }
 
-    this.windows.forEach((window, type) => {
-      if (type !== 'llmResponse') { // Don't show LLM response unless it has content
+    // Bring back exactly the windows that were open before hideAllWindows();
+    // otherwise only the bar (plus whatever is already visible). Showing every
+    // window here used to pop open the chat and the legacy settings panel.
+    const restore = this.hiddenWindowTypes && this.hiddenWindowTypes.length ? this.hiddenWindowTypes : ['main'];
+    this.hiddenWindowTypes = null;
+    restore.forEach((type) => {
+      const window = this.windows.get(type);
+      if (window && !window.isDestroyed() && !window.isVisible()) {
         this.showOnCurrentDesktop(window);
       }
     });
@@ -1092,11 +1108,16 @@ class WindowManager {
   }
 
   hideAllWindows() {
+    // Hide KnOwly completely (the answer window too) and remember what was
+    // open, so the next showAllWindows() restores the same set.
+    const visible = [];
     this.windows.forEach((window, type) => {
-      if (type !== 'llmResponse') {
+      if (!window.isDestroyed() && window.isVisible()) {
+        visible.push(type);
         window.hide();
       }
     });
+    if (visible.length) this.hiddenWindowTypes = visible;
     
     this.isVisible = false;
     logger.info('All windows hidden');
@@ -1107,7 +1128,10 @@ class WindowManager {
       return this.isVisible;
     }
 
-    if (this.isVisible) {
+    // Real state, not the flag: a window may have been opened by another
+    // shortcut (chat, quick settings) while KnOwly was hidden.
+    const anyVisible = Array.from(this.windows.values()).some((w) => !w.isDestroyed() && w.isVisible());
+    if (anyVisible) {
       this.hideAllWindows();
     } else {
       this.showAllWindows();
@@ -1121,13 +1145,7 @@ class WindowManager {
     
     this.windows.forEach((window, type) => {
       if (!window.isDestroyed()) {
-        if (interactive) {
-          // Interactive mode: allow mouse events for all windows
-          window.setIgnoreMouseEvents(false);
-        } else {
-          // Non-interactive mode: enable click-through with forwarding for all windows
-          window.setIgnoreMouseEvents(true, { forward: true });
-        }
+        this.applyInteraction(window);
         window.webContents.send('interaction-mode-changed', interactive);
       }
     });
@@ -1137,6 +1155,21 @@ class WindowManager {
       clickThrough: !interactive,
       affectedWindows: Array.from(this.windows.keys())
     });
+  }
+
+  /** Click-through on/off for one window, including its resize edges. */
+  applyInteraction(window) {
+    if (!window || window.isDestroyed()) return;
+    if (this.isInteractive) {
+      window.setIgnoreMouseEvents(false);
+      if (window._knowlyResizable) window.setResizable(true);
+    } else {
+      // A resizable frameless window keeps its resize border even when it
+      // ignores mouse events: the cursor changes on the edges and clicks
+      // there never reach the window below.
+      window.setResizable(false);
+      window.setIgnoreMouseEvents(true, { forward: true });
+    }
   }
 
   toggleInteraction() {
