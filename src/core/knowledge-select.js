@@ -26,8 +26,11 @@ const STOP = new Set([
 ]);
 
 function mode() {
-  const m = String(process.env.KNOWLEDGE_MODE || 'smart').toLowerCase();
-  return ['full', 'smart', 'ai'].includes(m) ? m : 'smart';
+  // Default 'ai': the sections are picked in the same planning request that
+  // decides about the screenshot (llm.service planRequest), so it costs no
+  // extra round trip.
+  const m = String(process.env.KNOWLEDGE_MODE || 'ai').toLowerCase();
+  return ['full', 'smart', 'ai'].includes(m) ? m : 'ai';
 }
 
 /** Crude multilingual stem: lowercase, first 5 letters of long words (Ukrainian inflection). */

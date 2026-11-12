@@ -7,6 +7,11 @@ const providers = require('./providers');
 const { buildAnswerStyleDirective } = require('../core/answer-style');
 const knowledgeSelect = require('../core/knowledge-select');
 
+/** AUTO_SCREENSHOT=auto (default): the AI may ask for a screenshot of the screen. */
+function autoScreenshotEnabled() {
+  return String(process.env.AUTO_SCREENSHOT || 'auto').toLowerCase() !== 'off';
+}
+
 /** A streamed answer already reached the screen: retrying would duplicate text and cost. */
 class PartialStreamError extends Error {
   constructor(cause) {
@@ -156,6 +161,7 @@ class LLMService {
 
       const request = {
         contents: [
+          ...this.imageHistory(options),
           {
             role: 'user',
             parts: this.buildImageParts(base64, mimeType, activeSkill, programmingLanguage, options)
@@ -254,6 +260,7 @@ class LLMService {
 
       const geminiRequest = {
         contents: [
+          ...this.imageHistory(options),
           {
             role: 'user',
             parts: this.buildImageParts(base64, mimeType, activeSkill, programmingLanguage, options)
@@ -422,7 +429,7 @@ class LLMService {
     }
   }
 
-  async processTextWithSkillStream(text, activeSkill, sessionMemory = [], programmingLanguage = null, onDelta = null) {
+  async processTextWithSkillStream(text, activeSkill, sessionMemory = [], programmingLanguage = null, onDelta = null, knowledgeOpts = undefined) {
     if (!this.isReady()) {
       throw new Error(this.notReadyMessage());
     }
@@ -432,7 +439,7 @@ class LLMService {
 
     let kopts = null;
     try {
-      kopts = await this.prepareKnowledge(text, activeSkill);
+      kopts = knowledgeOpts === undefined ? await this.prepareKnowledge(text, activeSkill) : knowledgeOpts;
       const geminiRequest = this.buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage, kopts);
 
       const fullText = await this.executeStreamingRequest(geminiRequest, (delta) => {
@@ -891,57 +898,109 @@ class LLMService {
   }
 
   imageKnowledgeOpts(options = {}) {
+    // Planned by planRequest() (auto screenshot of a chat / voice question)
+    if (options && options.knowledgeOpts !== undefined) return options.knowledgeOpts;
     const q = options && typeof options.userText === 'string' ? options.userText.trim() : '';
     const mode = knowledgeSelect.mode();
     // No question typed: the screenshot's topic is unknown, send the base whole
     return q && mode !== 'full' ? { mode: 'smart', query: q } : null;
   }
 
-  /**
-   * Which parts of the knowledge base this request gets.
-   *   full  → null (whole base)
-   *   smart → local keyword match, no extra request
-   *   ai    → a tiny first request with the table of contents; on any problem
-   *           (timeout, odd reply) falls back to smart
-   */
-  async prepareKnowledge(text, activeSkill) {
-    const mode = knowledgeSelect.mode();
-    if (mode === 'full') return null;
-    let previous = '';
+  /** options.withHistory: the conversation goes with the screenshot (asked from chat / voice). */
+  imageHistory(options = {}) {
+    if (!options || !options.withHistory) return [];
+    try {
+      return this.historyContents(this.recentHistory(require('../managers/session.manager')));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /** The previous question (for "and what about..." follow-ups), '' when none. */
+  previousQuestion() {
     try {
       const sessionManager = require('../managers/session.manager');
       const history = sessionManager.getConversationHistory(8).filter((e) => e.role !== 'system');
       while (history.length && history[history.length - 1].role !== 'model') history.pop();
       const lastUser = [...history].reverse().find((e) => e.role === 'user');
-      previous = lastUser ? String(lastUser.content || '').slice(0, 500) : '';
-    } catch (_) { /* no history yet */ }
-    const query = [text, previous].filter(Boolean).join('\n');
-    if (mode !== 'ai') return { mode: 'smart', query };
-
-    const md = promptLoader.readSkillFile(activeSkill);
-    if (!md || !knowledgeSelect.shouldSplit(md)) return null; // small base: whole
-    try {
-      const picked = await this.pickSectionsWithAI(md, text);
-      if (picked) return { mode: 'ai', picked };
-    } catch (error) {
-      logger.warn('AI section pick failed; using local match', { error: error.message });
+      return lastUser ? String(lastUser.content || '').slice(0, 500) : '';
+    } catch (_) {
+      return '';
     }
-    return { mode: 'smart', query };
   }
 
-  /** The model reads only the table of contents and names the sections it needs. */
-  async pickSectionsWithAI(md, question) {
-    const toc = knowledgeSelect.tableOfContents(md);
-    const count = knowledgeSelect.splitSections(md).sections.length;
-    const request = {
-      systemInstruction: { parts: [{ text: 'Choose which numbered notes sections are needed to answer the question. Reply with section numbers separated by commas, or 0 if none are needed. Numbers only.' }] },
-      contents: [{ role: 'user', parts: [{ text: `Sections:\n${toc}\n\nQuestion: ${String(question || '').slice(0, 1500)}` }] }],
-      generationConfig: { maxOutputTokens: 40, temperature: 0, thinkingConfig: { thinkingBudget: 0 } }
-    };
+  /** Which parts of the knowledge base this request gets (see planRequest). */
+  async prepareKnowledge(text, activeSkill) {
+    return (await this.planRequest(text, activeSkill, { allowScreen: false })).knowledgeOpts;
+  }
+
+  /**
+   * Request 1 of 2: a short planning call before the answer.
+   *   AUTO_SCREENSHOT=auto -> does the question need the user's screen?
+   *   KNOWLEDGE_MODE=ai    -> which sections of the knowledge base are needed
+   *                           (the model sees only the table of contents)
+   * Knowledge without the planner: full -> whole base, smart -> local keyword
+   * match. Any problem (timeout, odd reply) -> no screenshot, local match.
+   * Returns { screen: boolean, knowledgeOpts }.
+   */
+  async planRequest(text, activeSkill, { allowScreen = true } = {}) {
+    const mode = knowledgeSelect.mode();
+    const previous = this.previousQuestion();
+    const query = [text, previous].filter(Boolean).join('\n');
+    const local = mode === 'full' ? null : { mode: 'smart', query };
+
+    const wantScreen = allowScreen && autoScreenshotEnabled();
+    const md = mode === 'ai' ? promptLoader.readSkillFile(activeSkill) : '';
+    const wantSections = !!md && knowledgeSelect.shouldSplit(md);
+    // 'ai' with a small base (or none) sends it whole, as before
+    const fallback = mode === 'ai' && !wantSections ? null : local;
+    if (!wantScreen && !wantSections) return { screen: false, knowledgeOpts: fallback };
+
+    const rules = ['Reply with exactly these lines and nothing else:'];
+    if (wantScreen) {
+      rules.push("screen: yes or no. Say yes only when the answer depends on what is on the user's screen right now " +
+        'and the message does not contain it: it points at something visible ("what is wrong here", "solve this task", ' +
+        '"explain this code" with no code given). General questions, follow-ups to earlier answers and small talk: no.');
+    }
+    if (wantSections) {
+      rules.push('sections: numbers of the notes sections needed to answer, comma-separated, or 0 if none are needed.');
+    }
+    const user = [
+      previous ? `Previous question: ${previous}` : '',
+      `Message: ${String(text || '').slice(0, 1500)}`,
+      wantSections ? `Notes sections:\n${knowledgeSelect.tableOfContents(md)}` : ''
+    ].filter(Boolean).join('\n\n');
+
     const started = Date.now();
+    try {
+      const reply = await this.quickAsk(rules.join('\n'), user, 48);
+      const screen = wantScreen && /screen\s*[:=]\s*(yes|так|true)\b/i.test(reply);
+      let knowledgeOpts = fallback;
+      if (wantSections) {
+        const m = /sections?\s*[:=]\s*([^\n]*)/i.exec(reply) || (!wantScreen ? [null, reply] : null);
+        if (m) {
+          const count = knowledgeSelect.splitSections(md).sections.length;
+          knowledgeOpts = { mode: 'ai', picked: knowledgeSelect.parsePicked(m[1], count) }; // [] = outline only
+        }
+      }
+      logger.info('Request planned', { screen, picked: knowledgeOpts && knowledgeOpts.picked, ms: Date.now() - started });
+      return { screen, knowledgeOpts };
+    } catch (error) {
+      logger.warn('Planning request failed; no screenshot, local section match', { error: error.message });
+      return { screen: false, knowledgeOpts: fallback };
+    }
+  }
+
+  /** One short, non-streamed call with the active provider (6 s limit). */
+  async quickAsk(systemText, userText, maxTokens = 48) {
+    const request = {
+      systemInstruction: { parts: [{ text: systemText }] },
+      contents: [{ role: 'user', parts: [{ text: userText }] }],
+      generationConfig: { maxOutputTokens: maxTokens, temperature: 0, thinkingConfig: { thinkingBudget: 0 } }
+    };
     const run = (async () => {
       if (providers.activeProvider() !== 'gemini') {
-        return providers.streamGeminiRequest(request, null, { maxTokens: 64 });
+        return providers.streamGeminiRequest(request, null, { maxTokens: maxTokens + 16 });
       }
       const config = { ...request.generationConfig, systemInstruction: request.systemInstruction };
       if (!this._supportsThinkingBudget(this.model)) delete config.thinkingConfig;
@@ -949,15 +1008,11 @@ class LLMService {
       return this.extractTextFromCandidates(response) || response.text || '';
     })();
     let timer = null;
-    const reply = await Promise.race([
+    return Promise.race([
       run,
       new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 6000); })
     ]).finally(() => clearTimeout(timer));
-    const picked = knowledgeSelect.parsePicked(reply, count);
-    logger.info('AI picked knowledge sections', { picked, ms: Date.now() - started });
-    return picked; // [] = nothing needed: only the title and the outline are sent
   }
-
 
   /** True when the active provider (Gemini, Claude, OpenAI-compatible) can take requests. */
   isReady() {
@@ -1119,7 +1174,7 @@ class LLMService {
    * {response, metadata} shape. Falls back to the non-streaming path on any
    * streaming failure so reliability is never worse than before.
    */
-  async processTranscriptionWithIntelligentResponseStream(text, activeSkill, sessionMemory = [], programmingLanguage = null, onDelta = null) {
+  async processTranscriptionWithIntelligentResponseStream(text, activeSkill, sessionMemory = [], programmingLanguage = null, onDelta = null, knowledgeOpts = undefined) {
     if (!this.isReady()) {
       throw new Error(this.notReadyMessage());
     }
@@ -1129,7 +1184,7 @@ class LLMService {
 
     let kopts = null;
     try {
-      kopts = await this.prepareKnowledge(text, activeSkill);
+      kopts = knowledgeOpts === undefined ? await this.prepareKnowledge(text, activeSkill) : knowledgeOpts;
       const geminiRequest = this.buildIntelligentTranscriptionRequest(text, activeSkill, sessionMemory, programmingLanguage, kopts);
 
       const fullText = await this.executeStreamingRequest(geminiRequest, (delta) => {

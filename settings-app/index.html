@@ -210,10 +210,10 @@
           <div class="field-label">Скільки бази знань додавати до запиту</div>
           <div class="segmented three" data-env="KNOWLEDGE_MODE">
             <button data-value="full"><i class="fa-solid fa-book"></i>Увесь конспект<small>найточніше, кешується</small></button>
-            <button data-value="smart"><i class="fa-solid fa-filter"></i>Розумний вибір<small>потрібні розділи, миттєво</small></button>
-            <button data-value="ai"><i class="fa-solid fa-list-check"></i>Вибір ШІ<small>2 запити, ШІ обирає</small></button>
+            <button data-value="smart"><i class="fa-solid fa-filter"></i>Розумний вибір<small>за словами, на ПК</small></button>
+            <button data-value="ai"><i class="fa-solid fa-list-check"></i>Вибір ШІ<small>за замовчуванням</small></button>
           </div>
-          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Діє лише для великих баз (понад ~6000 символів із заголовками <code>##</code>), маленькі завжди йдуть повністю. «Розумний вибір» шукає розділи за словами з питання прямо на ПК. «Вибір ШІ» спершу показує моделі лише зміст бази (кілька сотень токенів) і додає розділи, які вона назве: точніше на складних питаннях, але відповідь починається приблизно на 0,5–2 с пізніше.</span></p>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Діє лише для великих баз (понад ~6000 символів із заголовками <code>##</code>), маленькі завжди йдуть повністю. «Розумний вибір» шукає розділи за словами з питання прямо на ПК. «Вибір ШІ» показує моделі лише зміст бази (кілька сотень токенів) у першому, короткому запиті, і до відповіді додаються розділи, які вона назве. Той самий запит вирішує, чи потрібен знімок екрана (Голос і скріншоти), тому окремої затримки немає. Якщо перший запит не вдався, розділи обираються «розумно».</span></p>
 
           <div class="range-row">
             <span>Пам'ять розмови</span>
@@ -307,6 +307,15 @@
             <button data-value="input"><i class="fa-solid fa-paperclip"></i>В поле чату<small>дописати питання до скріншота</small></button>
           </div>
           <p class="hint"><i class="fa-solid fa-circle-info"></i>Ctrl+Alt+S завжди кладе скріншот у чат. Ctrl+V у чаті вставляє картинку з буфера.</p>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Знімок екрана на вимогу ШІ</h2>
+          <div class="segmented" data-env="AUTO_SCREENSHOT">
+            <button data-value="auto"><i class="fa-solid fa-eye"></i>ШІ вирішує сама<small>2 запити: план, потім відповідь</small></button>
+            <button data-value="off"><i class="fa-solid fa-eye-slash"></i>Вимкнено<small>скріншот лише вручну</small></button>
+          </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Перед відповіддю на голосове або текстове питання ШІ коротким запитом (десятки токенів відповіді) оцінює, чи йдеться про те, що зараз на екрані: «що тут не так?», «розв'яжи цю задачу». Якщо так, KnOwly робить знімок (свої вікна в нього не потрапляють) і надсилає його разом із питанням. Відповідь починається приблизно на 0,5–2 с пізніше.</span></p>
         </div>
 
         <div class="card">

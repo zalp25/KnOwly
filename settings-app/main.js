@@ -40,7 +40,7 @@ const ENV_KEYS = [
   'WHISPER_CAPTURE_MODE', 'WHISPER_RESPONSE_TARGET',
   'VOICE_SEND_MODE', 'VOICE_PAUSE_MS', 'SCREENSHOT_SEND_MODE', 'UI_OPACITY',
   'ANSWER_STYLE', 'ANSWER_DIFFICULTY', 'ANSWER_MODE', 'ANSWER_LENGTH', 'SPECIALIZATION',
-  'KNOWLEDGE_MODE', 'CONTEXT_HISTORY', 'HISTORY_TRIM', 'PROMPT_CACHE'
+  'KNOWLEDGE_MODE', 'AUTO_SCREENSHOT', 'CONTEXT_HISTORY', 'HISTORY_TRIM', 'PROMPT_CACHE'
 ];
 const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale'];
 const providers = require('../src/services/providers');

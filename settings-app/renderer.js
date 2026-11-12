@@ -107,7 +107,8 @@
       ANSWER_DIFFICULTY: pick('ANSWER_DIFFICULTY', 'intermediate', ['basic', 'intermediate', 'advanced']),
       ANSWER_MODE: pick('ANSWER_MODE', 'explain', ['explain', 'tutor']),
       ANSWER_LENGTH: pick('ANSWER_LENGTH', 'normal', ['short', 'normal', 'detailed']),
-      KNOWLEDGE_MODE: pick('KNOWLEDGE_MODE', 'smart', ['full', 'smart', 'ai']),
+      KNOWLEDGE_MODE: pick('KNOWLEDGE_MODE', 'ai', ['full', 'smart', 'ai']),
+      AUTO_SCREENSHOT: pick('AUTO_SCREENSHOT', 'auto', ['auto', 'off']),
       CONTEXT_HISTORY: pick('CONTEXT_HISTORY', '10'),
       HISTORY_TRIM: String(env.HISTORY_TRIM || 'true').toLowerCase() === 'false' ? 'false' : 'true',
       PROMPT_CACHE: String(env.PROMPT_CACHE || 'true').toLowerCase() === 'false' ? 'false' : 'true'

@@ -1464,6 +1464,41 @@ class ApplicationController {
     }
   }
 
+  /**
+   * Request 1 of 2 (llmService.planRequest): which knowledge sections the
+   * question needs and whether it needs the screen. When the AI asks for the
+   * screen, a screenshot is taken (KnOwly's own windows are excluded from
+   * captures). Returns { plan, image?, mimeType? }.
+   */
+  async planQuestion(text) {
+    const plan = await llmService.planRequest(text, this.activeSkill);
+    if (!plan.screen) return { plan };
+    try {
+      const capture = await captureService.captureAndProcess();
+      if (capture.imageBuffer && capture.imageBuffer.length) {
+        windowManager.broadcastToAllWindows("toast", { text: "ШІ дивиться на екран: зроблено знімок" });
+        return { plan, image: capture.imageBuffer, mimeType: capture.mimeType || "image/png" };
+      }
+    } catch (error) {
+      logger.warn("Screenshot requested by the AI failed; answering without it", { error: error.message });
+    }
+    return { plan };
+  }
+
+  /** Request 2 of 2: the answer, with the screenshot when the plan asked for one. */
+  async answerPlanned(kind, text, planned, history, programmingLanguage, onDelta) {
+    if (planned.image) {
+      return llmService.processImageWithSkillStream(
+        planned.image, planned.mimeType, this.activeSkill, history, programmingLanguage, onDelta,
+        { userText: text, knowledgeOpts: planned.plan.knowledgeOpts, withHistory: true }
+      );
+    }
+    const run = kind === "voice"
+      ? llmService.processTranscriptionWithIntelligentResponseStream.bind(llmService)
+      : llmService.processTextWithSkillStream.bind(llmService);
+    return run(text, this.activeSkill, history, programmingLanguage, onDelta, planned.plan.knowledgeOpts);
+  }
+
   async processWithLLM(text, sessionHistory) {
     try {
       // Add user input to session memory
@@ -1481,9 +1516,11 @@ class ApplicationController {
       });
       windowManager.showLLMLoading();
 
-      const llmResult = await llmService.processTextWithSkillStream(
+      const planned = await this.planQuestion(text);
+      const llmResult = await this.answerPlanned(
+        "text",
         text,
-        this.activeSkill,
+        planned,
         sessionHistory.recent,
         programmingLanguage,
         (delta) => {
@@ -1677,9 +1714,11 @@ class ApplicationController {
       if (this.shouldShowVoiceOverlay()) {
         windowManager.showLLMLoading();
       }
-      const llmResult = await llmService.processTranscriptionWithIntelligentResponseStream(
+      const planned = await this.planQuestion(cleanText);
+      const llmResult = await this.answerPlanned(
+        "voice",
         cleanText,
-        this.activeSkill,
+        planned,
         sessionHistory.recent,
         programmingLanguage,
         (delta) => {
