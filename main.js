@@ -17,6 +17,10 @@ const { promptLoader, PromptLoader } = require("./prompt-loader");
 const { resolveEnvPath: resolveSharedEnvPath, userSettingsPathFor } = require("./src/core/paths");
 const { formatEnvValue, readEnvFile } = require("./src/core/env-file");
 const { readUserSettings, writeUserSettings } = require("./src/core/user-settings");
+const Shortcuts = require("./src/core/shortcuts");
+const BarItems = require("./src/core/bar-items");
+const { createStore: createKnowledgeStore } = require("./src/core/knowledge-store");
+const { normalizeAppearance } = require("./src/core/appearance");
 function resolveEnvPath() {
   try {
     return resolveSharedEnvPath({ userDataDir: app.getPath("userData"), projectDir: process.cwd() });
@@ -262,6 +266,7 @@ class ApplicationController {
 
       await windowManager.initializeWindows({ showMainWindow: !isFirstRun });
       this.setupGlobalShortcuts();
+      this.applyTextScale();
 
       // Initialize default stealth mode with terminal icon
       this.updateAppIcon("terminal");
@@ -416,40 +421,75 @@ class ApplicationController {
     });
   }
 
+  /**
+   * Register the global shortcuts from src/core/shortcuts.js with the user's
+   * overrides (knowly-settings.json → shortcuts). Called again whenever the
+   * overrides change in KnOwly Settings.
+   */
   setupGlobalShortcuts() {
-    const shortcuts = {
-      "CommandOrControl+Shift+S": () => this.triggerScreenshotOCR(),
-      "CommandOrControl+Shift+V": () => windowManager.toggleVisibility(),
-      "CommandOrControl+Shift+I": () => windowManager.toggleInteraction(),
-      "CommandOrControl+Shift+C": () => windowManager.switchToWindow("chat"),
-      "CommandOrControl+Shift+\\": () => this.clearSessionMemory(),
-      "CommandOrControl+,": () => windowManager.showSettings(),
-      "Alt+A": () => windowManager.toggleInteraction(),
-      "Alt+R": () => this.toggleSpeechRecognition(),
-      "CommandOrControl+Shift+T": () => windowManager.forceAlwaysOnTopForAllWindows(),
-      "CommandOrControl+Shift+Alt+T": () => {
-        const results = windowManager.testAlwaysOnTopForAllWindows();
-        logger.info('Always-on-top test triggered via shortcut', results);
-      },
-      // Context-sensitive shortcuts based on interaction mode
-      "CommandOrControl+Up": () => this.handleUpArrow(),
-      "CommandOrControl+Down": () => this.handleDownArrow(),
-      "CommandOrControl+Left": () => this.handleLeftArrow(),
-      "CommandOrControl+Right": () => this.handleRightArrow(),
-      // KnOwly additions
-      "CommandOrControl+Shift+K": () => this.openQuickSettings(),
-      "CommandOrControl+Alt+S": () => this.triggerScreenshotOCR("input"),
-      "CommandOrControl+Shift+Enter": () => this.sendVoiceNow(),
-      "CommandOrControl+Shift+M": () => this.toggleVoiceSendMode(),
-      "CommandOrControl+Shift+Y": () => this.copyLastAnswer(),
-      "CommandOrControl+Alt+Up": () => this.nudgeOpacity(0.1),
-      "CommandOrControl+Alt+Down": () => this.nudgeOpacity(-0.1),
+    const handlers = {
+      screenshot: () => this.triggerScreenshotOCR(),
+      screenshotToChat: () => this.triggerScreenshotOCR("input"),
+      listen: () => this.toggleSpeechRecognition(),
+      sendVoice: () => this.sendVoiceNow(),
+      voiceMode: () => this.toggleVoiceSendMode(),
+      copyAnswer: () => this.copyLastAnswer(),
+      saveAnswer: () => this.saveAnswerToKnowledge(),
+      chat: () => windowManager.switchToWindow("chat"),
+      quickSettings: () => this.openQuickSettings(),
+      settings: () => windowManager.showSettings(),
+      toggleVisibility: () => windowManager.toggleVisibility(),
+      clickThrough: () => windowManager.toggleInteraction(),
+      opacityMore: () => this.nudgeOpacity(0.1),
+      opacityLess: () => this.nudgeOpacity(-0.1),
+      moveLeft: () => this.handleLeftArrow(),
+      moveRight: () => this.handleRightArrow(),
+      alwaysOnTop: () => windowManager.forceAlwaysOnTopForAllWindows(),
+      kbPrev: () => this.handleUpArrow(),
+      kbNext: () => this.handleDownArrow(),
+      clearHistory: () => this.clearSessionMemory(),
     };
 
-    Object.entries(shortcuts).forEach(([accelerator, handler]) => {
-      const success = globalShortcut.register(accelerator, handler);
-      this.hotkeyStatus[accelerator] = success;
-      logger.debug("Global shortcut registered", { accelerator, success });
+    const overrides = readUserSettings(USER_SETTINGS_PATH).shortcuts;
+    this._shortcutOverridesJson = JSON.stringify(overrides || {});
+    const combos = Shortcuts.effective(overrides);
+    globalShortcut.unregisterAll();
+    this.hotkeyStatus = {};
+    const used = new Set();
+    Shortcuts.ACTIONS.forEach((action) => {
+      const accelerator = combos[action.id];
+      const handler = handlers[action.id];
+      if (!accelerator || !handler) {
+        this.hotkeyStatus[action.id] = { accelerator: "", ok: true };
+        return;
+      }
+      const norm = Shortcuts.normalize(accelerator);
+      let success = false;
+      if (!used.has(norm)) {
+        try {
+          success = globalShortcut.register(accelerator, handler);
+        } catch (error) {
+          logger.warn("Invalid shortcut", { accelerator, error: error.message });
+        }
+      }
+      used.add(norm);
+      this.hotkeyStatus[action.id] = { accelerator, ok: success };
+      logger.debug("Global shortcut registered", { action: action.id, accelerator, success });
+    });
+  }
+
+  /** Shortcut list for the overlay (ℹ) with registration status. */
+  getHotkeyList() {
+    return Shortcuts.ACTIONS.map((action) => {
+      const status = this.hotkeyStatus[action.id] || { accelerator: action.def, ok: true };
+      return {
+        id: action.id,
+        title: action.title,
+        group: action.group,
+        accelerator: status.accelerator,
+        label: Shortcuts.label(status.accelerator),
+        ok: status.ok
+      };
     });
   }
 
@@ -536,7 +576,10 @@ class ApplicationController {
     ipcMain.handle("get-quick-state", () => this.getQuickState());
     ipcMain.handle("set-quick-setting", (_event, patch) => this.setQuickSetting(patch || {}));
     ipcMain.handle("test-ai-connection", () => this.testAiConnection());
-    ipcMain.handle("get-hotkeys", () => ({ ...this.hotkeyStatus }));
+    ipcMain.handle("get-hotkeys", () => this.getHotkeyList());
+    ipcMain.handle("save-to-knowledge", (_event, payload) => this.saveAnswerToKnowledge(payload || {}));
+    ipcMain.handle("bar-context-menu", (event, itemId) => this.showBarContextMenu(event.sender, itemId));
+    ipcMain.handle("bar-action", (_event, action) => this.runBarAction(action));
     ipcMain.handle("send-chat-with-images", (_event, payload) => this.sendChatWithImages(payload || {}));
     ipcMain.handle("send-voice-now", () => this.sendVoiceNow());
     ipcMain.handle("list-audio-apps", () => appAudio.listApps());
@@ -1263,7 +1306,12 @@ class ApplicationController {
 
   reloadUserSettingsFromDisk() {
     const prefs = readUserSettings(USER_SETTINGS_PATH);
-    this.broadcastQuickState(); // starred models may have changed
+    if (JSON.stringify(prefs.shortcuts || {}) !== this._shortcutOverridesJson) {
+      logger.info("Shortcuts changed on disk; re-registering");
+      this.setupGlobalShortcuts();
+    }
+    this.applyTextScale();
+    this.broadcastQuickState(); // starred models, bar layout, accent, shortcuts
     const patch = {};
     if (prefs.codingLanguage && prefs.codingLanguage !== this.codingLanguage) {
       patch.codingLanguage = prefs.codingLanguage;
@@ -1949,8 +1997,135 @@ class ApplicationController {
       },
       voice: { pauseMs: this.voicePauseMs(), sendMode: this.voiceSendMode() },
       screenshot: { sendMode: this.screenshotSendMode() },
-      opacity: this.uiOpacity()
+      opacity: this.uiOpacity(),
+      barLayout: this.barLayout(),
+      appearance: normalizeAppearance(readUserSettings(USER_SETTINGS_PATH)),
+      hotkeys: this.getHotkeyList()
     };
+  }
+
+  barLayout() {
+    return BarItems.normalize(readUserSettings(USER_SETTINGS_PATH).barLayout);
+  }
+
+  /** Change the overlay bar: { hide: id } | { show: id } | { reset: true } | { showAll: true }. */
+  updateBarLayout(change) {
+    const layout = this.barLayout();
+    let hidden = new Set(layout.hidden);
+    let order = layout.order;
+    if (change.hide && BarItems.byId(change.hide) && !BarItems.byId(change.hide).locked) hidden.add(change.hide);
+    if (change.show) hidden.delete(change.show);
+    if (change.showAll) hidden = new Set();
+    if (change.reset) {
+      order = BarItems.DEFAULT.order;
+      hidden = new Set(BarItems.DEFAULT.hidden);
+    }
+    writeUserSettings(USER_SETTINGS_PATH, { barLayout: { order, hidden: [...hidden] } });
+    this.broadcastQuickState();
+  }
+
+  /** Right click on a bar button: hide it, bring hidden ones back, open the layout editor. */
+  showBarContextMenu(sender, itemId) {
+    const { Menu, BrowserWindow: BW } = require("electron");
+    const item = BarItems.byId(itemId);
+    const layout = this.barLayout();
+    const template = [];
+    if (item && !item.locked) {
+      template.push({ label: `Сховати «${item.title}»`, click: () => this.updateBarLayout({ hide: item.id }) });
+    } else if (item && item.locked) {
+      template.push({ label: `«${item.title}» завжди видима`, enabled: false });
+    }
+    if (layout.hidden.length) {
+      template.push({
+        label: "Повернути кнопку",
+        submenu: layout.hidden.map((id) => ({ label: BarItems.byId(id).title, click: () => this.updateBarLayout({ show: id }) }))
+      });
+      template.push({ label: "Показати всі кнопки", click: () => this.updateBarLayout({ showAll: true }) });
+    }
+    template.push({ type: "separator" });
+    template.push({ label: "Налаштувати панель…", click: () => this.openSettingsApp("bar") });
+    template.push({ label: "Скинути панель", click: () => this.updateBarLayout({ reset: true }) });
+    Menu.buildFromTemplate(template).popup({ window: BW.fromWebContents(sender) || undefined });
+    return true;
+  }
+
+  /** Buttons that exist only on the bar (chat, notes, settings). */
+  runBarAction(action) {
+    if (action === "chat") return this.showChatWindow();
+    if (action === "notes") return this.saveAnswerToKnowledge();
+    if (action === "settings") return this.openSettingsApp();
+    if (action === "bar") return this.openSettingsApp("bar");
+    return null;
+  }
+
+  /**
+   * Separate KnOwly Settings app (only when running from source; the packaged
+   * build has the built-in settings window).
+   */
+  openSettingsApp(page) {
+    const settingsDir = path.join(__dirname, "settings-app");
+    if (app.isPackaged || !fs.existsSync(settingsDir)) {
+      windowManager.showSettings();
+      return;
+    }
+    try {
+      const { spawn } = require("child_process");
+      const env = { ...process.env };
+      delete env.ELECTRON_RUN_AS_NODE;
+      const args = [settingsDir];
+      if (page) args.push(`--page=${page}`);
+      const child = spawn(process.execPath, args, { env, detached: true, stdio: "ignore" });
+      child.unref();
+    } catch (error) {
+      logger.warn("Cannot start KnOwly Settings", { error: error.message });
+      windowManager.showSettings();
+    }
+  }
+
+  knowledgeStore() {
+    if (!this._knowledgeStore) this._knowledgeStore = createKnowledgeStore(promptLoader.knowledgeDir);
+    return this._knowledgeStore;
+  }
+
+  /** Append an answer (and its question) to a knowledge base; default = the active one. */
+  saveAnswerToKnowledge({ answer, question, base } = {}) {
+    const text = String(answer || this._lastAnswer || "").trim();
+    if (!text) {
+      windowManager.broadcastToAllWindows("toast", { text: "Ще немає відповіді, яку можна зберегти" });
+      return { ok: false, message: "Немає відповіді" };
+    }
+    const target = base || this.activeSkill || "Конспект";
+    const q = String(question || "").replace(/\s+/g, " ").trim();
+    try {
+      const result = this.knowledgeStore().append(target, {
+        title: q ? (q.length > 90 ? `${q.slice(0, 89)}…` : q) : "",
+        text: q ? `> ${q}\n\n${text}` : text,
+        source: "відповідь ШІ"
+      });
+      if (result.ok) {
+        windowManager.broadcastToAllWindows("toast", { text: `Збережено в конспект «${result.id}»` });
+      }
+      return result;
+    } catch (error) {
+      logger.warn("Saving to knowledge failed", { error: error.message });
+      windowManager.broadcastToAllWindows("toast", { text: `Не вдалося зберегти: ${error.message}` });
+      return { ok: false, message: error.message };
+    }
+  }
+
+  /** Text size of the chat and answer windows (KnOwly Settings → Вигляд). */
+  applyTextScale() {
+    const { textScale } = normalizeAppearance(readUserSettings(USER_SETTINGS_PATH));
+    this._textScaleHooked = this._textScaleHooked || new WeakSet();
+    ["chat", "llmResponse"].forEach((name) => {
+      const win = windowManager.getWindow(name);
+      if (!win || win.isDestroyed()) return;
+      try { win.webContents.setZoomFactor(textScale); } catch (_) { /* window still loading */ }
+      if (!this._textScaleHooked.has(win.webContents)) {
+        this._textScaleHooked.add(win.webContents);
+        win.webContents.on("did-finish-load", () => this.applyTextScale());
+      }
+    });
   }
 
   broadcastQuickState() {
@@ -1963,6 +2138,10 @@ class ApplicationController {
 
   /** Apply one change from the quick-settings panel and persist it to .env. */
   setQuickSetting(patch) {
+    if (patch.bar && typeof patch.bar === "object") {
+      this.updateBarLayout(patch.bar);
+      return this.getQuickState();
+    }
     const updates = {};
     let aiChanged = false;
     if (patch.provider && providers.PROVIDERS[patch.provider]) {
@@ -2369,11 +2548,11 @@ class ApplicationController {
       const path = require("path");
       const fs = require("fs");
 
-      // Icon mapping for available icons in assests/icons folder
+      // Icon mapping for available icons in assets/icons folder
       const iconPaths = {
-        terminal: "assests/icons/terminal.png",
-        activity: "assests/icons/activity.png",
-        settings: "assests/icons/settings.png",
+        terminal: "assets/icons/terminal.png",
+        activity: "assets/icons/activity.png",
+        settings: "assets/icons/settings.png",
       };
 
       // App name mapping for stealth mode
@@ -2463,7 +2642,7 @@ class ApplicationController {
           // Force dock refresh
           setTimeout(() => {
             app.dock.setIcon(
-              require("path").resolve(__dirname, `assests/icons/${iconKey}.png`)
+              require("path").resolve(__dirname, `assets/icons/${iconKey}.png`)
             );
           }, 50);
         }

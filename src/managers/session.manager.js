@@ -77,6 +77,10 @@ class SessionManager {
    * Add user transcription or chat input
    */
   addUserInput(text, source = 'chat') {
+    // The chat path records the same message twice (on receive and before the
+    // request); a duplicate would be sent to the AI again with every request.
+    const last = this.sessionMemory[this.sessionMemory.length - 1];
+    if (last && last.role === 'user' && last.content === text) return last;
     return this.addConversationEvent({
       role: 'user',
       content: text,
@@ -196,11 +200,12 @@ class SessionManager {
    * @param {string|null} skillName - Target skill name (defaults to current skill)
    * @param {string|null} programmingLanguage - Optional programming language for injection
    */
-  getSkillContext(skillName = null, programmingLanguage = null) {
+  getSkillContext(skillName = null, programmingLanguage = null, knowledgeOpts = null) {
     const targetSkill = skillName || this.currentSkill;
     
-    // Live content of knowledge/<skill>.md (+ language rule if one is chosen).
-    const skillPrompt = promptLoader.getSkillPrompt(targetSkill, programmingLanguage);
+    // Live content of knowledge/<skill>.md (+ language rule if one is chosen);
+    // knowledgeOpts = only the sections this request needs (KNOWLEDGE_MODE).
+    const skillPrompt = promptLoader.getSkillPrompt(targetSkill, programmingLanguage, knowledgeOpts);
     
     // Get recent events for this skill
     const skillEvents = this.sessionMemory

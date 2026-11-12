@@ -395,27 +395,31 @@
       .qs-row-stack { grid-template-columns: 1fr; gap: 6px; }
       .qs-seg button { white-space: nowrap; }
       .qs-hr { height: 1px; background: rgba(255,255,255,0.07); margin: 10px 0; }
+      .qs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .qs-chip { height: 26px; padding: 0 10px; border-radius: 13px; border: 1px dashed rgba(255,255,255,0.25); background: rgba(255,255,255,0.05); color: var(--text); font: 600 11px var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+      .qs-chip:hover { background: rgba(124,140,255,0.2); border-style: solid; }
+      [data-bar].bar-hidden { display: none !important; }
+      .chip-logo { width: 13px; height: 13px; flex: none; }
       #barToast { color: var(--ok); font-size: 11px; font-weight: 600; white-space: nowrap; display: none; padding: 0 4px; }
       #barToast.show { display: inline; }
     </style>
   </head>
   <body>
     <div class="command-tab">
-      <div class="command-item" title="Скріншот (Ctrl+Shift+S) · у поле чату: Ctrl+Alt+S">
+      <!-- Order and visibility come from KnOwly Settings → Панель (src/ui/bar-layout.js).
+           Right click on a button: hide it / bring hidden ones back. -->
+      <div class="command-item" id="screenshotButton" data-bar="screenshot" title="Скріншот">
         <i class="fas fa-camera"></i>
       </div>
-      <div class="command-separator"></div>
-      <div class="command-item" id="micButton">
+      <div class="command-item" id="micButton" data-bar="mic">
         <i class="fas fa-microphone"></i>
       </div>
-      <div class="command-separator"></div>
-      <div class="command-item" id="skillIndicator">
+      <div class="command-item" id="skillIndicator" data-bar="skill">
         <i class="fas fa-brain"></i>
         <!-- Knowledge bases: filled at runtime from knowledge/*.md -->
         <select id="skillSelect" title="База знань (файли з папки knowledge/)"></select>
       </div>
-      <div class="command-separator"></div>
-      <div class="command-item" id="languageSelector">
+      <div class="command-item" id="languageSelector" data-bar="language">
         <i class="fas fa-code"></i>
         <select id="codingLanguage">
           <option value="none">None</option>
@@ -426,22 +430,29 @@
           <option value="javascript">JavaScript</option>
         </select>
       </div>
-      <div class="command-separator"></div>
-      <div class="status-chip" id="aiChip" title="Стан ШІ — клік: швидкі налаштування">
-        <span class="dot" id="aiChipDot"></span><span id="aiChipText">ШІ</span>
+      <div class="status-chip" id="aiChip" data-bar="aiChip" title="Стан ШІ — клік: швидкі налаштування">
+        <img class="chip-logo" id="aiChipLogo" alt="" hidden><span class="dot" id="aiChipDot"></span><span id="aiChipText">ШІ</span>
       </div>
-      <div class="status-chip" id="speechChip" title="Розпізнавання мови — клік: налаштування слухання">
+      <div class="status-chip" id="speechChip" data-bar="speechChip" title="Розпізнавання мови — клік: налаштування слухання">
         <span class="dot" id="speechChipDot"></span><span id="speechChipText">Мова</span>
       </div>
-      <span id="barToast"></span>
-      <div class="command-separator"></div>
-      <div class="command-item" id="quickButton" title="Швидкі налаштування (Ctrl+Shift+K)">
+      <div class="command-item" id="chatButton" data-bar="chat" title="Чат">
+        <i class="fas fa-comments"></i>
+      </div>
+      <div class="command-item" id="notesButton" data-bar="notes" title="Зберегти останню відповідь у конспект">
+        <i class="fas fa-thumbtack"></i>
+      </div>
+      <div class="command-item" id="quickButton" data-bar="quick" title="Швидкі налаштування">
         <i class="fas fa-sliders"></i>
       </div>
-      <div class="command-item" id="infoButton" title="Гарячі клавіші">
+      <div class="command-item" id="infoButton" data-bar="info" title="Гарячі клавіші">
         <i class="fas fa-circle-info"></i>
       </div>
-      <div class="command-separator"></div>
+      <div class="command-item" id="settingsButton" data-bar="settings" title="Усі налаштування">
+        <i class="fas fa-gear"></i>
+      </div>
+      <span id="barToast"></span>
+      <div class="command-separator" data-bar-end></div>
       <div class="status-dot non-interactive" id="statusDot"></div>
     </div>
 
@@ -482,7 +493,7 @@
     <div class="qs-page" data-page="listen">
       <div class="qs-section">Розпізнавання <span class="qs-status"><span class="dot" id="qsSpeechDot"></span><span id="qsSpeechText">—</span></span></div>
       <div class="qs-row"><label>Рушій</label><select id="qsSpeechProvider"><option value="whisper">Whisper (локально)</option><option value="azure">Azure Speech</option></select></div>
-      <div class="qs-row"><label>Модель Whisper</label><select id="qsWhisperModel">
+      <div class="qs-row" id="qsWhisperRow"><label>Модель Whisper</label><select id="qsWhisperModel">
         <option value="small">small — швидка</option><option value="medium">medium</option><option value="turbo">turbo — найкраща для uk</option><option value="large-v3">large-v3</option></select></div>
       <div class="qs-row qs-row-stack"><label>Що слухати</label>
         <div class="qs-seg" id="qsListenMode"><button data-v="mic">🎤 Лише мікрофон</button><button data-v="system">🔊 Лише системний звук</button><button data-v="both">Обидва</button></div></div>
@@ -512,13 +523,26 @@
       <div class="qs-section">Прозорість</div>
       <div class="qs-row"><label>Непрозорість</label>
         <div class="qs-inline"><input type="range" id="qsOpacity" min="20" max="100" step="1" /><span class="qs-value" id="qsOpacityVal"></span></div></div>
-      <div class="qs-note">Ctrl+Alt+↑ / ↓ — менш / більш прозоро. Alt+A — кліки крізь вікно (вимкнути тим самим Alt+A). Ctrl+Shift+V — показати / сховати.</div>
+      <div class="qs-note">Ctrl+Alt+↑ / ↓ — менш / більш прозоро. Alt+A — кліки крізь вікно (вимкнути тим самим Alt+A). Ctrl+Shift+V — показати / сховати. Комбінації можна змінити в KnOwly Settings.</div>
+      <div class="qs-hr"></div>
+      <div class="qs-section">Панель</div>
+      <div id="qsHiddenRow" style="display:none">
+        <div class="qs-note" style="margin:0 0 6px">Приховані кнопки — клік повертає на панель:</div>
+        <div class="qs-chips" id="qsHiddenButtons"></div>
+      </div>
+      <div class="qs-inline" style="margin-top:8px">
+        <button class="qs-btn" id="qsBarEdit"><i class="fas fa-grip-vertical"></i> Порядок і вигляд…</button>
+        <button class="qs-btn" id="qsBarReset" title="Стандартний порядок, усі основні кнопки"><i class="fas fa-rotate-left"></i> Скинути</button>
+      </div>
+      <div class="qs-note">Правий клік на кнопці панелі — сховати її або повернути приховані.</div>
     </div>
   </div>
 
     <script src="./src/ui/glass.js"></script>
     <script src="./src/ui/main-window.js"></script>
     <script src="./src/core/shortcuts.js"></script>
+    <script src="./src/core/bar-items.js"></script>
     <script src="./src/ui/quick-settings.js"></script>
+    <script src="./src/ui/bar-layout.js"></script>
   </body>
 </html>

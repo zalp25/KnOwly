@@ -105,7 +105,11 @@
       UI_OPACITY: pick('UI_OPACITY', '0.72'),
       ANSWER_DIFFICULTY: pick('ANSWER_DIFFICULTY', 'intermediate', ['basic', 'intermediate', 'advanced']),
       ANSWER_MODE: pick('ANSWER_MODE', 'explain', ['explain', 'tutor']),
-      ANSWER_LENGTH: pick('ANSWER_LENGTH', 'normal', ['short', 'normal', 'detailed'])
+      ANSWER_LENGTH: pick('ANSWER_LENGTH', 'normal', ['short', 'normal', 'detailed']),
+      KNOWLEDGE_MODE: pick('KNOWLEDGE_MODE', 'smart', ['full', 'smart', 'ai']),
+      CONTEXT_HISTORY: pick('CONTEXT_HISTORY', '10'),
+      HISTORY_TRIM: String(env.HISTORY_TRIM || 'true').toLowerCase() === 'false' ? 'false' : 'true',
+      PROMPT_CACHE: String(env.PROMPT_CACHE || 'true').toLowerCase() === 'false' ? 'false' : 'true'
     });
     values['pref:codingLanguage'] = state.prefs.codingLanguage || 'cpp';
     values['pref:activeSkill'] = state.prefs.activeSkill && state.skills.some((s) => s.id === state.prefs.activeSkill)
@@ -114,6 +118,14 @@
     values['pref:favoriteModels'] = JSON.stringify({
       gemini: fav.gemini || [], anthropic: fav.anthropic || [], openai: fav.openai || []
     });
+    // Only overrides that point at real actions; sorted so "no change" compares equal
+    const sc = state.prefs.shortcuts && typeof state.prefs.shortcuts === 'object' ? state.prefs.shortcuts : {};
+    const ids = window.KnowlyShortcuts.ACTIONS.map((a) => a.id);
+    values['pref:shortcuts'] = JSON.stringify(Object.fromEntries(Object.keys(sc).filter((k) => ids.includes(k) && typeof sc[k] === 'string').sort().map((k) => [k, sc[k]])));
+    values['pref:barLayout'] = JSON.stringify(window.KnowlyBar.normalize(state.prefs.barLayout));
+    const look = window.KnowlyAppearance.normalizeAppearance(state.prefs);
+    values['pref:accent'] = look.accent;
+    values['pref:textScale'] = String(look.textScale);
     return values;
   }
 
@@ -197,6 +209,15 @@
     const url = name && { OpenAI: 'https://platform.openai.com/api-keys', OpenRouter: 'https://openrouter.ai/keys', DeepSeek: 'https://platform.deepseek.com/api_keys', Groq: 'https://console.groq.com/keys' }[name];
     $('#openaiKeyHint').dataset.url = url || '';
 
+    const history = Number(current.CONTEXT_HISTORY);
+    $('#historyValue').textContent = history ? `${history} повід.` : 'вимк.';
+    const scale = Number(current['pref:textScale']) || 1;
+    $('#textScaleValue').textContent = `${Math.round(scale * 100)}%`;
+    $('#textPreview').style.fontSize = `${(13.5 * scale).toFixed(1)}px`;
+    const accent = window.KnowlyAppearance.ACCENTS[current['pref:accent']] || window.KnowlyAppearance.ACCENTS.violet;
+    $('#glassPreview').style.setProperty('--accent', accent.colors[0]);
+    $('#textPreview').style.setProperty('--accent', accent.colors[0]);
+
     renderFavCount();
   }
 
@@ -207,7 +228,8 @@
       const value = current[key];
       if (key.startsWith('pref:')) {
         const name = key.slice(5);
-        prefs[name] = name === 'favoriteModels' ? JSON.parse(value) : value;
+        prefs[name] = ['favoriteModels', 'shortcuts', 'barLayout'].includes(name) ? JSON.parse(value)
+          : name === 'textScale' ? Number(value) : value;
       } else {
         env[key] = typeof value === 'string' ? value.trim() : value;
         if (key === 'SYSTEM_AUDIO_MODE') env.CAPTURE_SYSTEM_AUDIO = value === 'mic' ? 'false' : 'true';
@@ -335,7 +357,7 @@
     knowledge = await window.knowly.listKnowledge();
     const list = $('#kbList');
     list.textContent = '';
-    if (!knowledge.length) list.appendChild(el('div', { class: 'empty', text: 'Поки немає жодної бази.' }));
+    if (!knowledge.length) list.appendChild(el('div', { class: 'empty', text: 'Поки немає жодної бази. Створіть нову або перетягніть сюди .md / .txt.' }));
     knowledge.forEach((kb) => {
       const size = kb.size < 1024 ? `${kb.size} Б` : `${(kb.size / 1024).toFixed(1)} КБ`;
       const selected = current['pref:activeSkill'] === kb.id;
@@ -350,29 +372,345 @@
           el('div', { class: 'model-name', text: kb.size < 40 ? 'порожня: звичайний запит без контексту' : `${size} · змінено ${new Date(kb.modified).toLocaleDateString('uk-UA')}` })
         ]),
         el('div', { class: 'model-meta' }, [
-          el('button', { class: 'btn small ghost', onclick: (e) => { e.stopPropagation(); window.knowly.openKnowledge(kb.id); } }, [icon('fa-regular fa-pen-to-square'), 'Редагувати'])
+          el('button', { class: 'btn small ghost', onclick: (e) => { e.stopPropagation(); openEditor(kb.id); } }, [icon('fa-regular fa-pen-to-square'), 'Редагувати'])
         ])
       ]));
     });
+    renderNoteTargets();
+  }
+
+  function renderNoteTargets() {
+    const select = $('#noteTarget');
+    const prev = select.value;
+    select.textContent = '';
+    knowledge.filter((kb) => kb.id.toLowerCase() !== 'none').forEach((kb) => select.appendChild(el('option', { value: kb.id, text: kb.id })));
+    select.appendChild(el('option', { value: '__new', text: '＋ Нова база…' }));
+    const active = current['pref:activeSkill'];
+    select.value = [...select.options].some((o) => o.value === prev) ? prev
+      : [...select.options].some((o) => o.value === active) ? active : select.options[0].value;
+    $('#noteNewRow').style.display = select.value === '__new' ? '' : 'none';
+  }
+
+  async function importFiles(fileList) {
+    const files = [];
+    for (const f of fileList) {
+      if (!/\.(md|markdown|txt|text)$/i.test(f.name)) { toast(`«${f.name}»: лише .md і .txt`, 'bad'); continue; }
+      if (f.size > 2 * 1024 * 1024) { toast(`«${f.name}»: завеликий файл`, 'bad'); continue; }
+      // eslint-disable-next-line no-await-in-loop
+      files.push({ name: f.name, content: await f.text() });
+    }
+    if (!files.length) return;
+    showImportResult(await window.knowly.importKnowledge(files));
+  }
+
+  function showImportResult(result) {
+    if (!result || !result.ok) { toast(`Не вдалося імпортувати: ${(result && result.message) || ''}`, 'bad'); return; }
+    const done = result.results.filter((r) => r.ok);
+    const failed = result.results.filter((r) => !r.ok);
+    renderKnowledge();
+    if (done.length) toast(`Імпортовано: ${done.map((r) => `«${r.id}»`).join(', ')}${failed.length ? ` · пропущено ${failed.length}` : ''}`);
+    else if (failed.length) toast(`Не імпортовано: ${failed.map((r) => `${r.name} (${r.message})`).join(', ')}`, 'bad');
+  }
+
+  // In-app editor
+  let editing = null; // { id, content }
+  async function openEditor(id) {
+    const result = await window.knowly.readKnowledge(id);
+    if (!result.ok) { toast(result.message, 'bad'); return; }
+    editing = { id: result.id, content: result.content };
+    $('#kbEditName').value = result.id;
+    $('#kbEditText').value = result.content;
+    updateEditorMeta();
+    $('#kbEditor').hidden = false;
+    $('#kbEditText').focus();
+  }
+  const editorDirty = () => editing && ($('#kbEditText').value !== editing.content || $('#kbEditName').value.trim() !== editing.id);
+  function updateEditorMeta() {
+    const text = $('#kbEditText').value;
+    const sections = (text.match(/^#{2,3}\s/gm) || []).length;
+    $('#kbEditMeta').textContent = `${text.length.toLocaleString('uk-UA')} симв. · ≈${Math.ceil(text.length / 3.5).toLocaleString('uk-UA')} токенів · розділів: ${sections}${editorDirty() ? ' · змінено' : ''}`;
+  }
+  function closeEditor(force = false) {
+    if (!force && editorDirty() && !window.confirm('Закрити без збереження змін?')) return;
+    editing = null;
+    $('#kbEditor').hidden = true;
+  }
+  async function saveEditor() {
+    if (!editing) return;
+    const newName = $('#kbEditName').value.trim();
+    let id = editing.id;
+    if (newName && newName !== id) {
+      const renamed = await window.knowly.renameKnowledge(id, newName);
+      if (!renamed.ok) { toast(renamed.message, 'bad'); return; }
+      // Keep the startup base pointing at the renamed file
+      if (original['pref:activeSkill'] === id) {
+        await window.knowly.save({ env: {}, prefs: { activeSkill: renamed.id } });
+        original['pref:activeSkill'] = renamed.id;
+      }
+      if (current['pref:activeSkill'] === id) current['pref:activeSkill'] = renamed.id;
+      id = renamed.id;
+    }
+    const result = await window.knowly.writeKnowledge(id, $('#kbEditText').value);
+    if (!result.ok) { toast(result.message, 'bad'); return; }
+    closeEditor(true);
+    renderKnowledge();
+    updateSavebar();
+    toast(`Базу «${id}» збережено.`);
   }
 
   // ── Shortcuts ───────────────────────────────────────────────────────
 
+  const SC = window.KnowlyShortcuts;
+  let recordingId = null;
+  const keyProbes = {}; // normalized accelerator -> { state: 'busy'|'free'|'taken' }
+
+  const shortcutOverrides = () => JSON.parse(current['pref:shortcuts'] || '{}');
+  const savedCombos = () => SC.effective(JSON.parse(original['pref:shortcuts'] || '{}'));
+
+  function setShortcut(id, accelerator) {
+    const overrides = shortcutOverrides();
+    const action = SC.ACTIONS.find((a) => a.id === id);
+    if (SC.normalize(accelerator) === SC.normalize(action.def)) delete overrides[id];
+    else overrides[id] = accelerator;
+    setValue('pref:shortcuts', JSON.stringify(overrides));
+    renderShortcuts();
+  }
+
+  /** Ask the OS whether a new combination is free (only for ones KnOwly doesn't hold). */
+  function probeIfNeeded(accelerator) {
+    const n = SC.normalize(accelerator);
+    if (!n || keyProbes[n] || !SC.isUsable(accelerator)) return;
+    if (Object.values(savedCombos()).some((a) => SC.normalize(a) === n)) return; // KnOwly holds it now
+    keyProbes[n] = { state: 'busy' };
+    window.knowly.probeShortcut(accelerator).then((r) => {
+      keyProbes[n] = { state: r && r.free ? 'free' : 'taken' };
+      renderShortcuts();
+    }).catch(() => { delete keyProbes[n]; });
+  }
+
+  function shortcutIssues(id, accelerator, all) {
+    const issues = SC.conflicts(id, accelerator, all);
+    const probe = keyProbes[SC.normalize(accelerator)];
+    if (probe && probe.state === 'taken') issues.push({ level: 'warn', text: 'Зараз зайнята іншою програмою — у KnOwly може не спрацювати' });
+    return issues;
+  }
+
+  function shortcutErrors() {
+    const all = SC.effective(shortcutOverrides());
+    return SC.ACTIONS.filter((a) => all[a.id] && SC.conflicts(a.id, all[a.id], all).some((i) => i.level === 'error'));
+  }
+
+  function comboKeys(accelerator) {
+    const label = SC.label(accelerator);
+    return label.split('+').flatMap((k, j) => [j ? el('span', { class: 'plus', text: '+' }) : null, el('kbd', { text: k })]);
+  }
+
   function renderShortcuts() {
     const host = $('#shortcutGroups');
+    host.textContent = '';
+    const all = SC.effective(shortcutOverrides());
+    const overrides = shortcutOverrides();
+    let changed = 0;
+    let problems = 0;
     const groups = {};
-    data.shortcuts.forEach(([, keys, title, group]) => { (groups[group] = groups[group] || []).push([keys, title]); });
-    Object.entries(groups).forEach(([group, items]) => {
+    SC.ACTIONS.forEach((a) => { (groups[a.group] = groups[a.group] || []).push(a); });
+    Object.entries(groups).forEach(([group, actions]) => {
       host.appendChild(el('div', { class: 'card' }, [
         el('h2', { class: 'card-title', text: group }),
-        ...items.map(([keys, title]) => el('div', { class: 'shortcut-row' }, [
-          el('span', { class: 'keys' }, keys.split(' / ').flatMap((combo, i) => [
-            i ? el('span', { class: 'sep', text: '/' }) : null,
-            ...combo.split('+').flatMap((k, j) => [j ? el('span', { class: 'plus', text: '+' }) : null, el('kbd', { text: k })])
-          ])),
-          el('span', { text: title })
-        ]))
+        ...actions.map((action) => {
+          const acc = all[action.id];
+          const isCustom = Object.prototype.hasOwnProperty.call(overrides, action.id);
+          if (isCustom) changed++;
+          if (acc) probeIfNeeded(acc);
+          const issues = acc ? shortcutIssues(action.id, acc, all) : [];
+          if (issues.length) problems++;
+          const recording = recordingId === action.id;
+          const comboBtn = el('button', {
+            class: `combo${recording ? ' recording' : ''}${acc ? '' : ' empty'}${issues.some((i) => i.level === 'error') ? ' error' : issues.length ? ' warn' : ''}`,
+            title: 'Клацніть і натисніть нову комбінацію',
+            onclick: () => { recordingId = recording ? null : action.id; renderShortcuts(); }
+          }, recording ? [el('span', { class: 'rec-dot' }), 'Натисніть комбінацію…'] : acc ? comboKeys(acc) : ['не призначено']);
+          const probe = acc && keyProbes[SC.normalize(acc)];
+          return el('div', { class: 'shortcut-row editable' }, [
+            comboBtn,
+            el('div', { class: 'shortcut-text' }, [
+              el('span', { text: action.title }),
+              ...issues.map((i) => el('div', { class: `issue ${i.level}` }, [icon(i.level === 'error' ? 'fa-solid fa-circle-xmark' : 'fa-solid fa-triangle-exclamation'), i.text])),
+              probe && probe.state === 'free' && !issues.length && isCustom ? el('div', { class: 'issue ok' }, [icon('fa-solid fa-circle-check'), 'Вільна']) : null,
+              isCustom && action.def ? el('div', { class: 'issue muted', text: `За замовчуванням: ${SC.label(action.def)}` }) : null
+            ]),
+            el('div', { class: 'shortcut-actions' }, [
+              isCustom ? el('button', { class: 'icon-btn', title: `Повернути ${action.def ? SC.label(action.def) : '«не призначено»'}`, onclick: () => setShortcut(action.id, action.def) }, [icon('fa-solid fa-rotate-left')]) : null,
+              acc ? el('button', { class: 'icon-btn', title: 'Вимкнути', onclick: () => setShortcut(action.id, '') }, [icon('fa-solid fa-xmark')]) : null
+            ])
+          ]);
+        })
       ]));
+    });
+    $('#shortcutSummary').textContent = `${changed ? `Змінено: ${changed}` : 'Усі за замовчуванням'}${problems ? ` · з попередженнями: ${problems}` : ''}`;
+    $('#shortcutsResetAll').disabled = !changed;
+  }
+
+  // KeyboardEvent.code → Electron accelerator key
+  function codeToKey(code) {
+    let m;
+    if ((m = /^Key([A-Z])$/.exec(code))) return m[1];
+    if ((m = /^Digit(\d)$/.exec(code))) return m[1];
+    if ((m = /^(F\d{1,2})$/.exec(code))) return m[1];
+    if ((m = /^Numpad(\d)$/.exec(code))) return `num${m[1]}`;
+    if ((m = /^Arrow(Up|Down|Left|Right)$/.exec(code))) return m[1];
+    const map = {
+      Enter: 'Enter', NumpadEnter: 'Enter', Space: 'Space', Tab: 'Tab', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+      Insert: 'Insert', Delete: 'Delete', Backspace: 'Backspace', Escape: 'Escape', PrintScreen: 'PrintScreen',
+      Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'",
+      Comma: ',', Period: '.', Slash: '/', Backquote: '`',
+      NumpadAdd: 'numadd', NumpadSubtract: 'numsub', NumpadMultiply: 'nummult', NumpadDivide: 'numdiv', NumpadDecimal: 'numdec'
+    };
+    return map[code] || null;
+  }
+
+  function onRecordKey(event) {
+    if (!recordingId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const mods = [];
+    if (event.ctrlKey) mods.push('CommandOrControl');
+    if (event.altKey) mods.push('Alt');
+    if (event.shiftKey) mods.push('Shift');
+    if (event.metaKey) mods.push('Super');
+    if (!mods.length && event.code === 'Escape') { recordingId = null; renderShortcuts(); return; }
+    if (!mods.length && (event.code === 'Backspace' || event.code === 'Delete')) {
+      const id = recordingId;
+      recordingId = null;
+      setShortcut(id, '');
+      return;
+    }
+    const key = codeToKey(event.code);
+    if (!key) return; // only modifiers so far
+    const id = recordingId;
+    recordingId = null;
+    setShortcut(id, [...mods, key].join('+'));
+  }
+
+  // ── Overlay bar layout ──────────────────────────────────────────────
+
+  const Bar = window.KnowlyBar;
+  const barLayout = () => Bar.normalize(JSON.parse(current['pref:barLayout'] || 'null'));
+  function setBar(layout) {
+    setValue('pref:barLayout', JSON.stringify(Bar.normalize(layout)));
+    renderBar();
+  }
+
+  /** Put `id` before/after `targetId` (null = at the end); a hidden button dragged in becomes visible. */
+  function moveVisible(id, targetId, after) {
+    const layout = barLayout();
+    const hidden = new Set(layout.hidden);
+    hidden.delete(id);
+    const order = layout.order.filter((x) => x !== id);
+    let idx = targetId ? order.indexOf(targetId) : order.length;
+    if (idx < 0) idx = order.length;
+    order.splice(after ? idx + 1 : idx, 0, id);
+    setBar({ order, hidden: [...hidden] });
+  }
+
+  function toggleHidden(id, hide) {
+    const layout = barLayout();
+    const hidden = new Set(layout.hidden);
+    if (hide) hidden.add(id); else hidden.delete(id);
+    setBar({ order: layout.order, hidden: [...hidden] });
+  }
+
+  let dragId = null;
+  function barRow(item, hidden, index, total) {
+    const row = el('div', {
+      class: `bar-row${hidden ? ' is-hidden' : ''}${item.locked ? ' locked' : ''}`,
+      draggable: 'true',
+      'data-id': item.id
+    }, [
+      el('span', { class: 'grip', title: 'Перетягніть' }, [icon('fa-solid fa-grip-vertical')]),
+      el('span', { class: 'bar-icon' }, [icon(`fa-solid ${item.icon}`)]),
+      el('div', { class: 'model-text' }, [
+        el('div', { class: 'model-id', text: item.title }),
+        el('div', { class: 'model-name', text: item.hint })
+      ]),
+      el('div', { class: 'shortcut-actions' }, hidden ? [
+        el('button', { class: 'btn small', onclick: () => toggleHidden(item.id, false) }, [icon('fa-regular fa-eye'), 'Повернути'])
+      ] : [
+        el('button', { class: 'icon-btn', title: 'Вище', disabled: index === 0 ? '' : null, onclick: () => { const v = visibleIds(); moveVisible(item.id, v[index - 1], false); } }, [icon('fa-solid fa-arrow-up')]),
+        el('button', { class: 'icon-btn', title: 'Нижче', disabled: index === total - 1 ? '' : null, onclick: () => { const v = visibleIds(); moveVisible(item.id, v[index + 1], true); } }, [icon('fa-solid fa-arrow-down')]),
+        item.locked
+          ? el('span', { class: 'icon-btn ghost-lock', title: 'Завжди видима: через неї повертаються приховані кнопки' }, [icon('fa-solid fa-lock')])
+          : el('button', { class: 'icon-btn', title: 'Сховати', onclick: () => toggleHidden(item.id, true) }, [icon('fa-regular fa-eye-slash')])
+      ])
+    ]);
+    row.addEventListener('dragstart', (e) => { dragId = item.id; row.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.id); });
+    row.addEventListener('dragend', () => { dragId = null; row.classList.remove('dragging'); $$('.bar-row').forEach((r) => r.classList.remove('drop-before', 'drop-after')); });
+    if (!hidden) {
+      row.addEventListener('dragover', (e) => {
+        if (!dragId || dragId === item.id) return;
+        e.preventDefault();
+        const after = e.offsetY > row.clientHeight / 2;
+        row.classList.toggle('drop-after', after);
+        row.classList.toggle('drop-before', !after);
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('drop-before', 'drop-after'));
+      row.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const after = row.classList.contains('drop-after');
+        row.classList.remove('drop-before', 'drop-after');
+        if (dragId && dragId !== item.id) moveVisible(dragId, item.id, after);
+      });
+    }
+    return row;
+  }
+  const visibleIds = () => { const l = barLayout(); return l.order.filter((id) => !l.hidden.includes(id)); };
+
+  function renderBar() {
+    const layout = barLayout();
+    const visible = layout.order.filter((id) => !layout.hidden.includes(id));
+    const preview = $('#barPreview');
+    preview.textContent = '';
+    visible.forEach((id) => {
+      const item = Bar.byId(id);
+      const chip = id === 'aiChip' || id === 'speechChip';
+      preview.appendChild(el('span', { class: `pv-item${chip ? ' chip' : ''}`, title: item.title }, chip
+        ? [el('span', { class: 'pv-dot' }), id === 'aiChip' ? 'ШІ' : 'Whisper']
+        : [icon(`fa-solid ${item.icon}`), id === 'skill' ? el('span', { text: 'DSA' }) : id === 'language' ? el('span', { text: 'C++' }) : null]));
+    });
+    preview.appendChild(el('span', { class: 'pv-status' }));
+
+    const vHost = $('#barVisible');
+    vHost.textContent = '';
+    visible.forEach((id, i) => vHost.appendChild(barRow(Bar.byId(id), false, i, visible.length)));
+    // Drop at the end of the list
+    vHost.ondragover = (e) => { if (dragId && e.target === vHost) e.preventDefault(); };
+    vHost.ondrop = (e) => { if (dragId && e.target === vHost) { e.preventDefault(); moveVisible(dragId, null, false); } };
+
+    const hHost = $('#barHidden');
+    hHost.textContent = '';
+    if (!layout.hidden.length) hHost.appendChild(el('div', { class: 'empty', text: 'Усі кнопки на панелі. Сховані з’являться тут.' }));
+    layout.hidden.forEach((id, i) => hHost.appendChild(barRow(Bar.byId(id), true, i, layout.hidden.length)));
+    hHost.ondragover = (e) => { if (dragId && !layout.hidden.includes(dragId) && !Bar.byId(dragId).locked) { e.preventDefault(); hHost.classList.add('drop-target'); } };
+    hHost.ondragleave = () => hHost.classList.remove('drop-target');
+    hHost.ondrop = (e) => { hHost.classList.remove('drop-target'); if (dragId) { e.preventDefault(); toggleHidden(dragId, true); } };
+
+    const isDefault = JSON.stringify(layout) === JSON.stringify(Bar.DEFAULT);
+    $('#barReset').disabled = isDefault;
+  }
+
+  // ── Appearance ──────────────────────────────────────────────────────
+
+  const Look = window.KnowlyAppearance;
+  function renderAccent() {
+    const host = $('#accentSwatches');
+    host.textContent = '';
+    Object.entries(Look.ACCENTS).forEach(([key, a]) => {
+      host.appendChild(el('button', {
+        class: `swatch${current['pref:accent'] === key ? ' active' : ''}`,
+        title: a.name,
+        style: `--a:${a.colors[0]};--b:${a.colors[1]}`,
+        onclick: () => { setValue('pref:accent', key); renderAccent(); }
+      }, [el('span', { class: 'swatch-dot' }), a.name]));
     });
   }
 
@@ -401,13 +739,17 @@
     }));
 
     $$('.nav-item[data-page]').forEach((button) => button.addEventListener('click', () => {
+      recordingId = null;
       $$('.nav-item').forEach((b) => b.classList.toggle('active', b === button));
       $$('.page').forEach((page) => page.classList.toggle('active', page.id === `page-${button.dataset.page}`));
       $('.content').scrollTop = 0;
       if (button.dataset.page === 'model' && catalogs[catalogProvider] === null) loadCatalog(catalogProvider);
       if (button.dataset.page === 'speech') loadApps();
       if (button.dataset.page === 'knowledge') renderKnowledge();
+      if (button.dataset.page === 'shortcuts') renderShortcuts();
+      if (button.dataset.page === 'bar') renderBar();
     }));
+    if (window.knowly.onGoPage) window.knowly.onGoPage(goPage);
 
     $$('[data-url]').forEach((b) => b.addEventListener('click', () => window.knowly.openUrl(b.dataset.url)));
     $$('[data-open]').forEach((b) => b.addEventListener('click', () => window.knowly.openPath(b.dataset.open)));
@@ -473,6 +815,94 @@
       toast(fav.length ? 'Заміри обраних моделей готові.' : 'Заміряно модель за замовчуванням. Позначте ★, щоб міряти обрані.');
     }));
 
+    // Shortcuts
+    window.addEventListener('keydown', onRecordKey, true);
+    document.addEventListener('mousedown', (e) => {
+      if (recordingId && !e.target.closest('.combo')) { recordingId = null; renderShortcuts(); }
+    });
+    $('#shortcutsResetAll').addEventListener('click', () => {
+      if (!window.confirm('Повернути всі гарячі клавіші за замовчуванням?')) return;
+      setValue('pref:shortcuts', '{}');
+      renderShortcuts();
+    });
+
+    // Bar
+    $('#barReset').addEventListener('click', () => setBar(window.KnowlyBar.DEFAULT));
+
+    // Knowledge: import, drag & drop, quick note, editor
+    $('#kbImport').addEventListener('click', (e) => withBusy(e.currentTarget, async () => showImportResult(await window.knowly.pickKnowledgeFiles())));
+    const drop = $('#kbDrop');
+    ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => {
+      if (![...(e.dataTransfer.types || [])].includes('Files')) return;
+      e.preventDefault();
+      drop.classList.add('over');
+    }));
+    drop.addEventListener('dragleave', (e) => { if (!drop.contains(e.relatedTarget)) drop.classList.remove('over'); });
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      drop.classList.remove('over');
+      if (e.dataTransfer.files && e.dataTransfer.files.length) importFiles([...e.dataTransfer.files]);
+    });
+    // Files dropped anywhere else must not open in the window
+    document.addEventListener('dragover', (e) => e.preventDefault());
+    document.addEventListener('drop', (e) => e.preventDefault());
+
+    const noteNew = el('label', { class: 'field', id: 'noteNewRow', style: 'margin-top:14px' }, [
+      el('span', { text: 'Назва нової бази' }),
+      el('input', { type: 'text', id: 'noteNewName', spellcheck: 'false', placeholder: 'напр.: Фізика' })
+    ]);
+    $('#noteTarget').closest('.grid-2').after(noteNew);
+    $('#noteTarget').addEventListener('change', () => { $('#noteNewRow').style.display = $('#noteTarget').value === '__new' ? '' : 'none'; });
+    $('#notePaste').addEventListener('click', async () => {
+      const box = $('#noteText');
+      box.focus();
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end');
+      } catch (_) {
+        document.execCommand('paste');
+      }
+    });
+    $('#noteAdd').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
+      const text = $('#noteText').value.trim();
+      if (!text) { toast('Напишіть або вставте текст нотатки', 'bad'); return; }
+      let target = $('#noteTarget').value;
+      if (target === '__new') {
+        target = $('#noteNewName').value.trim();
+        if (!target) { toast('Вкажіть назву нової бази', 'bad'); return; }
+      }
+      const result = await window.knowly.appendKnowledge(target, { title: $('#noteTitle').value, text });
+      if (!result.ok) { toast(result.message, 'bad'); return; }
+      $('#noteText').value = '';
+      $('#noteTitle').value = '';
+      $('#noteNewName').value = '';
+      await renderKnowledge();
+      $('#noteTarget').value = result.id;
+      $('#noteNewRow').style.display = 'none';
+      toast(result.created ? `Створено базу «${result.id}» з нотаткою.` : `Нотатку додано в «${result.id}».`);
+    }));
+    $('#noteText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#noteAdd').click(); });
+
+    $('#kbEditText').addEventListener('input', updateEditorMeta);
+    $('#kbEditName').addEventListener('input', updateEditorMeta);
+    $('#kbEditSave').addEventListener('click', saveEditor);
+    $('#kbEditCancel').addEventListener('click', () => closeEditor());
+    $('#kbEditClose').addEventListener('click', () => closeEditor());
+    $('#kbEditor').addEventListener('mousedown', (e) => { if (e.target.id === 'kbEditor') closeEditor(); });
+    $('#kbEditExternal').addEventListener('click', () => { if (editing) window.knowly.openKnowledge(editing.id); });
+    $('#kbEditDelete').addEventListener('click', async () => {
+      if (!editing || !window.confirm(`Видалити базу «${editing.id}»? Файл буде переміщено в кошик.`)) return;
+      const result = await window.knowly.deleteKnowledge(editing.id);
+      if (!result.ok) { toast(result.message, 'bad'); return; }
+      const id = editing.id;
+      closeEditor(true);
+      renderKnowledge();
+      toast(`Базу «${id}» переміщено в кошик.`);
+    });
+    $('#kbEditText').addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') { e.preventDefault(); $('#kbEditText').setRangeText('  ', $('#kbEditText').selectionStart, $('#kbEditText').selectionEnd, 'end'); updateEditorMeta(); }
+    });
+
     // Programs, knowledge
     $('#appsRefresh').addEventListener('click', (e) => withBusy(e.currentTarget, loadApps));
     $('#kbCreate').addEventListener('click', (e) => withBusy(e.currentTarget, async () => {
@@ -492,20 +922,37 @@
       updateSavebar();
       renderCatalog();
       renderKnowledge();
+      renderShortcuts();
+      renderBar();
+      renderAccent();
     });
     $('#save').addEventListener('click', (event) => withBusy(event.currentTarget, async () => {
+      const broken = shortcutErrors();
+      if (broken.length) {
+        goPage('shortcuts');
+        toast(`Виправте гарячі клавіші: ${broken.map((a) => `«${a.title}»`).join(', ')}`, 'bad');
+        return;
+      }
       const result = await window.knowly.save(buildPayload());
       if (!result.ok) { toast(`Не вдалося зберегти: ${result.message}`, 'bad'); return; }
       original = { ...current };
       updateSavebar();
+      renderShortcuts();
       toast('Збережено. Запущений KnOwly підхопить зміни автоматично.');
     }));
     document.addEventListener('keydown', (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyS') {
         event.preventDefault();
-        if (changedKeys().length) $('#save').click();
+        if (editing) saveEditor();
+        else if (changedKeys().length) $('#save').click();
       }
+      if (event.key === 'Escape' && editing) closeEditor();
     });
+  }
+
+  function goPage(page) {
+    const button = document.querySelector(`.nav-item[data-page="${page}"]`);
+    if (button) button.click();
   }
 
   async function init() {
@@ -517,6 +964,9 @@
     bindActions();
     fillForm();
     renderShortcuts();
+    renderBar();
+    renderAccent();
+    renderKnowledge();
 
     $('#appVersion').textContent = data.version;
     $('#pathConfig').textContent = data.paths.env.replace(/[\\/][^\\/]+$/, '');
@@ -529,6 +979,7 @@
     $$('#catalogTabs button').forEach((t) => t.classList.toggle('active', t.dataset.provider === catalogProvider));
     renderCatalog();
     ['gemini', 'anthropic', 'openai'].forEach((p) => loadCatalog(p));
+    if (data.startPage) goPage(data.startPage);
   }
 
   init().catch((error) => toast(`Помилка завантаження: ${error.message}`, 'bad'));

@@ -5,6 +5,16 @@ const { promptLoader, PromptLoader } = require('../../prompt-loader');
 const { RESPONSE_LANGUAGE_DIRECTIVE, SPEAKER_SOURCES_DIRECTIVE } = require('../core/language');
 const providers = require('./providers');
 const { buildAnswerStyleDirective } = require('../core/answer-style');
+const knowledgeSelect = require('../core/knowledge-select');
+
+/** A streamed answer already reached the screen: retrying would duplicate text and cost. */
+class PartialStreamError extends Error {
+  constructor(cause) {
+    super(cause && cause.message ? cause.message : String(cause));
+    this.name = 'PartialStreamError';
+    this.cause = cause;
+  }
+}
 
 class LLMService {
   constructor() {
@@ -139,7 +149,7 @@ class LLMService {
     try {
       // Build system instruction using the skill prompt (with optional language injection)
       const { promptLoader } = require('../../prompt-loader');
-      const skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage) || '';
+      const skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, this.imageKnowledgeOpts(options)) || '';
 
       // Build request with text + image parts
       const base64 = imageBuffer.toString('base64');
@@ -239,7 +249,7 @@ class LLMService {
 
     try {
       const { promptLoader } = require('../../prompt-loader');
-      const skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage) || '';
+      const skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, this.imageKnowledgeOpts(options)) || '';
       const base64 = imageBuffer.toString('base64');
 
       const geminiRequest = {
@@ -286,6 +296,7 @@ class LLMService {
         }
       };
     } catch (error) {
+      if (error instanceof PartialStreamError) throw error.cause || error;
       logger.warn('Streaming image analysis failed, falling back to non-streaming', {
         error: error.message,
         requestId: this.requestCount
@@ -323,7 +334,7 @@ class LLMService {
     return `Проаналізуй це зображення${task}. Стисло виділи умову чи запитання і дай найкращу відповідь з поясненням українською (і фінальним кодом, якщо це задача з програмування).${langNote}`;
   }
 
-  async processTextWithSkill(text, activeSkill, sessionMemory = [], programmingLanguage = null) {
+  async processTextWithSkill(text, activeSkill, sessionMemory = [], programmingLanguage = null, knowledgeOpts = undefined) {
     if (!this.isReady()) {
       throw new Error(this.notReadyMessage());
     }
@@ -340,7 +351,8 @@ class LLMService {
         requestId: this.requestCount
       });
 
-      const geminiRequest = this.buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage);
+      const kopts = knowledgeOpts === undefined ? await this.prepareKnowledge(text, activeSkill) : knowledgeOpts;
+      const geminiRequest = this.buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage, kopts);
 
       const preferAlternative = !!config.get('llm.gemini.enableFallbackMethod');
       let response;
@@ -418,8 +430,10 @@ class LLMService {
     const startTime = Date.now();
     this.requestCount++;
 
+    let kopts = null;
     try {
-      const geminiRequest = this.buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage);
+      kopts = await this.prepareKnowledge(text, activeSkill);
+      const geminiRequest = this.buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage, kopts);
 
       const fullText = await this.executeStreamingRequest(geminiRequest, (delta) => {
         if (typeof onDelta === 'function' && delta) {
@@ -450,15 +464,16 @@ class LLMService {
         }
       };
     } catch (error) {
+      if (error instanceof PartialStreamError) throw error.cause || error;
       logger.warn('Streaming text failed, falling back to non-streaming', {
         error: error.message,
         requestId: this.requestCount
       });
-      return this.processTextWithSkill(text, activeSkill, sessionMemory, programmingLanguage);
+      return this.processTextWithSkill(text, activeSkill, sessionMemory, programmingLanguage, kopts);
     }
   }
 
-  async processTranscriptionWithIntelligentResponse(text, activeSkill, sessionMemory = [], programmingLanguage = null) {
+  async processTranscriptionWithIntelligentResponse(text, activeSkill, sessionMemory = [], programmingLanguage = null, knowledgeOpts = undefined) {
     if (!this.isReady()) {
       throw new Error(this.notReadyMessage());
     }
@@ -475,9 +490,10 @@ class LLMService {
         requestId: this.requestCount
       });
 
-      const geminiRequest = this.buildIntelligentTranscriptionRequest(text, activeSkill, sessionMemory, programmingLanguage);
+      const kopts = knowledgeOpts === undefined ? await this.prepareKnowledge(text, activeSkill) : knowledgeOpts;
+      const geminiRequest = this.buildIntelligentTranscriptionRequest(text, activeSkill, sessionMemory, programmingLanguage, kopts);
 
-      const preferAlternative = !!config.get('llm.gemini.enableFallbackMethod');
+      const preferAlternative= !!config.get('llm.gemini.enableFallbackMethod');
       let response;
       try {
         if (preferAlternative) {
@@ -572,13 +588,13 @@ class LLMService {
     }
   }
 
-  buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage) {
+  buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage, knowledgeOpts = null) {
     // Check if we have the new conversation history format
     const sessionManager = require('../managers/session.manager');
-    
+
     if (sessionManager && typeof sessionManager.getConversationHistory === 'function') {
-      const conversationHistory = sessionManager.getConversationHistory(15);
-      const skillContext = sessionManager.getSkillContext(activeSkill, programmingLanguage);
+      const conversationHistory = this.recentHistory(sessionManager);
+      const skillContext = sessionManager.getSkillContext(activeSkill, programmingLanguage, knowledgeOpts);
       return this.buildGeminiRequestWithHistory(text, activeSkill, conversationHistory, skillContext, programmingLanguage);
     }
 
@@ -640,21 +656,8 @@ class LLMService {
       });
     }
 
-    // Add conversation history (excluding system messages) with validation
-    const conversationContents = conversationHistory
-      .filter(event => {
-        return event.role !== 'system' && 
-               event.content && 
-               typeof event.content === 'string' && 
-               event.content.trim().length > 0;
-      })
-      .map(event => {
-        const content = event.content.trim();
-        return {
-          role: event.role === 'model' ? 'model' : 'user',
-          parts: [{ text: content }]
-        };
-      });
+    // Add conversation history (excluding system messages and the pending question)
+    const conversationContents = this.historyContents(conversationHistory);
 
     // Add the conversation history
     request.contents.push(...conversationContents);
@@ -683,7 +686,7 @@ class LLMService {
     return request;
   }
 
-  buildIntelligentTranscriptionRequest(text, activeSkill, sessionMemory, programmingLanguage) {
+  buildIntelligentTranscriptionRequest(text, activeSkill, sessionMemory, programmingLanguage, knowledgeOpts = null) {
     // Validate input text first
     const cleanText = text && typeof text === 'string' ? text.trim() : '';
     if (!cleanText) {
@@ -694,9 +697,11 @@ class LLMService {
     const sessionManager = require('../managers/session.manager');
     
     if (sessionManager && typeof sessionManager.getConversationHistory === 'function') {
-      const conversationHistory = sessionManager.getConversationHistory(10);
-      const skillContext = sessionManager.getSkillContext(activeSkill, programmingLanguage);
-      return this.buildIntelligentTranscriptionRequestWithHistory(cleanText, activeSkill, conversationHistory, skillContext, programmingLanguage);
+      const conversationHistory = this.recentHistory(sessionManager);
+      // The voice prompt embeds the knowledge itself (getIntelligentTranscriptionPrompt);
+      // only the language flag is needed here.
+      const skillContext = { requiresProgrammingLanguage: true, skillPrompt: null };
+      return this.buildIntelligentTranscriptionRequestWithHistory(cleanText, activeSkill, conversationHistory, skillContext, programmingLanguage, knowledgeOpts);
     }
 
     // Fallback to basic intelligent request
@@ -707,7 +712,7 @@ class LLMService {
     this.applyGenerationDefaults(request);
 
     // Add intelligent filtering system instruction
-    const intelligentPrompt = this.getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage);
+    const intelligentPrompt = this.getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage, knowledgeOpts);
     if (!intelligentPrompt) {
       throw new Error('Failed to generate intelligent transcription prompt');
     }
@@ -731,7 +736,7 @@ class LLMService {
     return request;
   }
 
-  buildIntelligentTranscriptionRequestWithHistory(text, activeSkill, conversationHistory, skillContext, programmingLanguage) {
+  buildIntelligentTranscriptionRequestWithHistory(text, activeSkill, conversationHistory, skillContext, programmingLanguage, knowledgeOpts = null) {
     const request = {
       contents: []
     };
@@ -739,31 +744,11 @@ class LLMService {
     this.applyGenerationDefaults(request);
 
   // Voice prompt already embeds the knowledge base (knowledge/<skill>.md).
-  const intelligentPrompt = this.getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage);
+  const intelligentPrompt = this.getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage, knowledgeOpts);
   request.systemInstruction = { parts: [{ text: intelligentPrompt }] };
 
-    // Add recent conversation history (excluding system messages) with validation
-    const conversationContents = conversationHistory
-      .filter(event => {
-        // Filter out system messages and ensure content exists and is valid
-        return event.role !== 'system' && 
-               event.content && 
-               typeof event.content === 'string' && 
-               event.content.trim().length > 0;
-      })
-      .slice(-8) // Keep last 8 exchanges for context
-      .map(event => {
-        const content = event.content.trim();
-        if (!content) {
-          logger.warn('Empty content found in conversation history', { event });
-          return null;
-        }
-        return {
-          role: event.role === 'model' ? 'model' : 'user',
-          parts: [{ text: content }]
-        };
-      })
-      .filter(content => content !== null); // Remove any null entries
+    // Recent conversation (excluding system messages and the pending utterance fragments)
+    const conversationContents = this.historyContents(conversationHistory);
 
     // Add the conversation history
     request.contents.push(...conversationContents);
@@ -803,7 +788,7 @@ class LLMService {
    * programming-language rule + speaker labels. Nothing skill-specific is
    * hardcoded here; with "None" there is no topic filter at all.
    */
-  getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage) {
+  getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage, knowledgeOpts = null) {
     const topic = promptLoader.getSkillTopic(activeSkill);
 
     const sections = [`# Відповіді на голосові запитання (транскрипція)
@@ -831,7 +816,7 @@ class LLMService {
     }
 
     // Knowledge base content (+ language rule), exactly as for typed chat.
-    const knowledge = promptLoader.getSkillPrompt(activeSkill, programmingLanguage);
+    const knowledge = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, knowledgeOpts);
     if (knowledge) {
       sections.push(topic ? `## База знань «${topic}»\n\n${knowledge}` : knowledge);
     }
@@ -865,6 +850,114 @@ class LLMService {
     }
     return request;
   }
+
+  // ── Token economy (KnOwly Settings → Відповіді → Економія токенів) ──────
+
+  /** How many previous messages go with a request (CONTEXT_HISTORY, 0–40). */
+  historyLimit() {
+    const v = parseInt(process.env.CONTEXT_HISTORY, 10);
+    return Number.isFinite(v) && v >= 0 ? Math.min(v, 40) : 10;
+  }
+
+  recentHistory(sessionManager) {
+    const limit = this.historyLimit();
+    // +6: the pending question (and its voice fragments) is dropped later
+    return limit === 0 ? [] : sessionManager.getConversationHistory(limit + 6);
+  }
+
+  /**
+   * History → request contents. Drops system events and the trailing user
+   * entries (the question being asked now is appended separately — without
+   * this it went to the AI two or three times), keeps `limit` messages and
+   * shortens long old answers unless HISTORY_TRIM=false.
+   */
+  historyContents(conversationHistory) {
+    const limit = this.historyLimit();
+    if (!limit) return [];
+    const events = (conversationHistory || []).filter((e) => e.role !== 'system'
+      && typeof e.content === 'string' && e.content.trim().length > 0);
+    while (events.length && events[events.length - 1].role !== 'model') events.pop();
+    const recent = events.slice(-limit);
+    const trim = String(process.env.HISTORY_TRIM || 'true').toLowerCase() !== 'false';
+    const MAX_OLD = 1500;
+    return recent.map((event, i) => {
+      let text = event.content.trim();
+      const isOld = i < recent.length - 2; // the last question + answer stay whole
+      if (trim && isOld && event.role === 'model' && text.length > MAX_OLD) {
+        text = `${text.slice(0, MAX_OLD)}\n…[відповідь скорочено]`;
+      }
+      return { role: event.role === 'model' ? 'model' : 'user', parts: [{ text }] };
+    });
+  }
+
+  imageKnowledgeOpts(options = {}) {
+    const q = options && typeof options.userText === 'string' ? options.userText.trim() : '';
+    const mode = knowledgeSelect.mode();
+    // No question typed: the screenshot's topic is unknown, send the base whole
+    return q && mode !== 'full' ? { mode: 'smart', query: q } : null;
+  }
+
+  /**
+   * Which parts of the knowledge base this request gets.
+   *   full  → null (whole base)
+   *   smart → local keyword match, no extra request
+   *   ai    → a tiny first request with the table of contents; on any problem
+   *           (timeout, odd reply) falls back to smart
+   */
+  async prepareKnowledge(text, activeSkill) {
+    const mode = knowledgeSelect.mode();
+    if (mode === 'full') return null;
+    let previous = '';
+    try {
+      const sessionManager = require('../managers/session.manager');
+      const history = sessionManager.getConversationHistory(8).filter((e) => e.role !== 'system');
+      while (history.length && history[history.length - 1].role !== 'model') history.pop();
+      const lastUser = [...history].reverse().find((e) => e.role === 'user');
+      previous = lastUser ? String(lastUser.content || '').slice(0, 500) : '';
+    } catch (_) { /* no history yet */ }
+    const query = [text, previous].filter(Boolean).join('\n');
+    if (mode !== 'ai') return { mode: 'smart', query };
+
+    const md = promptLoader.readSkillFile(activeSkill);
+    if (!md || !knowledgeSelect.shouldSplit(md)) return null; // small base: whole
+    try {
+      const picked = await this.pickSectionsWithAI(md, text);
+      if (picked) return { mode: 'ai', picked };
+    } catch (error) {
+      logger.warn('AI section pick failed; using local match', { error: error.message });
+    }
+    return { mode: 'smart', query };
+  }
+
+  /** The model reads only the table of contents and names the sections it needs. */
+  async pickSectionsWithAI(md, question) {
+    const toc = knowledgeSelect.tableOfContents(md);
+    const count = knowledgeSelect.splitSections(md).sections.length;
+    const request = {
+      systemInstruction: { parts: [{ text: 'Choose which numbered notes sections are needed to answer the question. Reply with section numbers separated by commas, or 0 if none are needed. Numbers only.' }] },
+      contents: [{ role: 'user', parts: [{ text: `Sections:\n${toc}\n\nQuestion: ${String(question || '').slice(0, 1500)}` }] }],
+      generationConfig: { maxOutputTokens: 40, temperature: 0, thinkingConfig: { thinkingBudget: 0 } }
+    };
+    const started = Date.now();
+    const run = (async () => {
+      if (providers.activeProvider() !== 'gemini') {
+        return providers.streamGeminiRequest(request, null, { maxTokens: 64 });
+      }
+      const config = { ...request.generationConfig, systemInstruction: request.systemInstruction };
+      if (!this._supportsThinkingBudget(this.model)) delete config.thinkingConfig;
+      const response = await this.client.models.generateContent({ model: this.model, contents: request.contents, config });
+      return this.extractTextFromCandidates(response) || response.text || '';
+    })();
+    let timer = null;
+    const reply = await Promise.race([
+      run,
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 6000); })
+    ]).finally(() => clearTimeout(timer));
+    const picked = knowledgeSelect.parsePicked(reply, count);
+    logger.info('AI picked knowledge sections', { picked, ms: Date.now() - started });
+    return picked; // [] = nothing needed: only the title and the outline are sent
+  }
+
 
   /** True when the active provider (Gemini, Claude, OpenAI-compatible) can take requests. */
   isReady() {
@@ -1034,8 +1127,10 @@ class LLMService {
     const startTime = Date.now();
     this.requestCount++;
 
+    let kopts = null;
     try {
-      const geminiRequest = this.buildIntelligentTranscriptionRequest(text, activeSkill, sessionMemory, programmingLanguage);
+      kopts = await this.prepareKnowledge(text, activeSkill);
+      const geminiRequest = this.buildIntelligentTranscriptionRequest(text, activeSkill, sessionMemory, programmingLanguage, kopts);
 
       const fullText = await this.executeStreamingRequest(geminiRequest, (delta) => {
         if (typeof onDelta === 'function' && delta) {
@@ -1067,13 +1162,14 @@ class LLMService {
         }
       };
     } catch (error) {
+      if (error instanceof PartialStreamError) throw error.cause || error;
       logger.warn('Streaming transcription failed, falling back to non-streaming', {
         error: error.message,
         requestId: this.requestCount
       });
       // Non-streaming path returns the same shape; the caller renders it as a
       // single final response.
-      return this.processTranscriptionWithIntelligentResponse(text, activeSkill, sessionMemory, programmingLanguage);
+      return this.processTranscriptionWithIntelligentResponse(text, activeSkill, sessionMemory, programmingLanguage, kopts);
     }
   }
 
@@ -1101,10 +1197,21 @@ class LLMService {
    * as executeRequest. Accumulates and returns the full text; invokes onDelta
    * for each chunk.
    */
-  async executeStreamingRequest(geminiRequest, onDelta) {
+  async executeStreamingRequest(geminiRequest, onDeltaRaw) {
     this.applyResponseLanguage(geminiRequest);
+    // Once part of the answer is on screen, a retry would print it twice and
+    // pay for it twice: surface the error instead (PartialStreamError).
+    let streamed = false;
+    const onDelta = (delta) => {
+      if (delta) streamed = true;
+      if (typeof onDeltaRaw === 'function') onDeltaRaw(delta);
+    };
     if (providers.activeProvider() !== 'gemini') {
-      return providers.streamGeminiRequest(geminiRequest, onDelta);
+      try {
+        return await providers.streamGeminiRequest(geminiRequest, onDelta);
+      } catch (error) {
+        throw streamed ? new PartialStreamError(error) : error;
+      }
     }
     const maxRetries = config.get('llm.gemini.maxRetries');
     const apiKey = config.getApiKey('GEMINI');
@@ -1131,6 +1238,7 @@ class LLMService {
 
           return fullText;
         } catch (error) {
+          if (streamed) throw new PartialStreamError(error);
           const errorInfo = this.analyzeError(error);
           lastError = error;
 

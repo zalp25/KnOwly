@@ -98,6 +98,9 @@ function modelSuggestions(provider = activeProvider(), favorites = []) {
   return list;
 }
 
+/** PROMPT_CACHE=false turns Claude prompt caching off (on by default). */
+const PROMPT_CACHE = () => String(process.env.PROMPT_CACHE || 'true').toLowerCase() !== 'false';
+
 // ---------- request conversion ----------
 
 function systemText(geminiRequest) {
@@ -145,7 +148,7 @@ function anthropicClient() {
   return _anthropic;
 }
 
-async function streamAnthropic(geminiRequest, onDelta) {
+async function streamAnthropic(geminiRequest, onDelta, opts = {}) {
   const client = anthropicClient();
   const Anthropic = require('@anthropic-ai/sdk');
   const model = activeModel('anthropic');
@@ -167,13 +170,22 @@ async function streamAnthropic(geminiRequest, onDelta) {
 
   const params = {
     model,
-    max_tokens: 16000,
+    max_tokens: opts.maxTokens || 16000,
     messages,
     // Quick overlay answers: low effort keeps latency down (adaptive thinking is on by default).
     output_config: { effort: 'low' }
   };
   const system = systemText(geminiRequest);
-  if (system) params.system = system;
+  if (system) {
+    // Prompt caching: the system prompt (rules + knowledge base) is the same
+    // from request to request, so repeats are read from cache at ~10% of the
+    // price. Too short prompts are simply not cached (no error, no extra cost).
+    params.system = PROMPT_CACHE() && !opts.maxTokens
+      ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }]
+      : system;
+  }
+  // Also cache the conversation so far (the breakpoint moves with each turn).
+  if (PROMPT_CACHE() && !opts.maxTokens && messages.length > 1) params.cache_control = { type: 'ephemeral' };
 
   const useFallback = ANTHROPIC_FALLBACK_MODELS.has(model);
   if (useFallback) {
@@ -207,7 +219,7 @@ async function streamAnthropic(geminiRequest, onDelta) {
 
 // ---------- OpenAI-compatible ----------
 
-async function streamOpenAI(geminiRequest, onDelta) {
+async function streamOpenAI(geminiRequest, onDelta, opts = {}) {
   const url = `${openaiBaseUrl()}/chat/completions`;
   const keyEnv = keyEnvFor('openai');
   const key = keyEnv ? env(keyEnv) : '';
@@ -239,7 +251,12 @@ async function streamOpenAI(geminiRequest, onDelta) {
       'Content-Type': 'application/json',
       ...(key ? { Authorization: `Bearer ${key}` } : {})
     },
-    body: JSON.stringify({ model: activeModel('openai'), messages, stream: true })
+    body: JSON.stringify({
+      model: activeModel('openai'),
+      messages,
+      stream: true,
+      ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {})
+    })
   });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
@@ -273,12 +290,12 @@ async function streamOpenAI(geminiRequest, onDelta) {
 }
 
 /** Stream a Gemini-shaped request through the active non-Gemini provider. */
-async function streamGeminiRequest(geminiRequest, onDelta) {
+async function streamGeminiRequest(geminiRequest, onDelta, opts = {}) {
   const provider = activeProvider();
   logger.debug('Streaming via provider', { provider, model: activeModel(provider) });
   const text = provider === 'anthropic'
-    ? await streamAnthropic(geminiRequest, onDelta)
-    : await streamOpenAI(geminiRequest, onDelta);
+    ? await streamAnthropic(geminiRequest, onDelta, opts)
+    : await streamOpenAI(geminiRequest, onDelta, opts);
   if (!text) throw new Error('Порожня відповідь моделі');
   return text;
 }

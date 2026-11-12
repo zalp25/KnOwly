@@ -277,6 +277,13 @@
       }
 
       /* Copy button in code blocks */
+      .answer-actions { display: flex; justify-content: flex-start; margin: -4px 0 10px; }
+      .answer-actions button {
+        font: 600 11px var(--font, 'Segoe UI', sans-serif); color: rgba(255,255,255,0.6); background: transparent;
+        border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; padding: 3px 10px; cursor: pointer;
+      }
+      .answer-actions button:hover:not(:disabled) { color: #fff; border-color: var(--accent, #7c8cff); background: rgba(124,140,255,0.12); }
+      .answer-actions button:disabled { opacity: 0.8; cursor: default; }
       .copy-btn {
         position: absolute;
         top: 8px;
@@ -887,6 +894,7 @@
         const textDiv = document.createElement('div');
         textDiv.className = 'message-text';
         
+        if (type === 'user') lastUserQuestion = String(text || '').replace(/^🖼 ×\d+\s*/, '');
         // Format assistant messages as markdown
         if (type === 'assistant') {
           textDiv.innerHTML = formatMarkdown(text);
@@ -1170,6 +1178,35 @@
         }
         // Add each code snippet separately
         blocks.forEach(b => addCodeSnippet(b.language, b.code));
+        addAnswerActions(response);
+      }
+
+      // "📌 У конспект": append the whole answer (with its question) to the active knowledge base
+      var lastUserQuestion = "";
+      function addAnswerActions(fullText) {
+        if (!chatMessages || !window.electronAPI || !window.electronAPI.saveToKnowledge) return;
+        const question = lastUserQuestion;
+        const row = document.createElement('div');
+        row.className = 'answer-actions';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.innerHTML = '<i class="fas fa-thumbtack"></i> У конспект';
+        btn.title = 'Додати цю відповідь у поточну базу знань (knowledge/*.md)';
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            const result = await window.electronAPI.saveToKnowledge({ answer: fullText, question });
+            btn.innerHTML = result && result.ok
+              ? `<i class="fas fa-check"></i> У «${String(result.id).replace(/[<>&"]/g, '')}»`
+              : '<i class="fas fa-xmark"></i> Не вдалося';
+            if (!(result && result.ok)) btn.disabled = false;
+          } catch (_) {
+            btn.disabled = false;
+          }
+        });
+        row.appendChild(btn);
+        chatMessages.appendChild(row);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
       }
 
       // Basic IPC Event Listeners - simplified

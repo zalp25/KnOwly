@@ -11,7 +11,7 @@
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut } = require('electron');
 
 const PROJECT_DIR = path.join(__dirname, '..');
 const { MAIN_APP_DIR_NAME, resolveEnvPath, userSettingsPathFor } = require('../src/core/paths');
@@ -39,11 +39,21 @@ const ENV_KEYS = [
   'WHISPER_MODEL', 'WHISPER_LANGUAGE', 'CAPTURE_SYSTEM_AUDIO', 'SYSTEM_AUDIO_MODE', 'SYSTEM_AUDIO_APP',
   'WHISPER_CAPTURE_MODE', 'WHISPER_RESPONSE_TARGET',
   'VOICE_SEND_MODE', 'VOICE_PAUSE_MS', 'SCREENSHOT_SEND_MODE', 'UI_OPACITY',
-  'ANSWER_DIFFICULTY', 'ANSWER_MODE', 'ANSWER_LENGTH', 'SPECIALIZATION'
+  'ANSWER_DIFFICULTY', 'ANSWER_MODE', 'ANSWER_LENGTH', 'SPECIALIZATION',
+  'KNOWLEDGE_MODE', 'CONTEXT_HISTORY', 'HISTORY_TRIM', 'PROMPT_CACHE'
 ];
-const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels'];
+const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale'];
 const providers = require('../src/services/providers');
-const { SHORTCUTS } = require('../src/core/shortcuts');
+const Shortcuts = require('../src/core/shortcuts');
+const { createStore } = require('../src/core/knowledge-store');
+const knowledgeStore = createStore(KNOWLEDGE_DIR);
+
+// Page to open first: `--page=bar` (KnOwly's "Налаштувати панель…" passes it)
+const pageArg = (argv) => {
+  const hit = (argv || []).find((a) => String(a).startsWith('--page='));
+  return hit ? String(hit).slice(7).replace(/[^a-z]/g, '') : null;
+};
+const START_PAGE = pageArg(process.argv);
 
 // ── HTTP helper ───────────────────────────────────────────────────────────
 
@@ -220,24 +230,11 @@ async function probeOpenAIModel(apiKey, baseUrl, model) {
 // ── Knowledge bases (knowledge/*.md) ──────────────────────────────────────
 
 function listKnowledge() {
-  fs.mkdirSync(KNOWLEDGE_DIR, { recursive: true });
-  return fs.readdirSync(KNOWLEDGE_DIR)
-    .filter((f) => f.toLowerCase().endsWith('.md'))
-    .map((f) => {
-      const stat = fs.statSync(path.join(KNOWLEDGE_DIR, f));
-      return { id: f.replace(/\.md$/i, ''), file: f, size: stat.size, modified: stat.mtimeMs };
-    })
-    .sort((a, b) => a.id.localeCompare(b.id));
+  return knowledgeStore.list();
 }
 
 function createKnowledge(name) {
-  const clean = String(name || '').trim().replace(/[\\/:*?"<>|]+/g, '').slice(0, 60);
-  if (!clean) return { ok: false, message: 'Вкажіть назву' };
-  const file = path.join(KNOWLEDGE_DIR, `${clean}.md`);
-  if (fs.existsSync(file)) return { ok: false, message: 'Така база вже є' };
-  fs.mkdirSync(KNOWLEDGE_DIR, { recursive: true });
-  fs.writeFileSync(file, `# ${clean}\n\nКонспект, факти, формули чи приклади коду — усе це додається до кожного запиту, коли обрано цю базу.\n`, 'utf8');
-  return { ok: true, id: clean };
+  return knowledgeStore.create(name);
 }
 
 // ── Azure Speech ──────────────────────────────────────────────────────────
@@ -284,7 +281,8 @@ function loadState() {
       anthropicDefaults: providers.ANTHROPIC_MODELS,
       geminiDefaults: providers.GEMINI_MODELS
     },
-    shortcuts: SHORTCUTS,
+    shortcuts: Shortcuts.ACTIONS,
+    startPage: START_PAGE,
     paths: { env: ENV_PATH, settings: USER_SETTINGS_PATH, knowledge: KNOWLEDGE_DIR, logs: LOGS_DIR },
     platform: process.platform,
     version: require('../package.json').version
@@ -339,6 +337,52 @@ ipcMain.handle('kb:list', () => listKnowledge());
 ipcMain.handle('kb:create', (_e, name) => {
   try { return createKnowledge(name); } catch (error) { return { ok: false, message: error.message }; }
 });
+const safe = (fn) => (...args) => {
+  try { return fn(...args); } catch (error) { return { ok: false, message: error.message }; }
+};
+ipcMain.handle('kb:read', safe((_e, id) => knowledgeStore.read(id)));
+ipcMain.handle('kb:write', safe((_e, id, content) => knowledgeStore.write(id, content)));
+ipcMain.handle('kb:append', safe((_e, id, note) => knowledgeStore.append(id, note || {})));
+ipcMain.handle('kb:rename', safe((_e, id, name) => knowledgeStore.rename(id, name)));
+ipcMain.handle('kb:import', safe((_e, files) => ({ ok: true, results: knowledgeStore.importFiles(files) })));
+ipcMain.handle('kb:delete', async (_e, id) => {
+  try {
+    const file = knowledgeStore.fileOf(id);
+    if (!fs.existsSync(file)) return { ok: false, message: 'Базу не знайдено' };
+    await shell.trashItem(file); // to the Recycle Bin, not gone forever
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: error.message };
+  }
+});
+ipcMain.handle('kb:pick', async (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Імпорт конспектів',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Текст і Markdown', extensions: ['md', 'markdown', 'txt'] }]
+  });
+  if (res.canceled) return { ok: true, results: [] };
+  const files = res.filePaths.map((f) => ({ name: path.basename(f), content: fs.readFileSync(f, 'utf8') }));
+  return { ok: true, results: knowledgeStore.importFiles(files) };
+});
+
+/**
+ * Is a combination free system-wide? Try to register it for a moment.
+ * Combinations KnOwly itself holds right now fail too, so the page only asks
+ * about combinations that differ from the saved ones.
+ */
+ipcMain.handle('shortcut:probe', (_e, accelerator) => {
+  if (!accelerator || !Shortcuts.isUsable(accelerator)) return { ok: false, free: false, invalid: true };
+  try {
+    const free = globalShortcut.register(accelerator, () => {});
+    if (free) globalShortcut.unregister(accelerator);
+    return { ok: true, free };
+  } catch (error) {
+    return { ok: false, free: false, invalid: true, message: error.message };
+  }
+});
+
 ipcMain.handle('kb:open', (_e, id) => {
   const file = path.join(KNOWLEDGE_DIR, `${String(id).replace(/[\\/]/g, '')}.md`);
   if (!fs.existsSync(file)) return { ok: false };
@@ -370,7 +414,7 @@ function createWindow() {
     minHeight: 600,
     show: false,
     title: 'KnOwly Settings',
-    icon: path.join(__dirname, '..', 'assests', 'icons', 'app-icon.png'),
+    icon: path.join(__dirname, '..', 'assets', 'icons', 'app-icon.png'),
     backgroundColor: '#0d0f14',
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#0d0f14', symbolColor: '#c9cfdb', height: 44 },
@@ -414,18 +458,25 @@ function createWindow() {
         win.focus();
         await wait(2500); // let the model list load
         fs.mkdirSync(captureDir, { recursive: true });
-        for (const page of ['connections', 'model', 'answers', 'speech', 'requests', 'appearance', 'shortcuts', 'knowledge', 'about']) {
+        const pages = (process.env.KNOWLY_SETTINGS_CAPTURE_PAGES || 'connections,model,answers,speech,requests,appearance,bar,shortcuts,knowledge,about').split(',');
+        for (const page of pages) {
           await win.webContents.executeJavaScript(`document.querySelector('[data-page="${page}"]').click()`);
           await wait(400);
           const image = await win.webContents.capturePage();
           fs.writeFileSync(path.join(captureDir, `${page}.png`), image.toPNG());
           log(`saved ${page}`);
+          if (process.env.KNOWLY_SETTINGS_CAPTURE_BOTTOM) {
+            await win.webContents.executeJavaScript("document.querySelector('.content').scrollTop = 1e6");
+            await wait(250);
+            const bottom = await win.webContents.capturePage();
+            fs.writeFileSync(path.join(captureDir, `${page}-bottom.png`), bottom.toPNG());
+          }
         }
       } catch (error) {
         log(`failed: ${error.message}`);
       }
       clearTimeout(watchdog);
-      app.quit();
+      app.exit(0); // quit() could hang on helper processes; this is a dev-only path
     });
   }
 }
@@ -433,11 +484,13 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
     const [win] = BrowserWindow.getAllWindows();
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
+      const page = pageArg(argv);
+      if (page) win.webContents.send('go-page', page);
     }
   });
   app.whenReady().then(createWindow);

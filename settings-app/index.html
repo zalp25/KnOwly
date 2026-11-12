@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
   <title>KnOwly Settings</title>
-  <link rel="stylesheet" href="../assests/vendor/fontawesome/all.min.css">
+  <link rel="stylesheet" href="../assets/vendor/fontawesome/all.min.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="titlebar">
     <div class="brand">
-      <img class="logo-img" src="../assests/icons/app-icon-256.png" alt="">
+      <img class="logo-img" src="../assets/icons/app-icon-256.png" alt="">
       <span class="brand-name">Kn<b>O</b>wly</span>
       <span class="brand-sub">Settings</span>
     </div>
@@ -28,6 +28,7 @@
       <button class="nav-item" data-page="knowledge"><i class="fa-solid fa-book"></i><span>Бази знань</span></button>
       <div class="nav-group">Програма</div>
       <button class="nav-item" data-page="appearance"><i class="fa-solid fa-droplet"></i><span>Вигляд</span></button>
+      <button class="nav-item" data-page="bar"><i class="fa-solid fa-grip"></i><span>Панель</span></button>
       <button class="nav-item" data-page="shortcuts"><i class="fa-solid fa-keyboard"></i><span>Гарячі клавіші</span></button>
 
       <div class="sidebar-spacer"></div>
@@ -42,7 +43,7 @@
 
         <div class="card">
           <div class="card-head">
-            <div class="card-icon gemini"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+            <div class="card-icon gemini"><img src="../assets/providers/gemini.svg" alt="Gemini"></div>
             <div><h2>Google Gemini</h2><p>Безкоштовний ключ, швидкі моделі Flash.</p></div>
             <span class="status" id="status-gemini"></span>
           </div>
@@ -56,7 +57,7 @@
 
         <div class="card">
           <div class="card-head">
-            <div class="card-icon claude"><i class="fa-solid fa-asterisk"></i></div>
+            <div class="card-icon claude"><img src="../assets/providers/claude.svg" alt="Claude"></div>
             <div><h2>Anthropic Claude</h2><p>Haiku — швидкий і дешевий, Sonnet і Opus — розумніші.</p></div>
             <span class="status" id="status-anthropic"></span>
           </div>
@@ -70,7 +71,7 @@
 
         <div class="card">
           <div class="card-head">
-            <div class="card-icon openai"><i class="fa-solid fa-circle-nodes"></i></div>
+            <div class="card-icon openai"><img src="../assets/providers/openai.svg" alt="OpenAI"></div>
             <div><h2>OpenAI-сумісні сервіси</h2><p>OpenAI, OpenRouter, DeepSeek, Groq або локальні Ollama / LM Studio.</p></div>
             <span class="status" id="status-openai"></span>
           </div>
@@ -119,18 +120,18 @@
         <div class="card">
           <h2 class="card-title">Активний провайдер</h2>
           <div class="segmented three" data-env="LLM_PROVIDER">
-            <button data-value="gemini"><i class="fa-solid fa-wand-magic-sparkles"></i>Gemini<small id="sub-gemini"></small></button>
-            <button data-value="anthropic"><i class="fa-solid fa-asterisk"></i>Claude<small id="sub-anthropic"></small></button>
-            <button data-value="openai"><i class="fa-solid fa-circle-nodes"></i>OpenAI-сумісний<small id="sub-openai"></small></button>
+            <button data-value="gemini"><img class="seg-logo" src="../assets/providers/gemini.svg" alt="">Gemini<small id="sub-gemini"></small></button>
+            <button data-value="anthropic"><img class="seg-logo" src="../assets/providers/claude.svg" alt="">Claude<small id="sub-anthropic"></small></button>
+            <button data-value="openai"><img class="seg-logo" src="../assets/providers/openai.svg" alt="">OpenAI-сумісний<small id="sub-openai"></small></button>
           </div>
         </div>
 
         <div class="card">
           <div class="card-head">
             <div class="tabs" id="catalogTabs">
-              <button data-provider="gemini" class="active">Gemini</button>
-              <button data-provider="anthropic">Claude</button>
-              <button data-provider="openai">OpenAI-сумісні</button>
+              <button data-provider="gemini" class="active"><img class="tab-logo" src="../assets/providers/gemini.svg" alt="">Gemini</button>
+              <button data-provider="anthropic"><img class="tab-logo" src="../assets/providers/claude.svg" alt="">Claude</button>
+              <button data-provider="openai"><img class="tab-logo" src="../assets/providers/openai.svg" alt="">OpenAI-сумісні</button>
             </div>
             <div class="head-actions">
               <button class="btn ghost small" id="modelsRefresh"><i class="fa-solid fa-rotate"></i>Оновити</button>
@@ -190,6 +191,33 @@
               </select></label>
           </div>
           <p class="hint"><i class="fa-solid fa-circle-info"></i>Спеціалізація підказує, з якої галузі брати приклади й терміни.</p>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title"><i class="fa-solid fa-coins card-title-icon"></i>Економія токенів</h2>
+          <div class="field-label">Скільки бази знань додавати до запиту</div>
+          <div class="segmented three" data-env="KNOWLEDGE_MODE">
+            <button data-value="full"><i class="fa-solid fa-book"></i>Увесь конспект<small>найточніше, кешується</small></button>
+            <button data-value="smart"><i class="fa-solid fa-filter"></i>Розумний вибір<small>потрібні розділи, миттєво</small></button>
+            <button data-value="ai"><i class="fa-solid fa-list-check"></i>Вибір ШІ<small>2 запити, ШІ обирає</small></button>
+          </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Діє лише для великих баз (понад ~6000 символів із заголовками <code>##</code>), маленькі завжди йдуть повністю. «Розумний вибір» шукає розділи за словами з питання прямо на ПК. «Вибір ШІ» спершу показує моделі лише зміст бази (кілька сотень токенів) і додає розділи, які вона назве: точніше на складних питаннях, але відповідь починається приблизно на 0,5–2 с пізніше.</span></p>
+
+          <div class="range-row">
+            <span>Пам'ять розмови</span>
+            <input type="range" data-env="CONTEXT_HISTORY" min="0" max="30" step="2">
+            <b id="historyValue"></b>
+          </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i>Скільки попередніх повідомлень (питань і відповідей) іде з кожним запитом. 0 — кожне питання окремо, найдешевше; 10 — за замовчуванням.</p>
+
+          <div class="toggle-row" style="margin-top:18px">
+            <div><b>Стискати старі відповіді в історії</b><p>Довгі давні відповіді йдуть скороченими (останнє питання й відповідь — завжди повністю).</p></div>
+            <label class="switch"><input type="checkbox" data-env="HISTORY_TRIM"><span></span></label>
+          </div>
+          <div class="toggle-row" style="margin-top:14px">
+            <div><b>Кеш промпта (Claude)</b><p>Однаковий початок запиту (правила й база знань) Claude читає з кешу приблизно за 10% ціни. Gemini й OpenAI кешують самі.</p></div>
+            <label class="switch"><input type="checkbox" data-env="PROMPT_CACHE"><span></span></label>
+          </div>
         </div>
       </section>
 
@@ -282,19 +310,40 @@
       <!-- ── Бази знань ──────────────────────────────────────────── -->
       <section class="page" id="page-knowledge">
         <h1>Бази знань</h1>
-        <p class="lead">Кожен файл <code>knowledge/*.md</code> — окрема база. Вміст обраної бази додається до кожного запиту: голосу, чату й скріншотів. Зміни у файлах діють одразу.</p>
+        <p class="lead">Кожен файл <code>knowledge/*.md</code> — окрема база (конспект). Вміст обраної бази додається до запитів: голосу, чату й скріншотів. Зміни діють одразу.</p>
+
         <div class="card">
           <div class="card-head">
             <div><h2>Бази</h2><p>Кружечок — база під час запуску KnOwly.</p></div>
             <div class="head-actions">
+              <button class="btn ghost small" id="kbImport"><i class="fa-solid fa-file-import"></i>Імпорт…</button>
               <button class="btn ghost small" id="openKnowledge"><i class="fa-regular fa-folder-open"></i>Папка</button>
             </div>
           </div>
-          <div class="model-list" id="kbList"></div>
+          <div class="dropzone" id="kbDrop">
+            <div class="model-list" id="kbList"></div>
+            <div class="drop-hint"><i class="fa-solid fa-file-arrow-down"></i>Відпустіть .md або .txt — кожен файл стане базою</div>
+          </div>
           <div class="input-row" style="margin-top:14px">
             <input type="text" id="kbName" placeholder="Назва нової бази, напр.: Історія України" spellcheck="false">
             <button class="btn" id="kbCreate"><i class="fa-solid fa-plus"></i>Створити</button>
           </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Перетягніть файли в список, щоб імпортувати. Розбивайте великі конспекти на розділи <code>## Заголовок</code> — тоді «Розумний вибір» надсилатиме лише потрібні.</span></p>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title"><i class="fa-solid fa-note-sticky card-title-icon"></i>Швидка нотатка</h2>
+          <div class="grid-2">
+            <label class="field"><span>Куди</span><select id="noteTarget"></select></label>
+            <label class="field"><span>Заголовок (необов'язково)</span><input type="text" id="noteTitle" spellcheck="false" placeholder="напр.: Формула Байєса"></label>
+          </div>
+          <label class="field" style="margin-top:14px"><span>Текст</span>
+            <textarea id="noteText" rows="6" spellcheck="true" placeholder="Вставте або напишіть конспект, формулу, приклад коду…"></textarea></label>
+          <div class="row-end" style="margin-top:12px">
+            <button class="btn ghost small" id="notePaste"><i class="fa-regular fa-clipboard"></i>Вставити з буфера</button>
+            <button class="btn primary" id="noteAdd"><i class="fa-solid fa-plus"></i>Додати в конспект</button>
+          </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Нотатка додається в кінець бази розділом <code>## Заголовок</code> з датою. Відповідь ШІ можна зберегти так само кнопкою <i class="fa-solid fa-thumbtack"></i> у чаті.</span></p>
         </div>
       </section>
 
@@ -314,19 +363,60 @@
           </div>
           <p class="hint"><i class="fa-solid fa-circle-info"></i>У програмі: Ctrl+Alt+↑ / ↓. Кліки крізь вікно: Alt+A.</p>
         </div>
+        <div class="card">
+          <h2 class="card-title">Колір акценту</h2>
+          <div class="swatches" id="accentSwatches"></div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i>Кнопки, підсвітка й індикатори у вікнах KnOwly.</p>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Розмір тексту</h2>
+          <div class="range-row" style="margin-top:0">
+            <span>Чат і відповіді</span>
+            <input type="range" data-pref="textScale" min="0.8" max="1.5" step="0.05">
+            <b id="textScaleValue"></b>
+          </div>
+          <div class="text-preview" id="textPreview">Приклад відповіді: <b>бінарний пошук</b> працює за O(log n).</div>
+        </div>
+      </section>
+
+      <!-- ── Панель ──────────────────────────────────────────────── -->
+      <section class="page" id="page-bar">
+        <h1>Панель</h1>
+        <p class="lead">Порядок і набір кнопок на панелі KnOwly. Перетягуйте рядки за <i class="fa-solid fa-grip-vertical"></i>, щоб поміняти місцями; око ховає кнопку. Сховану кнопку завжди можна повернути тут, у швидких налаштуваннях (⚡ → Вікно) або правим кліком на панелі.</p>
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Як виглядатиме</h2><p>Попередній перегляд панелі.</p></div>
+            <div class="head-actions"><button class="btn ghost small" id="barReset"><i class="fa-solid fa-rotate-left"></i>Скинути</button></div>
+          </div>
+          <div class="bar-preview" id="barPreview"></div>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Видимі кнопки</h2>
+          <div class="bar-list" id="barVisible"></div>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Приховані</h2>
+          <div class="bar-list" id="barHidden"></div>
+        </div>
       </section>
 
       <!-- ── Гарячі клавіші ──────────────────────────────────────── -->
       <section class="page" id="page-shortcuts">
         <h1>Гарячі клавіші</h1>
-        <p class="lead">Працюють з будь-якої програми, навіть коли KnOwly не у фокусі. Якщо комбінацію зайняла інша програма, в оверлеї (ℹ) вона буде закреслена.</p>
+        <p class="lead">Працюють з будь-якої програми, навіть коли KnOwly не у фокусі. Клацніть на комбінацію і натисніть нову; <kbd>Esc</kbd> — скасувати, <kbd>Backspace</kbd> — вимкнути. KnOwly перевіряє, чи комбінація не зайнята ним самим, Windows або іншою програмою.</p>
+        <div class="card slim">
+          <div class="card-head" style="margin:0">
+            <div><p id="shortcutSummary">—</p></div>
+            <div class="head-actions"><button class="btn ghost small" id="shortcutsResetAll"><i class="fa-solid fa-rotate-left"></i>Скинути всі</button></div>
+          </div>
+        </div>
         <div id="shortcutGroups"></div>
       </section>
 
       <!-- ── Про програму ────────────────────────────────────────── -->
       <section class="page" id="page-about">
         <div class="about">
-          <img class="about-logo-img" src="../assests/icons/app-icon-256.png" alt="KnOwly">
+          <img class="about-logo-img" src="../assets/icons/app-icon-256.png" alt="KnOwly">
           <h1>Kn<b>O</b>wly</h1>
           <p class="about-tag">AI-помічник для навчання та швидкого пошуку рішень</p>
           <p class="about-sign">by Oleksandr Kyrychenko &amp; Claude Code</p>
@@ -352,6 +442,29 @@
   </div>
   <div class="toast" id="toast"></div>
 
+  <!-- Knowledge base editor -->
+  <div class="modal" id="kbEditor" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <i class="fa-solid fa-book"></i>
+        <input type="text" id="kbEditName" spellcheck="false" title="Назва бази (перейменувати)">
+        <span class="modal-meta" id="kbEditMeta"></span>
+        <button class="icon-btn" id="kbEditClose" title="Закрити (Esc)"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <textarea id="kbEditText" spellcheck="true"></textarea>
+      <div class="modal-foot">
+        <button class="btn ghost small" id="kbEditExternal"><i class="fa-solid fa-arrow-up-right-from-square"></i>У зовнішньому редакторі</button>
+        <button class="btn ghost small danger" id="kbEditDelete"><i class="fa-regular fa-trash-can"></i>Видалити</button>
+        <span class="spacer"></span>
+        <button class="btn ghost" id="kbEditCancel">Скасувати</button>
+        <button class="btn primary" id="kbEditSave"><i class="fa-solid fa-check"></i>Зберегти <kbd>Ctrl+S</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../src/core/shortcuts.js"></script>
+  <script src="../src/core/bar-items.js"></script>
+  <script src="../src/core/appearance.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

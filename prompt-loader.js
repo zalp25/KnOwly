@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
+const { selectKnowledge } = require('./src/core/knowledge-select');
 
 /**
  * Knowledge bases ("skills") are plain Markdown files in ./knowledge.
@@ -124,8 +125,10 @@ class PromptLoader extends EventEmitter {
    * rule when a language is chosen. Returns null when there is nothing to send
    * (None + no language), so the request goes to the AI as-is.
    */
-  getSkillPrompt(skillName, programmingLanguage = null) {
+  getSkillPrompt(skillName, programmingLanguage = null, knowledgeOpts = null) {
     let prompt = this.readSkillFile(skillName);
+    // Token saving: only the sections this request needs (KNOWLEDGE_MODE)
+    if (prompt && knowledgeOpts) prompt = selectKnowledge(prompt, knowledgeOpts);
     const language = PromptLoader.normalizeProgrammingLanguage(programmingLanguage);
     if (language) {
       prompt = this.injectProgrammingLanguage(prompt, language);

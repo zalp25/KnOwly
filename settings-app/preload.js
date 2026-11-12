@@ -11,6 +11,15 @@ contextBridge.exposeInMainWorld('knowly', {
   listKnowledge: () => ipcRenderer.invoke('kb:list'),
   createKnowledge: (name) => ipcRenderer.invoke('kb:create', name),
   openKnowledge: (id) => ipcRenderer.invoke('kb:open', id),
+  readKnowledge: (id) => ipcRenderer.invoke('kb:read', id),
+  writeKnowledge: (id, content) => ipcRenderer.invoke('kb:write', id, content),
+  appendKnowledge: (id, note) => ipcRenderer.invoke('kb:append', id, note),
+  renameKnowledge: (id, name) => ipcRenderer.invoke('kb:rename', id, name),
+  deleteKnowledge: (id) => ipcRenderer.invoke('kb:delete', id),
+  importKnowledge: (files) => ipcRenderer.invoke('kb:import', files),
+  pickKnowledgeFiles: () => ipcRenderer.invoke('kb:pick'),
+  probeShortcut: (accelerator) => ipcRenderer.invoke('shortcut:probe', accelerator),
+  onGoPage: (callback) => ipcRenderer.on('go-page', (_e, page) => callback(page)),
   openPath: (kind) => ipcRenderer.invoke('open:path', kind),
   openUrl: (url) => ipcRenderer.invoke('open:url', url)
 });

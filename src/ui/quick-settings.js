@@ -4,9 +4,8 @@
   if (!api || !api.getQuickState) return;
   const $ = (id) => document.getElementById(id);
 
-  // accelerator → [label, action]; rendered in the ℹ popover with registration status
-  // Shared with KnOwly Settings: src/core/shortcuts.js
-  const SHORTCUTS = window.KNOWLY_SHORTCUTS || [];
+  // Shortcut list (ℹ) comes from the main process: the user's combinations + status.
+  const LOGOS = { gemini: './assets/providers/gemini.svg', anthropic: './assets/providers/claude.svg', openai: './assets/providers/openai.svg' };
 
   const pop = $('quickPopover');
   const keysPop = $('shortcutsPopover');
@@ -69,6 +68,10 @@
     // Chips on the bar
     setDot($('aiChipDot'), s.aiStatus.state);
     $('aiChipText').textContent = shortModel(s.model) || 'ШІ';
+    const logo = $('aiChipLogo');
+    if (logo) {
+      if (LOGOS[s.provider]) { logo.src = LOGOS[s.provider]; logo.hidden = false; } else logo.hidden = true;
+    }
     $('aiChip').title = `${s.providers[s.provider]} · ${s.model}\nСтан: ${s.aiStatus.text}${s.aiStatus.detail ? ' — ' + s.aiStatus.detail : ''}\nКлік — швидкі налаштування`;
     const sp = s.speech;
     const speechState = sp.recording ? 'rec' : sp.available ? 'ok' : 'error';
@@ -113,7 +116,7 @@
       $('qsWhisperModel').insertAdjacentHTML('afterbegin', `<option value="${sp.whisperModel}">${sp.whisperModel}</option>`);
       $('qsWhisperModel').value = sp.whisperModel;
     }
-    $('qsWhisperModel').disabled = sp.provider !== 'whisper';
+    $('qsWhisperRow').style.display = sp.provider === 'whisper' ? '' : 'none';
     seg('qsListenMode', sp.listenMode);
     $('qsAppRow').style.display = sp.appAudioSupported && sp.listenMode !== 'mic' ? '' : 'none';
     const appSel = $('qsAudioApp');
@@ -131,7 +134,9 @@
       $('qsPauseVal').textContent = (s.voice.pauseMs / 1000).toFixed(1) + ' с';
     }
 
-    // Window tab
+    // Window tab: hidden bar buttons come back from here (the ⚡ button is never hidden)
+    renderHiddenButtons(s.barLayout);
+    if (s.hotkeys) lastHotkeys = s.hotkeys;
     if (!opacityDragging) {
       $('qsOpacity').value = Math.round(s.opacity * 100);
       $('qsOpacityVal').textContent = Math.round(s.opacity * 100) + '%';
@@ -208,16 +213,39 @@
   });
   $('qsOpacity').addEventListener('change', (e) => { opacityDragging = false; set({ opacity: Number(e.target.value) / 100 }); });
 
+  function renderHiddenButtons(layout) {
+    const host = $('qsHiddenButtons');
+    if (!host || !layout || !window.KnowlyBar) return;
+    const hidden = layout.hidden || [];
+    $('qsHiddenRow').style.display = hidden.length ? '' : 'none';
+    host.innerHTML = hidden.map((id) => {
+      const item = window.KnowlyBar.byId(id);
+      return item ? `<button class="qs-chip" data-show="${esc(id)}" title="Повернути на панель"><i class="fas ${esc(item.icon)}"></i> ${esc(item.title)} <i class="fas fa-plus"></i></button>` : '';
+    }).join('');
+  }
+  const hiddenHost = $('qsHiddenButtons');
+  if (hiddenHost) {
+    hiddenHost.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-show]');
+      if (b) set({ bar: { show: b.dataset.show } });
+    });
+  }
+  const barEdit = $('qsBarEdit');
+  if (barEdit) barEdit.addEventListener('click', () => api.barAction && api.barAction('bar'));
+  const barReset = $('qsBarReset');
+  if (barReset) barReset.addEventListener('click', () => set({ bar: { reset: true } }));
+
   // ───────── shortcuts list (ℹ) ─────────
-  function renderShortcuts(status) {
+  let lastHotkeys = [];
+  function renderShortcuts(list) {
     const body = $('shortcutsBody');
     if (!body) return;
+    if (Array.isArray(list)) lastHotkeys = list;
     let taken = 0;
-    body.innerHTML = SHORTCUTS.map(([acc, keys, title]) => {
-      const ok = status[acc] !== false;
-      if (!ok) taken++;
-      const kbd = keys.split(' / ').map((k) => `<span class="kbd${ok ? '' : ' taken'}">${k}</span>`).join(' / ');
-      return `<tr><td style="width:44%">${kbd}</td><td>${title}${ok ? '' : ' <span style="color:var(--err)">— зайнято</span>'}</td></tr>`;
+    body.innerHTML = lastHotkeys.filter((h) => h.accelerator).map((h) => {
+      if (!h.ok) taken++;
+      const kbd = `<span class="kbd${h.ok ? '' : ' taken'}">${esc(h.label)}</span>`;
+      return `<tr><td style="width:44%">${kbd}</td><td>${esc(h.title)}${h.ok ? '' : ' <span style="color:var(--err)">— зайнято</span>'}</td></tr>`;
     }).join('');
     $('shortcutsNote').style.visibility = taken ? 'visible' : 'hidden';
   }
@@ -226,7 +254,7 @@
     infoBtn.addEventListener('mouseenter', () => api.getHotkeys().then(renderShortcuts).catch(() => {}));
     infoBtn.addEventListener('click', () => { closeQuick(); api.getHotkeys().then(renderShortcuts).catch(() => {}); });
   }
-  renderShortcuts({});
+  renderShortcuts([]);
 
   // ───────── live updates ─────────
   if (api.onQuickStateChanged) api.onQuickStateChanged((_e, s) => render(s));

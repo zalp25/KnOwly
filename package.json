@@ -72,10 +72,10 @@
       "!*.bat",
       "!*.log",
       "!docs/**/*",
-      "!assests/icons/logo-source.png"
+      "!assets/icons/logo-source.png"
     ],
     "asarUnpack": [
-      "assests/icons/**/*",
+      "assets/icons/**/*",
       "knowledge/**/*",
       "scripts/whisper_worker.py"
     ],
@@ -124,7 +124,7 @@
         }
       ],
       "sign": null,
-      "icon": "assests/icons/app-icon.ico"
+      "icon": "assets/icons/app-icon.ico"
     },
     "linux": {
       "target": [
@@ -141,7 +141,7 @@
           ]
         }
       ],
-      "icon": "assests/icons/app-icon.png",
+      "icon": "assets/icons/app-icon.png",
       "category": "Utility"
     },
     "deb": {
