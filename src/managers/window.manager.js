@@ -38,7 +38,7 @@ class WindowManager {
     
     this.windowConfigs = {
       main: {
-        width: 760,
+        width: 900, // max width; the bar is sized to its visible buttons
         height: 35,
         useContentSize: true,
         file: 'index.html',

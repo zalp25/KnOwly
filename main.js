@@ -21,6 +21,7 @@ const Shortcuts = require("./src/core/shortcuts");
 const BarItems = require("./src/core/bar-items");
 const { createStore: createKnowledgeStore } = require("./src/core/knowledge-store");
 const { normalizeAppearance } = require("./src/core/appearance");
+const AnswerStyle = require("./src/core/answer-style");
 function resolveEnvPath() {
   try {
     return resolveSharedEnvPath({ userDataDir: app.getPath("userData"), projectDir: process.cwd() });
@@ -433,6 +434,7 @@ class ApplicationController {
       listen: () => this.toggleSpeechRecognition(),
       sendVoice: () => this.sendVoiceNow(),
       voiceMode: () => this.toggleVoiceSendMode(),
+      answerStyle: () => this.cycleAnswerStyle(),
       copyAnswer: () => this.copyLastAnswer(),
       saveAnswer: () => this.saveAnswerToKnowledge(),
       chat: () => windowManager.switchToWindow("chat"),
@@ -1997,6 +1999,7 @@ class ApplicationController {
       },
       voice: { pauseMs: this.voicePauseMs(), sendMode: this.voiceSendMode() },
       screenshot: { sendMode: this.screenshotSendMode() },
+      answerStyle: AnswerStyle.answerStyle(),
       opacity: this.uiOpacity(),
       barLayout: this.barLayout(),
       appearance: normalizeAppearance(readUserSettings(USER_SETTINGS_PATH)),
@@ -2175,6 +2178,7 @@ class ApplicationController {
     if (["chat", "overlay", "both"].includes(patch.responseTarget)) updates.WHISPER_RESPONSE_TARGET = patch.responseTarget;
     if (Number.isFinite(patch.voicePauseMs)) updates.VOICE_PAUSE_MS = String(Math.round(patch.voicePauseMs));
     if (["auto", "input"].includes(patch.voiceSendMode)) updates.VOICE_SEND_MODE = patch.voiceSendMode;
+    if (AnswerStyle.STYLE_IDS.includes(patch.answerStyle)) updates.ANSWER_STYLE = patch.answerStyle;
     if (["auto", "input"].includes(patch.screenshotSendMode)) updates.SCREENSHOT_SEND_MODE = patch.screenshotSendMode;
     if (Number.isFinite(patch.opacity)) updates.UI_OPACITY = Math.min(1, Math.max(0.2, patch.opacity)).toFixed(2);
 
@@ -2226,6 +2230,15 @@ class ApplicationController {
     // Nothing pending: send whatever is typed in the chat input.
     this.sendToChatWindow("chat-submit", {});
     return null;
+  }
+
+  /** Shortcut: next answer style (Звичайно → Коротко → Просто → Іспит → Детально). */
+  cycleAnswerStyle() {
+    const ids = AnswerStyle.STYLE_IDS;
+    const next = ids[(ids.indexOf(AnswerStyle.answerStyle()) + 1) % ids.length];
+    this.setQuickSetting({ answerStyle: next });
+    const labels = { normal: 'звичайно', brief: 'коротко', simple: 'просто', exam: 'як на іспиті', full: 'детально' };
+    windowManager.broadcastToAllWindows("toast", { text: `Стиль відповіді: ${labels[next]}` });
   }
 
   toggleVoiceSendMode() {

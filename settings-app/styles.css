@@ -461,6 +461,7 @@ select option { background: #151922; }
 .card-icon.claude { background: rgba(217, 119, 87, 0.15); color: #f0a080; }
 .card-icon.openai { background: rgba(255, 255, 255, 0.08); color: #d6dae3; }
 .segmented.three { grid-template-columns: repeat(3, 1fr); }
+.segmented.five { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 .segmented button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-group:first-child { margin-top: 0; }
 

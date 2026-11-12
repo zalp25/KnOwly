@@ -11,6 +11,7 @@
     { id: 'mic', title: 'Мікрофон', icon: 'fa-microphone', hint: 'Почати / зупинити слухання' },
     { id: 'skill', title: 'База знань', icon: 'fa-brain', hint: 'Вибір конспекту для запитів' },
     { id: 'language', title: 'Мова програмування', icon: 'fa-code', hint: 'Мова для прикладів коду' },
+    { id: 'answerStyle', title: 'Стиль відповіді', icon: 'fa-comment-dots', hint: 'Коротко, просто, як на іспиті, детально' },
     { id: 'aiChip', title: 'Стан ШІ', icon: 'fa-robot', hint: 'Модель і стан підключення' },
     { id: 'speechChip', title: 'Стан розпізнавання', icon: 'fa-wave-square', hint: 'Whisper / Azure, що слухаю' },
     { id: 'chat', title: 'Чат', icon: 'fa-comments', hint: 'Відкрити вікно чату', defaultHidden: true },

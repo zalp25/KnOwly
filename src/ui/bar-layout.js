@@ -54,10 +54,21 @@
     set('settingsButton', withKey('Усі налаштування', 'settings'));
   }
 
+  // Answer style switch (same setting as KnOwly Settings → Відповіді → «Як відповідати»)
+  const styleSelect = document.getElementById('answerStyleSelect');
+  if (styleSelect) {
+    styleSelect.addEventListener('change', () => {
+      api.setQuickSetting({ answerStyle: styleSelect.value }).catch(() => {});
+    });
+  }
+
   function render(state) {
     if (!state) return;
     apply(state.barLayout);
     applyHotkeys(state.hotkeys);
+    if (styleSelect && state.answerStyle && document.activeElement !== styleSelect) {
+      styleSelect.value = state.answerStyle;
+    }
   }
 
   const interactive = () => !window.mainWindowUI || window.mainWindowUI.isInteractive;

@@ -14,6 +14,7 @@
     { id: 'listen', def: 'Alt+R', title: 'Почати / зупинити слухання', group: 'Запити' },
     { id: 'sendVoice', def: 'CommandOrControl+Shift+Enter', title: 'Надіслати голосовий запит зараз', group: 'Запити' },
     { id: 'voiceMode', def: 'CommandOrControl+Shift+M', title: 'Голос: одразу до ШІ ⇄ в поле чату', group: 'Запити' },
+    { id: 'answerStyle', def: '', title: 'Наступний стиль відповіді (коротко / просто / іспит / детально)', group: 'Запити' },
     { id: 'copyAnswer', def: 'CommandOrControl+Shift+Y', title: 'Копіювати останню відповідь', group: 'Запити' },
     { id: 'saveAnswer', def: '', title: 'Зберегти останню відповідь у конспект (активна база)', group: 'Запити' },
 
