@@ -24,21 +24,7 @@
 |---|---|---|
 | <img src="docs/screenshots/overlay-listening.png" alt="Слухання" width="300"> | <img src="docs/screenshots/overlay-requests.png" alt="Запити" width="300"> | <img src="docs/screenshots/overlay-shortcuts.png" alt="Гарячі клавіші" width="300"> |
 
-<details>
-<summary><b>KnOwly Settings — усі вкладки</b></summary>
-
-| | |
-|---|---|
-| **Підключення** — ключі Gemini, Claude, OpenAI-сумісних сервісів, Azure | **Моделі ШІ** — живий каталог, ★ обрані для швидких налаштувань |
-| <img src="docs/screenshots/settings-connections.png" alt="Підключення"> | <img src="docs/screenshots/settings-model.png" alt="Моделі ШІ"> |
-| **Відповіді** — складність, самоперевірка, довжина, спеціалізація | **Слухання** — мікрофон / системний звук / обидва, окрема програма |
-| <img src="docs/screenshots/settings-answers.png" alt="Відповіді"> | <img src="docs/screenshots/settings-speech.png" alt="Слухання"> |
-| **Голос і скріншоти** — одразу до ШІ або в поле чату, пауза | **Бази знань** — `knowledge/*.md`, створення й редагування |
-| <img src="docs/screenshots/settings-requests.png" alt="Голос і скріншоти"> | <img src="docs/screenshots/settings-knowledge.png" alt="Бази знань"> |
-| **Вигляд** — прозорість скляних вікон | **Гарячі клавіші** |
-| <img src="docs/screenshots/settings-appearance.png" alt="Вигляд"> | <img src="docs/screenshots/settings-shortcuts.png" alt="Гарячі клавіші"> |
-
-</details>
+Скріншоти програми налаштувань із поясненнями: у розділі [KnOwly Settings](#knowly-settings).
 
 > Скріншоти оверлею зроблено з демо-даними на нейтральному фоні.
 
@@ -108,10 +94,16 @@ npm run settings     # окрема програма налаштувань
 
 Окрема програма налаштувань: `start-knowly-settings.bat` або `npm run settings` (у зібраній програмі є вбудовані налаштування на `Ctrl+,`). Вона не запускає KnOwly і не запускається разом з ним.
 
-- **Підключення:** ключі Gemini й Azure з кнопкою «Перевірити», яка робить справжній запит. Неправильний регіон Azure видно одразу.
-- **Модель ШІ:** список реально доступних моделей Gemini із заміром швидкості; вибір основної моделі в один клік.
-- **Розпізнавання мови:** Azure або Whisper, модель і мова Whisper, системний звук.
-- **Загальне:** база знань і мова програмування під час запуску.
+| Вкладка | Що там налаштовується |
+|---|---|
+| <img src="docs/screenshots/settings-connections.png" alt="Підключення" width="420"> | **Підключення.** Ключі Google Gemini, Anthropic Claude, OpenAI-сумісних сервісів (OpenAI, OpenRouter, DeepSeek, Groq, Ollama, LM Studio) і Azure Speech. Кнопка «Перевірити» робить справжній запит, тож неправильний ключ чи регіон Azure видно одразу. |
+| <img src="docs/screenshots/settings-model.png" alt="Моделі ШІ" width="420"> | **Моделі ШІ.** Активний провайдер і живий список доступних моделей із заміром швидкості. Позначені ★ моделі з'являються у швидких налаштуваннях KnOwly (⚡), кружечок — модель за замовчуванням. |
+| <img src="docs/screenshots/settings-answers.png" alt="Відповіді" width="420"> | **Відповіді.** Рівень складності (базовий / середній / поглиблений), режим (готова відповідь або самоперевірка: спершу підказки), довжина, спеціалізація й мова програмування. |
+| <img src="docs/screenshots/settings-speech.png" alt="Слухання" width="420"> | **Слухання.** Що слухати: мікрофон, системний звук або обидва, можна обрати окрему програму (Zoom, Teams, браузер). Розпізнавання через Azure або локальний Whisper, автоматичний чи ручний запис. |
+| <img src="docs/screenshots/settings-requests.png" alt="Голос і скріншоти" width="420"> | **Голос і скріншоти.** Надсилати запит одразу до ШІ чи класти в поле чату, скільки чекати тиші після фрази, де показувати відповіді: у чаті, оверлеї чи обох. |
+| <img src="docs/screenshots/settings-knowledge.png" alt="Бази знань" width="420"> | **Бази знань.** Файли `knowledge/*.md`: створення, редагування, вибір бази під час запуску. Вміст обраної бази додається до кожного запиту. |
+| <img src="docs/screenshots/settings-appearance.png" alt="Вигляд" width="420"> | **Вигляд.** Непрозорість скляних вікон. У самій програмі те саме робиться клавішами `Ctrl+Alt+↑ / ↓`. |
+| <img src="docs/screenshots/settings-shortcuts.png" alt="Гарячі клавіші" width="420"> | **Гарячі клавіші.** Список комбінацій, які працюють з будь-якої програми. Зайняту іншою програмою комбінацію видно в оверлеї (ℹ) закресленою. |
 
 Програма пише в ті самі файли, що й KnOwly: ключі в `.env`, решту в `knowly-settings.json`. Запущений KnOwly підхоплює зміни одразу, без перезапуску. Вибір бази знань і мови в самому KnOwly теж запам'ятовується між запусками.
 
