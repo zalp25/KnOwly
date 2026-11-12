@@ -125,7 +125,7 @@ class ChatWindowUI {
             
             window.electronAPI.onOcrCompleted((event, data) => {
                 if (data.text && data.text.trim()) {
-                    this.addMessage(`📷 OCR Result: ${data.text}`, 'transcription');
+                    this.addMessage(`OCR Result: ${data.text}`, 'transcription');
                 }
             });
             
@@ -281,7 +281,7 @@ class ChatWindowUI {
             
             logger.debug('Transcription received in chat', { textLength: text.length });
         } else {
-            console.warn('❌ Transcription text is empty or invalid:', text);
+            console.warn('Transcription text is empty or invalid:', text);
         }
     }
 
@@ -297,16 +297,16 @@ class ChatWindowUI {
                 const cleanTitle = title.replace(/^#+\s*/, '').trim();
                 
                 // Show a brief activation message with the skill title
-                const icon = "📘"; // knowledge base from knowledge/<name>.md
+                const icon = ""; // knowledge base from knowledge/<name>.md
                 this.addMessage(`${icon} ${cleanTitle} - Ready to help!`, 'system');
             } else {
                 // Fallback if prompt not found
-                this.addMessage(`📘 ${skillName}: Ready to help!`, 'system');
+                this.addMessage(`${skillName}: Ready to help!`, 'system');
             }
         } catch (error) {
             logger.error('Failed to load skill prompt', { skill: skillName, error: error.message });
             // Fallback message
-            this.addMessage(`📘 ${skillName}: Ready to help!`, 'system');
+            this.addMessage(`${skillName}: Ready to help!`, 'system');
         }
         
         logger.info('Skill activated in chat', { skill: skillName });
@@ -333,7 +333,7 @@ class ChatWindowUI {
 
     addMessage(text, type = 'user') {        
         if (!this.elements.chatMessages) {
-            console.error('❌ Chat messages element not found!');
+            console.error('Chat messages element not found!');
             return;
         }
         
@@ -567,7 +567,7 @@ class ChatWindowUI {
 
     showListeningAnimation() {
         if (!this.elements.listeningContainer) {
-            console.warn('❌ Listening container not found');
+            console.warn('Listening container not found');
             return;
         }
         
@@ -659,6 +659,6 @@ class ChatWindowUI {
     }
 
 } catch (error) {
-    console.error('💥 CHAT-WINDOW.JS: Script execution failed!', error);
-    console.error('💥 CHAT-WINDOW.JS: Error stack:', error.stack);
+    console.error('CHAT-WINDOW.JS: Script execution failed!', error);
+    console.error('CHAT-WINDOW.JS: Error stack:', error.stack);
 }

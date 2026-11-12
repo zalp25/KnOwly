@@ -894,7 +894,7 @@
         const textDiv = document.createElement('div');
         textDiv.className = 'message-text';
         
-        if (type === 'user') lastUserQuestion = String(text || '').replace(/^🖼 ×\d+\s*/, '');
+        if (type === 'user') lastUserQuestion = String(text || '').replace(/^\[скріншот ×\d+\]\s*/, '');
         // Format assistant messages as markdown
         if (type === 'assistant') {
           textDiv.innerHTML = formatMarkdown(text);
@@ -1181,7 +1181,7 @@
         addAnswerActions(response);
       }
 
-      // "📌 У конспект": append the whole answer (with its question) to the active knowledge base
+      // "У конспект": append the whole answer (with its question) to the active knowledge base
       var lastUserQuestion = "";
       function addAnswerActions(fullText) {
         if (!chatMessages || !window.electronAPI || !window.electronAPI.saveToKnowledge) return;

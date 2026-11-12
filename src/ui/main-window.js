@@ -249,7 +249,7 @@ class MainWindowUI {
                 let width = Math.ceil(rect.width);
                 let height = Math.ceil(rect.height);
 
-                // Open popovers (shortcuts ℹ, quick settings ⚡) hang below the bar:
+                // Open popovers (shortcuts ℹ, quick settings) hang below the bar:
                 // grow the window so they are not clipped.
                 document.querySelectorAll('.shortcuts-popover.is-open').forEach((pop) => {
                     const popRect = pop.getBoundingClientRect();
@@ -1119,7 +1119,7 @@ class MainWindowUI {
         modal.innerHTML = `
             <div class="bg-gray-900 text-white p-6 rounded-lg max-w-md w-full">
                 <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-xl font-bold">🤖 Gemini Flash 1.5 Configuration</h2>
+                    <h2 class="text-xl font-bold">Gemini Flash 1.5 Configuration</h2>
                     <button class="text-gray-400 hover:text-white" onclick="this.closest('.fixed').remove()">✕</button>
                 </div>
                 

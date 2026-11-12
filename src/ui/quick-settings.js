@@ -1,4 +1,4 @@
-// Quick settings (⚡), status chips and the shortcuts list (ℹ) on the overlay bar.
+// Quick settings (sliders button), status chips and the shortcuts list (ℹ) on the overlay bar.
 (function () {
   const api = window.electronAPI;
   if (!api || !api.getQuickState) return;
@@ -134,7 +134,7 @@
       $('qsPauseVal').textContent = (s.voice.pauseMs / 1000).toFixed(1) + ' с';
     }
 
-    // Window tab: hidden bar buttons come back from here (the ⚡ button is never hidden)
+    // Window tab: hidden bar buttons come back from here (the quick settings button is never hidden)
     renderHiddenButtons(s.barLayout);
     if (s.hotkeys) lastHotkeys = s.hotkeys;
     if (!opacityDragging) {

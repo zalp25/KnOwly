@@ -572,7 +572,7 @@ class ApplicationController {
 
   setupIPCHandlers() {
   ipcMain.handle("take-screenshot", (_event, mode) => this.triggerScreenshotOCR(mode || null));
-    // ── Quick settings (⚡ on the overlay bar) ──
+    // ── Quick settings (sliders button on the overlay bar) ──
     ipcMain.handle("get-quick-state", () => this.getQuickState());
     ipcMain.handle("set-quick-setting", (_event, patch) => this.setQuickSetting(patch || {}));
     ipcMain.handle("test-ai-connection", () => this.testAiConnection());
@@ -654,7 +654,7 @@ class ApplicationController {
 
     ipcMain.on("test-chat-window", () => {
       windowManager.broadcastToAllWindows("transcription-received", {
-        text: "🧪 IMMEDIATE TEST: Chat window IPC communication test successful!",
+        text: "IMMEDIATE TEST: Chat window IPC communication test successful!",
       });
     });
 

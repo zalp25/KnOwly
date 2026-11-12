@@ -44,7 +44,7 @@
     renderAttachments();
     messageInput.value = '';
     if (typeof autoGrow === 'function') autoGrow(messageInput);
-    addMessage(images.length ? `🖼 ×${images.length}  ${text}`.trim() : text, 'user');
+    addMessage(images.length ? `[скріншот ×${images.length}]  ${text}`.trim() : text, 'user');
     setTimeout(() => { if (typeof showThinkingIndicator === 'function') showThinkingIndicator(); }, 300);
     try {
       if (images.length && api.sendChatWithImages) {
