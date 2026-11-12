@@ -93,6 +93,8 @@ process.on("unhandledRejection", (reason) => {
 const captureService = require("./src/services/capture.service");
 const speechService = require("./src/services/speech.service");
 const llmService = require("./src/services/llm.service");
+const providers = require("./src/services/providers");
+const appAudio = require("./src/services/app-audio.service");
 
 // Managers
 const windowManager = require("./src/managers/window.manager");
@@ -118,7 +120,12 @@ class ApplicationController {
     this._utteranceBuffer = "";
     this._utteranceTimer = null;
     this._utteranceDispatchInFlight = false;
+    // Pause after the last phrase before a voice request counts as finished
+    // (VOICE_PAUSE_MS, editable in quick settings) — see voicePauseMs().
     this._utteranceCoalesceMs = 800;
+    this._lastAnswer = "";
+    this._aiCheck = null; // last "check connection" result for the status dot
+    this.hotkeyStatus = {};
 
     // First-run onboarding: detects missing .env / API key and triggers
     // a settings-window prompt on first launch so users don't have to
@@ -429,10 +436,19 @@ class ApplicationController {
       "CommandOrControl+Down": () => this.handleDownArrow(),
       "CommandOrControl+Left": () => this.handleLeftArrow(),
       "CommandOrControl+Right": () => this.handleRightArrow(),
+      // KnOwly additions
+      "CommandOrControl+Shift+K": () => this.openQuickSettings(),
+      "CommandOrControl+Alt+S": () => this.triggerScreenshotOCR("input"),
+      "CommandOrControl+Shift+Enter": () => this.sendVoiceNow(),
+      "CommandOrControl+Shift+M": () => this.toggleVoiceSendMode(),
+      "CommandOrControl+Shift+Y": () => this.copyLastAnswer(),
+      "CommandOrControl+Alt+Up": () => this.nudgeOpacity(0.1),
+      "CommandOrControl+Alt+Down": () => this.nudgeOpacity(-0.1),
     };
 
     Object.entries(shortcuts).forEach(([accelerator, handler]) => {
       const success = globalShortcut.register(accelerator, handler);
+      this.hotkeyStatus[accelerator] = success;
       logger.debug("Global shortcut registered", { accelerator, success });
     });
   }
@@ -458,9 +474,20 @@ class ApplicationController {
 
     speechService.on("recording-started", (payload) => {
       windowManager.handleRecordingStarted(payload);
+      // Listening to one program: captured here, fed in as the 'system' source.
+      if (payload && payload.systemAudioApp) {
+        appAudio.setBinDir(path.join(app.getPath("userData"), "bin"));
+        appAudio.start(payload.systemAudioApp, (chunk) => speechService.handleAudioChunkFromRenderer(chunk, "system"))
+          .then((result) => {
+            if (!result.ok) {
+              windowManager.broadcastToAllWindows("toast", { text: `Не вдалося слухати «${payload.systemAudioApp}»: ${result.error}` });
+            }
+          });
+      }
     });
 
     speechService.on("recording-stopped", () => {
+      appAudio.stop();
       windowManager.handleRecordingStopped();
     });
 
@@ -504,7 +531,15 @@ class ApplicationController {
   }
 
   setupIPCHandlers() {
-  ipcMain.handle("take-screenshot", () => this.triggerScreenshotOCR());
+  ipcMain.handle("take-screenshot", (_event, mode) => this.triggerScreenshotOCR(mode || null));
+    // ── Quick settings (⚡ on the overlay bar) ──
+    ipcMain.handle("get-quick-state", () => this.getQuickState());
+    ipcMain.handle("set-quick-setting", (_event, patch) => this.setQuickSetting(patch || {}));
+    ipcMain.handle("test-ai-connection", () => this.testAiConnection());
+    ipcMain.handle("get-hotkeys", () => ({ ...this.hotkeyStatus }));
+    ipcMain.handle("send-chat-with-images", (_event, payload) => this.sendChatWithImages(payload || {}));
+    ipcMain.handle("send-voice-now", () => this.sendVoiceNow());
+    ipcMain.handle("list-audio-apps", () => appAudio.listApps());
   ipcMain.handle("list-displays", () => captureService.listDisplays());
   ipcMain.handle("capture-area", (event, options) => captureService.captureAndProcess(options));
     
@@ -1185,6 +1220,11 @@ class ApplicationController {
       }
     }
 
+    if (changed.some((key) => /^(LLM_PROVIDER|ANTHROPIC_|OPENAI_|OPENROUTER_|DEEPSEEK_|GROQ_|GEMINI_|VOICE_|SCREENSHOT_|UI_OPACITY)/.test(key))) {
+      this._aiCheck = null;
+      this.broadcastQuickState();
+    }
+
     const speechKeys = changed.filter((key) => /^(SPEECH_PROVIDER|AZURE_SPEECH_|WHISPER_)/.test(key));
     if (speechKeys.length) {
       this.reinitSpeechWhenIdle(speechKeys);
@@ -1223,6 +1263,7 @@ class ApplicationController {
 
   reloadUserSettingsFromDisk() {
     const prefs = readUserSettings(USER_SETTINGS_PATH);
+    this.broadcastQuickState(); // starred models may have changed
     const patch = {};
     if (prefs.codingLanguage && prefs.codingLanguage !== this.codingLanguage) {
       patch.codingLanguage = prefs.codingLanguage;
@@ -1271,9 +1312,29 @@ class ApplicationController {
     windowManager.broadcastToAllWindows("skill-updated", { skill: newSkill });
   }
 
-  async triggerScreenshotOCR() {
+  async triggerScreenshotOCR(mode = null) {
     if (!this.isReady) {
       logger.warn("Screenshot requested before application ready");
+      return;
+    }
+
+    // "Into the chat input": attach to the chat message instead of answering now.
+    if ((mode || this.screenshotSendMode()) === "input") {
+      try {
+        const capture = await captureService.captureAndProcess();
+        if (!capture.imageBuffer || !capture.imageBuffer.length) {
+          throw new Error("Failed to capture screenshot image");
+        }
+        const mimeType = capture.mimeType || "image/png";
+        this.sendToChatWindow("chat-attach-image", {
+          dataUrl: `data:${mimeType};base64,${capture.imageBuffer.toString("base64")}`,
+          mimeType
+        });
+        this.showChatWindow();
+      } catch (error) {
+        logger.error("Screenshot to chat failed", { error: error.message });
+        this.broadcastOCRError(error.message);
+      }
       return;
     }
 
@@ -1470,10 +1531,12 @@ class ApplicationController {
       return;
     }
 
+    const pauseMs = this.voicePauseMs();
     this._utteranceTimer = setTimeout(() => {
       this._utteranceTimer = null;
       this.dispatchCoalescedUtterance();
-    }, this._utteranceCoalesceMs);
+    }, pauseMs);
+    this.sendToChatWindow("voice-pending", { text: this._utteranceBuffer, pauseMs, mode: this.voiceSendMode() });
   }
 
   /**
@@ -1481,7 +1544,7 @@ class ApplicationController {
    * running, leave the buffer intact and let that dispatch's completion pick it
    * up — so we never pile up overlapping requests for the same person talking.
    */
-  async dispatchCoalescedUtterance() {
+  async dispatchCoalescedUtterance(forceSend = false) {
     if (this._utteranceDispatchInFlight) {
       return;
     }
@@ -1491,6 +1554,15 @@ class ApplicationController {
     }
     this._utteranceBuffer = "";
     this._utteranceLastSource = null;
+    this.sendToChatWindow("voice-pending", { text: "" });
+
+    // "Into the chat input": the user edits / adds to it and sends it themselves.
+    if (!forceSend && this.voiceSendMode() === "input") {
+      const plain = combined.replace(/^\[[^\]]+\]:\s*/gm, "").replace(/\n+/g, " ").trim();
+      this.sendToChatWindow("chat-insert-text", { text: plain });
+      this.showChatWindow();
+      return;
+    }
     this._utteranceDispatchInFlight = true;
 
     try {
@@ -1690,6 +1762,7 @@ class ApplicationController {
   }
 
   broadcastTranscriptionLLMResponse(llmResult) {
+    this._lastAnswer = llmResult.response || this._lastAnswer;
     const broadcastData = {
       response: llmResult.response,
       metadata: llmResult.metadata,
@@ -1739,6 +1812,7 @@ class ApplicationController {
   }
 
   sendTranscriptionLLMResponseToVoiceTargets(llmResult) {
+    this._lastAnswer = llmResult.response || this._lastAnswer;
     const data = {
       response: llmResult.response,
       metadata: llmResult.metadata,
@@ -1777,6 +1851,7 @@ class ApplicationController {
   }
 
   onWillQuit() {
+    appAudio.stop();
     globalShortcut.unregisterAll();
     speechService.shutdown();
     windowManager.destroyAllWindows();
@@ -1799,6 +1874,238 @@ class ApplicationController {
       });
     }
     return this._whisperInstaller;
+  }
+
+  // ───────────────────────── Quick settings ─────────────────────────
+
+  voicePauseMs() {
+    const ms = parseInt(process.env.VOICE_PAUSE_MS || "", 10);
+    return Number.isFinite(ms) ? Math.min(8000, Math.max(300, ms)) : this._utteranceCoalesceMs;
+  }
+
+  voiceSendMode() {
+    return process.env.VOICE_SEND_MODE === "input" ? "input" : "auto";
+  }
+
+  screenshotSendMode() {
+    return process.env.SCREENSHOT_SEND_MODE === "input" ? "input" : "auto";
+  }
+
+  uiOpacity() {
+    const v = parseFloat(process.env.UI_OPACITY || "");
+    return Number.isFinite(v) ? Math.min(1, Math.max(0.2, v)) : 0.72;
+  }
+
+  showChatWindow() {
+    const chat = windowManager.getWindow("chat");
+    if (!chat || chat.isDestroyed()) return;
+    if (!chat.isVisible()) windowManager.switchToWindow("chat");
+    chat.focus();
+  }
+
+  /** Models starred in KnOwly Settings (knowly-settings.json → favoriteModels). */
+  favoriteModels(provider) {
+    const fav = readUserSettings(USER_SETTINGS_PATH).favoriteModels;
+    const list = fav && Array.isArray(fav[provider]) ? fav[provider] : [];
+    return list.filter((m) => typeof m === "string" && m.trim());
+  }
+
+  getQuickState() {
+    const provider = providers.activeProvider();
+    const keyEnv = providers.keyEnvFor(provider);
+    let aiStatus;
+    if (!providers.hasKey(provider) || (provider === "gemini" && !llmService.isReady())) {
+      aiStatus = { state: "error", text: "Немає ключа" };
+    } else if (this._aiCheck) {
+      aiStatus = this._aiCheck.success
+        ? { state: "ok", text: "Працює", detail: `${this._aiCheck.latency || "?"} мс` }
+        : { state: "error", text: "Помилка", detail: this._aiCheck.error };
+    } else {
+      aiStatus = { state: "idle", text: "Не перевірено" };
+    }
+    return {
+      provider,
+      providers: providers.PROVIDERS,
+      model: providers.activeModel(provider),
+      models: providers.modelSuggestions(provider, this.favoriteModels(provider)),
+      hasFavorites: this.favoriteModels(provider).length > 0,
+      openaiPresets: Object.keys(providers.OPENAI_PRESETS),
+      openaiPreset: providers.openaiPresetName(),
+      openaiBaseUrl: providers.openaiBaseUrl(),
+      keyEnv,
+      keyNeeded: keyEnv !== null,
+      hasKey: providers.hasKey(provider),
+      aiStatus,
+      speech: {
+        provider: speechService.provider || process.env.SPEECH_PROVIDER || "whisper",
+        available: this.speechAvailable,
+        recording: !!speechService.isRecording,
+        whisperModel: process.env.WHISPER_MODEL || "small",
+        listenMode: speechService.getListenMode ? speechService.getListenMode() : "both",
+        audioApp: process.env.SYSTEM_AUDIO_APP || "",
+        appAudioSupported: appAudio.isSupported(),
+        responseTarget: this.getVoiceResponseTarget(),
+        captureMode: process.env.WHISPER_CAPTURE_MODE || "vad"
+      },
+      voice: { pauseMs: this.voicePauseMs(), sendMode: this.voiceSendMode() },
+      screenshot: { sendMode: this.screenshotSendMode() },
+      opacity: this.uiOpacity()
+    };
+  }
+
+  broadcastQuickState() {
+    try {
+      windowManager.broadcastToAllWindows("quick-state-changed", this.getQuickState());
+    } catch (error) {
+      logger.warn("Failed to broadcast quick state", { error: error.message });
+    }
+  }
+
+  /** Apply one change from the quick-settings panel and persist it to .env. */
+  setQuickSetting(patch) {
+    const updates = {};
+    let aiChanged = false;
+    if (patch.provider && providers.PROVIDERS[patch.provider]) {
+      updates.LLM_PROVIDER = patch.provider;
+      aiChanged = true;
+    }
+    if (patch.openaiPreset && providers.OPENAI_PRESETS[patch.openaiPreset]) {
+      const preset = providers.OPENAI_PRESETS[patch.openaiPreset];
+      updates.OPENAI_BASE_URL = preset.url;
+      updates.OPENAI_MODEL = preset.model;
+      aiChanged = true;
+    }
+    if (typeof patch.model === "string" && patch.model.trim()) {
+      updates[providers.modelEnvFor(patch.provider || providers.activeProvider())] = patch.model.trim();
+      aiChanged = true;
+    }
+    if (typeof patch.apiKey === "string") {
+      const keyEnv = providers.keyEnvFor();
+      if (keyEnv) {
+        updates[keyEnv] = patch.apiKey.trim();
+        aiChanged = true;
+      }
+    }
+    if (["whisper", "azure"].includes(patch.speechProvider)) updates.SPEECH_PROVIDER = patch.speechProvider;
+    if (typeof patch.whisperModel === "string" && patch.whisperModel) updates.WHISPER_MODEL = patch.whisperModel;
+    if (["mic", "system", "both"].includes(patch.listenMode)) {
+      updates.SYSTEM_AUDIO_MODE = patch.listenMode;
+      updates.CAPTURE_SYSTEM_AUDIO = patch.listenMode === "mic" ? "false" : "true"; // for KnOwly Settings
+    }
+    if (typeof patch.audioApp === "string") updates.SYSTEM_AUDIO_APP = patch.audioApp.trim();
+    if (["chat", "overlay", "both"].includes(patch.responseTarget)) updates.WHISPER_RESPONSE_TARGET = patch.responseTarget;
+    if (Number.isFinite(patch.voicePauseMs)) updates.VOICE_PAUSE_MS = String(Math.round(patch.voicePauseMs));
+    if (["auto", "input"].includes(patch.voiceSendMode)) updates.VOICE_SEND_MODE = patch.voiceSendMode;
+    if (["auto", "input"].includes(patch.screenshotSendMode)) updates.SCREENSHOT_SEND_MODE = patch.screenshotSendMode;
+    if (Number.isFinite(patch.opacity)) updates.UI_OPACITY = Math.min(1, Math.max(0.2, patch.opacity)).toFixed(2);
+
+    // Update process.env first so a key change is visible before re-init.
+    this.persistEnvUpdates(updates);
+    if (aiChanged) {
+      this._aiCheck = null;
+      if (updates.GEMINI_API_KEY !== undefined || updates.GEMINI_MODEL !== undefined || updates.LLM_PROVIDER) {
+        try { llmService.initializeClient(); } catch (_) { /* surfaced via the status dot */ }
+      }
+    }
+    const speechKeys = Object.keys(updates).filter((k) => /^(SPEECH_PROVIDER|WHISPER_)/.test(k));
+    if (speechKeys.length) this.reinitSpeechWhenIdle(speechKeys);
+    if (updates.UI_OPACITY) {
+      windowManager.broadcastToAllWindows("appearance-changed", { opacity: this.uiOpacity() });
+    }
+    this.broadcastQuickState();
+    return this.getQuickState();
+  }
+
+  async testAiConnection() {
+    this._aiCheck = null;
+    windowManager.broadcastToAllWindows("quick-state-changed", {
+      ...this.getQuickState(), aiStatus: { state: "busy", text: "Перевіряю…" }
+    });
+    try {
+      this._aiCheck = await llmService.testConnection();
+    } catch (error) {
+      this._aiCheck = { success: false, error: error.message };
+    }
+    this.broadcastQuickState();
+    return this._aiCheck;
+  }
+
+  openQuickSettings() {
+    windowManager.showAllWindows();
+    const main = windowManager.getWindow("main");
+    if (main && !main.isDestroyed()) main.webContents.send("open-quick-settings");
+  }
+
+  sendVoiceNow() {
+    if (this._utteranceTimer) {
+      clearTimeout(this._utteranceTimer);
+      this._utteranceTimer = null;
+    }
+    if (this._utteranceBuffer.trim()) {
+      return this.dispatchCoalescedUtterance(true);
+    }
+    // Nothing pending: send whatever is typed in the chat input.
+    this.sendToChatWindow("chat-submit", {});
+    return null;
+  }
+
+  toggleVoiceSendMode() {
+    const next = this.voiceSendMode() === "auto" ? "input" : "auto";
+    this.setQuickSetting({ voiceSendMode: next });
+    windowManager.broadcastToAllWindows("toast", {
+      text: next === "auto" ? "Голосові запити: одразу до ШІ" : "Голосові запити: в поле вводу чату"
+    });
+  }
+
+  copyLastAnswer() {
+    if (!this._lastAnswer) return;
+    const { clipboard } = require("electron");
+    clipboard.writeText(this._lastAnswer);
+    windowManager.broadcastToAllWindows("toast", { text: "Останню відповідь скопійовано" });
+  }
+
+  nudgeOpacity(delta) {
+    const next = Math.round((this.uiOpacity() + delta) * 100) / 100;
+    this.setQuickSetting({ opacity: next });
+    windowManager.broadcastToAllWindows("toast", { text: `Непрозорість: ${Math.round(this.uiOpacity() * 100)}%` });
+  }
+
+  /** Chat message with screenshots attached: [{ dataUrl }] + typed text. */
+  async sendChatWithImages({ text = "", images = [] }) {
+    const decoded = images
+      .map((img) => {
+        const m = /^data:([^;]+);base64,(.+)$/.exec((img && img.dataUrl) || "");
+        return m ? { mimeType: m[1], buffer: Buffer.from(m[2], "base64") } : null;
+      })
+      .filter(Boolean);
+    if (!decoded.length) {
+      if (text.trim()) {
+        sessionManager.addUserInput(text, "chat");
+        await this.processWithLLM(text, sessionManager.getOptimizedHistory());
+      }
+      return { success: true };
+    }
+
+    sessionManager.addUserInput(text.trim() ? `[скріншот] ${text.trim()}` : "[скріншот]", "chat");
+    this._responseSeq = (this._responseSeq || 0) + 1;
+    const messageId = `img-${Date.now()}-${this._responseSeq}`;
+    windowManager.broadcastToAllWindows("transcription-llm-response-start", { messageId, skill: this.activeSkill });
+    try {
+      const [first, ...rest] = decoded;
+      const llmResult = await llmService.processImageWithSkillStream(
+        first.buffer, first.mimeType, this.activeSkill,
+        sessionManager.getOptimizedHistory().recent, this.getProgrammingLanguage(),
+        (delta) => windowManager.broadcastToAllWindows("transcription-llm-response-chunk", { messageId, delta }),
+        { userText: text, extraImages: rest }
+      );
+      llmResult.metadata = { ...llmResult.metadata, messageId };
+      sessionManager.addModelResponse(llmResult.response, { skill: this.activeSkill, isImageAnalysis: true });
+      this.broadcastTranscriptionLLMResponse(llmResult);
+    } catch (error) {
+      logger.error("Chat with screenshot failed", { error: error.message });
+      this.broadcastLLMError(error.message);
+    }
+    return { success: true };
   }
 
   getSettings() {

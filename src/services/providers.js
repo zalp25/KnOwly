@@ -1,0 +1,312 @@
+/**
+ * AI providers besides Gemini.
+ *
+ * llm.service.js builds every request in Gemini's shape
+ * ({ systemInstruction, contents: [{ role, parts: [{text} | {inlineData}] }] }).
+ * When LLM_PROVIDER is not "gemini", that request is converted here and
+ * streamed through the chosen provider, so the whole app (chat, voice,
+ * screenshots, knowledge bases, history) works the same with any of them.
+ *
+ *   gemini     native path in llm.service.js (GEMINI_API_KEY, GEMINI_MODEL)
+ *   anthropic  Claude via the official SDK (ANTHROPIC_API_KEY, ANTHROPIC_MODEL)
+ *   openai     any OpenAI-compatible API (OPENAI_BASE_URL, OPENAI_MODEL); each
+ *              preset keeps its own key (OPENROUTER_API_KEY, GROQ_API_KEY...)
+ */
+const logger = require('../core/logger').createServiceLogger('PROVIDERS');
+
+const PROVIDERS = {
+  gemini: 'Google Gemini',
+  anthropic: 'Anthropic (Claude)',
+  openai: 'OpenAI-сумісний API'
+};
+
+const ANTHROPIC_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'];
+// Models with server-side refusal fallback (Haiku has none).
+const ANTHROPIC_FALLBACK_MODELS = new Set([
+  'claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5'
+]);
+
+const GEMINI_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+
+// name -> { url, model, keyEnv (null = no key needed) }
+const OPENAI_PRESETS = {
+  'OpenAI': { url: 'https://api.openai.com/v1', model: 'gpt-4o-mini', keyEnv: 'OPENAI_API_KEY' },
+  'OpenRouter': { url: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', keyEnv: 'OPENROUTER_API_KEY' },
+  'DeepSeek': { url: 'https://api.deepseek.com/v1', model: 'deepseek-chat', keyEnv: 'DEEPSEEK_API_KEY' },
+  'Groq': { url: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', keyEnv: 'GROQ_API_KEY' },
+  'Ollama (локально)': { url: 'http://localhost:11434/v1', model: 'qwen2.5:7b', keyEnv: null },
+  'LM Studio (локально)': { url: 'http://localhost:1234/v1', model: 'local-model', keyEnv: null }
+};
+
+const env = (name, fallback = '') => String(process.env[name] || fallback).trim();
+
+function activeProvider() {
+  const p = env('LLM_PROVIDER', 'gemini').toLowerCase();
+  return PROVIDERS[p] ? p : 'gemini';
+}
+
+function openaiBaseUrl() {
+  return env('OPENAI_BASE_URL', OPENAI_PRESETS.OpenAI.url).replace(/\/+$/, '');
+}
+
+function openaiPresetName(url = openaiBaseUrl()) {
+  const clean = String(url || '').replace(/\/+$/, '');
+  return Object.keys(OPENAI_PRESETS).find((n) => OPENAI_PRESETS[n].url === clean) || null;
+}
+
+/** .env variable holding the key for a provider (and OpenAI-compatible service). */
+function keyEnvFor(provider = activeProvider(), url = openaiBaseUrl()) {
+  if (provider === 'gemini') return 'GEMINI_API_KEY';
+  if (provider === 'anthropic') return 'ANTHROPIC_API_KEY';
+  const preset = openaiPresetName(url);
+  if (preset) return OPENAI_PRESETS[preset].keyEnv; // null for local servers
+  return 'OPENAI_API_KEY';
+}
+
+function modelEnvFor(provider = activeProvider()) {
+  return { gemini: 'GEMINI_MODEL', anthropic: 'ANTHROPIC_MODEL', openai: 'OPENAI_MODEL' }[provider];
+}
+
+function activeModel(provider = activeProvider()) {
+  if (provider === 'gemini') return env('GEMINI_MODEL', GEMINI_MODELS[0]);
+  if (provider === 'anthropic') return env('ANTHROPIC_MODEL', 'claude-haiku-5-5');
+  const preset = openaiPresetName();
+  return env('OPENAI_MODEL', preset ? OPENAI_PRESETS[preset].model : 'gpt-4o-mini');
+}
+
+function hasKey(provider = activeProvider()) {
+  const keyEnv = keyEnvFor(provider);
+  return keyEnv === null || !!env(keyEnv);
+}
+
+/** Model suggestions for the quick-settings dropdown. */
+/**
+ * Models offered in quick settings. `favorites` — models starred in
+ * KnOwly Settings for this provider; when there are any, only they are shown.
+ */
+function modelSuggestions(provider = activeProvider(), favorites = []) {
+  const current = activeModel(provider);
+  let list = [];
+  if (favorites && favorites.length) list = [...favorites];
+  else if (provider === 'gemini') list = [...GEMINI_MODELS];
+  else if (provider === 'anthropic') list = [...ANTHROPIC_MODELS];
+  else {
+    const preset = openaiPresetName();
+    if (preset) list = [OPENAI_PRESETS[preset].model];
+  }
+  if (current && !list.includes(current)) list.unshift(current);
+  return list;
+}
+
+// ---------- request conversion ----------
+
+function systemText(geminiRequest) {
+  const parts = (geminiRequest.systemInstruction && geminiRequest.systemInstruction.parts) || [];
+  return parts.map((p) => p.text || '').filter(Boolean).join('\n\n');
+}
+
+/** Gemini contents -> [{ role: 'user'|'assistant', text, images: [{data, mimeType}] }] */
+function toTurns(geminiRequest) {
+  const turns = [];
+  for (const c of geminiRequest.contents || []) {
+    const role = c.role === 'model' ? 'assistant' : 'user';
+    const text = (c.parts || []).map((p) => p.text || '').filter(Boolean).join('\n');
+    const images = (c.parts || []).filter((p) => p.inlineData).map((p) => p.inlineData);
+    if (!text && !images.length) continue;
+    const prev = turns[turns.length - 1];
+    if (prev && prev.role === role) {
+      prev.text = [prev.text, text].filter(Boolean).join('\n');
+      prev.images.push(...images);
+    } else {
+      turns.push({ role, text, images });
+    }
+  }
+  while (turns.length && turns[0].role !== 'user') turns.shift();
+  return turns;
+}
+
+// ---------- Anthropic ----------
+
+let _anthropic = null;
+let _anthropicKey = null;
+
+function anthropicClient() {
+  const key = env('ANTHROPIC_API_KEY');
+  if (!key) throw new Error('Не задано ключ Anthropic (швидкі налаштування → ШІ → API-ключ)');
+  if (!_anthropic || _anthropicKey !== key) {
+    const Anthropic = require('@anthropic-ai/sdk');
+    // Runs only in Electron's main (Node) process, never in a renderer, so the
+    // key never reaches a web page. The SDK's browser check is a false positive:
+    // speech.service.js polyfills global window/document/navigator for the
+    // Azure Speech SDK.
+    _anthropic = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+    _anthropicKey = key;
+  }
+  return _anthropic;
+}
+
+async function streamAnthropic(geminiRequest, onDelta) {
+  const client = anthropicClient();
+  const Anthropic = require('@anthropic-ai/sdk');
+  const model = activeModel('anthropic');
+  const messages = toTurns(geminiRequest).map((t) => {
+    if (t.role === 'user' && t.images.length) {
+      return {
+        role: 'user',
+        content: [
+          ...t.images.map((img) => ({
+            type: 'image',
+            source: { type: 'base64', media_type: img.mimeType || 'image/png', data: img.data }
+          })),
+          { type: 'text', text: t.text || 'Що на зображенні?' }
+        ]
+      };
+    }
+    return { role: t.role, content: t.text };
+  });
+
+  const params = {
+    model,
+    max_tokens: 16000,
+    messages,
+    // Quick overlay answers: low effort keeps latency down (adaptive thinking is on by default).
+    output_config: { effort: 'low' }
+  };
+  const system = systemText(geminiRequest);
+  if (system) params.system = system;
+
+  const useFallback = ANTHROPIC_FALLBACK_MODELS.has(model);
+  if (useFallback) {
+    params.betas = ['server-side-fallback-2026-07-01'];
+    params.fallbacks = 'default';
+  }
+
+  let full = '';
+  try {
+    const stream = useFallback ? client.beta.messages.stream(params) : client.messages.stream(params);
+    stream.on('text', (delta) => {
+      full += delta;
+      if (onDelta) onDelta(delta);
+    });
+    const final = await stream.finalMessage();
+    if (final.stop_reason === 'refusal') {
+      const note = '\n\n_Модель відмовилась відповідати на це питання._';
+      full += note;
+      if (onDelta) onDelta(note);
+    }
+    return full;
+  } catch (error) {
+    if (error instanceof Anthropic.AuthenticationError) throw new Error('Anthropic: невірний API-ключ (401)');
+    if (error instanceof Anthropic.NotFoundError) throw new Error(`Anthropic: модель «${model}» не знайдено (404)`);
+    if (error instanceof Anthropic.RateLimitError) throw new Error('Anthropic: ліміт запитів (429), спробуйте пізніше');
+    if (error instanceof Anthropic.APIConnectionError) throw new Error('Anthropic: немає з\'єднання з API');
+    if (error instanceof Anthropic.APIError) throw new Error(`Anthropic: помилка API (${error.status}): ${error.message}`);
+    throw error;
+  }
+}
+
+// ---------- OpenAI-compatible ----------
+
+async function streamOpenAI(geminiRequest, onDelta) {
+  const url = `${openaiBaseUrl()}/chat/completions`;
+  const keyEnv = keyEnvFor('openai');
+  const key = keyEnv ? env(keyEnv) : '';
+  if (keyEnv && !key) throw new Error(`Не задано ключ ${openaiPresetName() || 'API'} (швидкі налаштування → ШІ)`);
+
+  const messages = [];
+  const system = systemText(geminiRequest);
+  if (system) messages.push({ role: 'system', content: system });
+  for (const t of toTurns(geminiRequest)) {
+    if (t.role === 'user' && t.images.length) {
+      messages.push({
+        role: 'user',
+        content: [
+          { type: 'text', text: t.text || 'Що на зображенні?' },
+          ...t.images.map((img) => ({
+            type: 'image_url',
+            image_url: { url: `data:${img.mimeType || 'image/png'};base64,${img.data}` }
+          }))
+        ]
+      });
+    } else {
+      messages.push({ role: t.role, content: t.text });
+    }
+  }
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(key ? { Authorization: `Bearer ${key}` } : {})
+    },
+    body: JSON.stringify({ model: activeModel('openai'), messages, stream: true })
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    if (res.status === 401) throw new Error('Невірний API-ключ (401)');
+    throw new Error(`Помилка API (${res.status}): ${body.slice(0, 200)}`);
+  }
+
+  // Server-sent events: "data: {...}\n\n", ends with "data: [DONE]"
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let full = '';
+  for await (const chunk of res.body) {
+    buffer += decoder.decode(chunk, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, idx).trim();
+      buffer = buffer.slice(idx + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (data === '[DONE]') return full;
+      try {
+        const delta = JSON.parse(data).choices?.[0]?.delta?.content;
+        if (delta) {
+          full += delta;
+          if (onDelta) onDelta(delta);
+        }
+      } catch (_) { /* keep-alive or partial line */ }
+    }
+  }
+  return full;
+}
+
+/** Stream a Gemini-shaped request through the active non-Gemini provider. */
+async function streamGeminiRequest(geminiRequest, onDelta) {
+  const provider = activeProvider();
+  logger.debug('Streaming via provider', { provider, model: activeModel(provider) });
+  const text = provider === 'anthropic'
+    ? await streamAnthropic(geminiRequest, onDelta)
+    : await streamOpenAI(geminiRequest, onDelta);
+  if (!text) throw new Error('Порожня відповідь моделі');
+  return text;
+}
+
+/** Short real request to check key + model. */
+async function testActive() {
+  const started = Date.now();
+  const reply = await streamGeminiRequest({
+    systemInstruction: { parts: [{ text: 'Відповідай одним словом.' }] },
+    contents: [{ role: 'user', parts: [{ text: 'Скажи «Привіт».' }] }]
+  });
+  return { success: true, response: reply.trim().slice(0, 80), latency: Date.now() - started, model: activeModel() };
+}
+
+module.exports = {
+  PROVIDERS,
+  OPENAI_PRESETS,
+  ANTHROPIC_MODELS,
+  GEMINI_MODELS,
+  activeProvider,
+  activeModel,
+  openaiBaseUrl,
+  openaiPresetName,
+  keyEnvFor,
+  modelEnvFor,
+  hasKey,
+  modelSuggestions,
+  streamGeminiRequest,
+  testActive,
+  _toTurns: toTurns
+};

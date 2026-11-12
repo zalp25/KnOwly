@@ -351,9 +351,15 @@ if (typeof window === 'undefined') {
   global.navigator = global.window.navigator;
   global.AudioContext = global.window.AudioContext;
   global.webkitAudioContext = global.window.webkitAudioContext;
-  global.URL = global.window.URL;
-  global.Blob = global.window.Blob;
-  global.File = global.window.File;
+  // Keep Node's native URL/Blob/File when they exist (Node 20+ has all three):
+  // overwriting them with the stubs above broke every library that builds
+  // requests with URL, e.g. the Anthropic SDK ("undefined is not iterable").
+  global.URL = global.URL || global.window.URL;
+  global.Blob = global.Blob || global.window.Blob;
+  global.File = global.File || global.window.File;
+  global.window.URL = global.URL;
+  global.window.Blob = global.Blob;
+  global.window.File = global.File;
 
   if (!global.performance) {
     global.performance = {
@@ -1139,18 +1145,44 @@ class SpeechService extends EventEmitter {
    * elsewhere in this Electron version. Disable with CAPTURE_SYSTEM_AUDIO=false.
    */
   isSystemAudioCaptureEnabled() {
+    return this.getListenMode() !== 'mic';
+  }
+
+  /**
+   * What to listen to: 'mic' | 'system' | 'both' (SYSTEM_AUDIO_MODE, set in
+   * quick settings). Falls back to the older CAPTURE_SYSTEM_AUDIO switch.
+   * System sound is Windows-only.
+   */
+  getListenMode() {
     if (process.platform !== 'win32') {
-      return false;
+      return 'mic';
+    }
+    const mode = String(process.env.SYSTEM_AUDIO_MODE || '').trim().toLowerCase();
+    if (['mic', 'system', 'both'].includes(mode)) {
+      return mode;
     }
     const raw = this._getSetting('captureSystemAudio') ?? process.env.CAPTURE_SYSTEM_AUDIO ?? config.get('speech.captureSystemAudio');
     if (raw === undefined || raw === null || raw === '') {
-      return true;
+      return 'both';
     }
-    return !['false', '0', 'no', 'off'].includes(String(raw).trim().toLowerCase());
+    return ['false', '0', 'no', 'off'].includes(String(raw).trim().toLowerCase()) ? 'mic' : 'both';
+  }
+
+  /** Program to listen to instead of the whole PC sound ('' = everything). */
+  getSystemAudioApp() {
+    return String(process.env.SYSTEM_AUDIO_APP || '').trim();
   }
 
   _recordingStartedPayload() {
-    return { captureSystemAudio: this.isSystemAudioCaptureEnabled() };
+    const mode = this.getListenMode();
+    return {
+      listenMode: mode,
+      captureMic: mode !== 'system',
+      // Whole-PC loopback is captured by the renderer; a single program is
+      // captured by the main process (app-audio.service.js) instead.
+      captureSystemAudio: mode !== 'mic' && !this.getSystemAudioApp(),
+      systemAudioApp: mode !== 'mic' ? this.getSystemAudioApp() : ''
+    };
   }
 
   async recognizeFromFile(audioFilePath) {

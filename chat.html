@@ -6,6 +6,7 @@
     <link href="./src/styles/common.css" rel="stylesheet" />
     <!-- PrismJS theme for syntax highlighting -->
     <link rel="stylesheet" href="./node_modules/prismjs/themes/prism-tomorrow.min.css" />
+    <link href="./src/styles/glass.css" rel="stylesheet" />
     <style>
       /* Font Awesome now loaded via <link> above */
 
@@ -694,13 +695,25 @@
       <div class="chat-messages" id="chatMessages"></div>
 
       <div class="chat-input">
+        <div class="voice-pending" id="voicePending">
+          <i class="fas fa-microphone-lines" style="color: var(--ok)"></i>
+          <div style="flex:1; min-width:0">
+            <div class="vp-text" id="voicePendingText"></div>
+            <div class="vp-bar" id="voicePendingBar"></div>
+          </div>
+          <button id="voicePendingSend" title="Не чекати паузи (Ctrl+Shift+Enter)">Надіслати</button>
+        </div>
+        <div class="attachments" id="attachments"></div>
         <div class="input-container">
           <textarea
             class="input-field"
-            placeholder="Type a message… (Shift+Enter for newline)"
+            placeholder="Повідомлення… (Enter — надіслати, Shift+Enter — новий рядок, Ctrl+V — вставити картинку)"
             id="messageInput"
             rows="1"
           ></textarea>
+          <button class="chat-tool-button" id="shotButton" title="Скріншот у повідомлення (Ctrl+Alt+S)">
+            <i class="fas fa-camera"></i>
+          </button>
           <button class="mic-button" id="micButton">
             <i class="fas fa-microphone"></i>
           </button>
@@ -1254,27 +1267,7 @@
       }
 
       if (sendButton) {
-        sendButton.addEventListener('click', async () => {
-          const text = messageInput.value.trim();
-          if (text) {
-            addMessage(text, 'user');
-            messageInput.value = '';
-            
-            // Show thinking indicator after user message
-            setTimeout(() => {
-              showThinkingIndicator();
-            }, 300);
-            
-            // Send to main process for session memory storage and LLM processing
-            try {
-              if (whysperAPI && whysperAPI.sendChatMessage) {
-                await whysperAPI.sendChatMessage(text);
-              }
-            } catch (error) {
-              console.error('Failed to send chat message to main process:', error);
-            }
-          }
-        });
+        sendButton.addEventListener('click', () => knowlySend());
       }
 
       // Auto-resize for multiline textarea
@@ -1294,20 +1287,7 @@
         messageInput.addEventListener('keydown', async (e) => {
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
-            const text = messageInput.value.trim();
-            if (text) {
-              addMessage(text, 'user');
-              messageInput.value = '';
-              autoGrow(messageInput);
-              setTimeout(() => { showThinkingIndicator(); }, 300);
-              try {
-                if (whysperAPI && whysperAPI.sendChatMessage) {
-                  await whysperAPI.sendChatMessage(text);
-                }
-              } catch (error) {
-                console.error('Failed to send chat message to main process:', error);
-              }
-            }
+            knowlySend();
           }
           // If Shift+Enter, allow default to insert newline
         });
@@ -1327,5 +1307,7 @@
         addMessage('Recording in Progress. press Alt+R to stop recording.', 'system');
       }
     </script>
+    <script src="./src/ui/glass.js"></script>
+    <script src="./src/ui/chat-extras.js"></script>
   </body>
 </html>

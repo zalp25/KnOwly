@@ -3,6 +3,8 @@ const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
 const { promptLoader, PromptLoader } = require('../../prompt-loader');
 const { RESPONSE_LANGUAGE_DIRECTIVE, SPEAKER_SOURCES_DIRECTIVE } = require('../core/language');
+const providers = require('./providers');
+const { buildAnswerStyleDirective } = require('../core/answer-style');
 
 class LLMService {
   constructor() {
@@ -122,9 +124,9 @@ class LLMService {
    * @param {string|null} programmingLanguage - optional language context for skills that need it
    * @returns {Promise<{response: string, metadata: object}>}
    */
-  async processImageWithSkill(imageBuffer, mimeType, activeSkill, sessionMemory = [], programmingLanguage = null) {
-    if (!this.isInitialized) {
-      throw new Error('LLM service not initialized. Check Gemini API key configuration.');
+  async processImageWithSkill(imageBuffer, mimeType, activeSkill, sessionMemory = [], programmingLanguage = null, options = {}) {
+    if (!this.isReady()) {
+      throw new Error(this.notReadyMessage());
     }
 
     if (!imageBuffer || !Buffer.isBuffer(imageBuffer)) {
@@ -146,10 +148,7 @@ class LLMService {
         contents: [
           {
             role: 'user',
-            parts: [
-              { text: this.formatImageInstruction(activeSkill, programmingLanguage) },
-              { inlineData: { data: base64, mimeType } }
-            ]
+            parts: this.buildImageParts(base64, mimeType, activeSkill, programmingLanguage, options)
           }
         ]
       };
@@ -226,9 +225,9 @@ class LLMService {
     }
   }
 
-  async processImageWithSkillStream(imageBuffer, mimeType, activeSkill, sessionMemory = [], programmingLanguage = null, onDelta = null) {
-    if (!this.isInitialized) {
-      throw new Error('LLM service not initialized. Check Gemini API key configuration.');
+  async processImageWithSkillStream(imageBuffer, mimeType, activeSkill, sessionMemory = [], programmingLanguage = null, onDelta = null, options = {}) {
+    if (!this.isReady()) {
+      throw new Error(this.notReadyMessage());
     }
 
     if (!imageBuffer || !Buffer.isBuffer(imageBuffer)) {
@@ -247,10 +246,7 @@ class LLMService {
         contents: [
           {
             role: 'user',
-            parts: [
-              { text: this.formatImageInstruction(activeSkill, programmingLanguage) },
-              { inlineData: { data: base64, mimeType } }
-            ]
+            parts: this.buildImageParts(base64, mimeType, activeSkill, programmingLanguage, options)
           }
         ]
       };
@@ -294,8 +290,29 @@ class LLMService {
         error: error.message,
         requestId: this.requestCount
       });
-      return this.processImageWithSkill(imageBuffer, mimeType, activeSkill, sessionMemory, programmingLanguage);
+      return this.processImageWithSkill(imageBuffer, mimeType, activeSkill, sessionMemory, programmingLanguage, options);
     }
+  }
+
+  /**
+   * Text + image parts for a screenshot request. options.userText — the
+   * question typed in chat next to the screenshot; options.extraImages —
+   * more screenshots [{ buffer, mimeType }] attached to the same message.
+   */
+  buildImageParts(base64, mimeType, activeSkill, programmingLanguage, options = {}) {
+    let text = this.formatImageInstruction(activeSkill, programmingLanguage);
+    if (options.userText && options.userText.trim()) {
+      text += `
+
+Питання користувача до зображення: ${options.userText.trim()}`;
+    }
+    const parts = [{ text }, { inlineData: { data: base64, mimeType } }];
+    for (const img of options.extraImages || []) {
+      if (img && Buffer.isBuffer(img.buffer)) {
+        parts.push({ inlineData: { data: img.buffer.toString('base64'), mimeType: img.mimeType || 'image/png' } });
+      }
+    }
+    return parts;
   }
 
   formatImageInstruction(activeSkill, programmingLanguage) {
@@ -307,8 +324,8 @@ class LLMService {
   }
 
   async processTextWithSkill(text, activeSkill, sessionMemory = [], programmingLanguage = null) {
-    if (!this.isInitialized) {
-      throw new Error('LLM service not initialized. Check Gemini API key configuration.');
+    if (!this.isReady()) {
+      throw new Error(this.notReadyMessage());
     }
 
     const startTime = Date.now();
@@ -394,8 +411,8 @@ class LLMService {
   }
 
   async processTextWithSkillStream(text, activeSkill, sessionMemory = [], programmingLanguage = null, onDelta = null) {
-    if (!this.isInitialized) {
-      throw new Error('LLM service not initialized. Check Gemini API key configuration.');
+    if (!this.isReady()) {
+      throw new Error(this.notReadyMessage());
     }
 
     const startTime = Date.now();
@@ -442,8 +459,8 @@ class LLMService {
   }
 
   async processTranscriptionWithIntelligentResponse(text, activeSkill, sessionMemory = [], programmingLanguage = null) {
-    if (!this.isInitialized) {
-      throw new Error('LLM service not initialized. Check Gemini API key configuration.');
+    if (!this.isReady()) {
+      throw new Error(this.notReadyMessage());
     }
 
     const startTime = Date.now();
@@ -840,11 +857,32 @@ class LLMService {
     if (!alreadyApplied) {
       request.systemInstruction = { parts: [...parts, { text: RESPONSE_LANGUAGE_DIRECTIVE }] };
     }
+    // Difficulty / self-check mode / length / specialization (KnOwly Settings → «Відповіді»)
+    const style = buildAnswerStyleDirective();
+    const current = request.systemInstruction.parts;
+    if (style && !current.some((p) => typeof p.text === 'string' && p.text.startsWith('## Стиль відповіді'))) {
+      request.systemInstruction = { parts: [...current, { text: style }] };
+    }
     return request;
+  }
+
+  /** True when the active provider (Gemini, Claude, OpenAI-compatible) can take requests. */
+  isReady() {
+    return providers.activeProvider() === 'gemini' ? this.isInitialized : providers.hasKey();
+  }
+
+  notReadyMessage() {
+    const provider = providers.activeProvider();
+    return provider === 'gemini'
+      ? 'LLM service not initialized. Check Gemini API key configuration.'
+      : `Не задано API-ключ для ${providers.PROVIDERS[provider]} (швидкі налаштування → ШІ)`;
   }
 
   async executeRequest(geminiRequest) {
     this.applyResponseLanguage(geminiRequest);
+    if (providers.activeProvider() !== 'gemini') {
+      return providers.streamGeminiRequest(geminiRequest, null);
+    }
     const maxRetries = config.get('llm.gemini.maxRetries');
     const timeout = config.get('llm.gemini.timeout');
     const primaryModel = this.model;
@@ -989,8 +1027,8 @@ class LLMService {
    * streaming failure so reliability is never worse than before.
    */
   async processTranscriptionWithIntelligentResponseStream(text, activeSkill, sessionMemory = [], programmingLanguage = null, onDelta = null) {
-    if (!this.isInitialized) {
-      throw new Error('LLM service not initialized. Check Gemini API key configuration.');
+    if (!this.isReady()) {
+      throw new Error(this.notReadyMessage());
     }
 
     const startTime = Date.now();
@@ -1065,6 +1103,9 @@ class LLMService {
    */
   async executeStreamingRequest(geminiRequest, onDelta) {
     this.applyResponseLanguage(geminiRequest);
+    if (providers.activeProvider() !== 'gemini') {
+      return providers.streamGeminiRequest(geminiRequest, onDelta);
+    }
     const maxRetries = config.get('llm.gemini.maxRetries');
     const apiKey = config.getApiKey('GEMINI');
     const primaryModel = this.model;
@@ -1147,10 +1188,21 @@ class LLMService {
     return false;
   }
 
+  /**
+   * thinkingBudget is a Gemini 2.5 setting; Gemini 3.x models (e.g.
+   * gemini-3.5-flash-lite) answer 400 INVALID_ARGUMENT to it, on every path
+   * including the connection test. Send it only to 2.5 models that have not
+   * rejected it.
+   */
+  _supportsThinkingBudget(modelName) {
+    if (this.modelsWithoutThinkingBudget && this.modelsWithoutThinkingBudget.has(modelName)) return false;
+    return /^gemini-2\.5/i.test(String(modelName || '').replace(/^models\//, ''));
+  }
+
   /** Request adjusted for a specific model (drops unsupported thinkingConfig). */
   _requestForModel(request, modelName) {
-    if (!this.modelsWithoutThinkingBudget || !this.modelsWithoutThinkingBudget.has(modelName) ||
-        !request.generationConfig || !request.generationConfig.thinkingConfig) {
+    if (!request.generationConfig || !request.generationConfig.thinkingConfig ||
+        this._supportsThinkingBudget(modelName)) {
       return request;
     }
     const { thinkingConfig, ...generationConfig } = request.generationConfig;
@@ -1396,7 +1448,7 @@ class LLMService {
     logger.info('Generating fallback response', { activeSkill });
 
     // Skill-agnostic: knowledge bases live in knowledge/*.md, not in code.
-    const response = 'AI зараз недоступний. Перевір підключення до інтернету та API-ключ Gemini і спробуй ще раз.';
+    const response = `AI зараз недоступний. Перевір підключення до інтернету та API-ключ (${providers.PROVIDERS[providers.activeProvider()]}) і спробуй ще раз.`;
     
     return {
       response,
@@ -1419,7 +1471,7 @@ class LLMService {
     const seemsLikeQuestion = questionIndicators.some(indicator => textLower.includes(indicator));
 
     const response = seemsLikeQuestion
-      ? 'Зараз не вдається обробити запит (AI недоступний). Перевір підключення та API-ключ Gemini і спробуй ще раз.'
+      ? `Зараз не вдається обробити запит (AI недоступний). Перевір підключення та API-ключ (${providers.PROVIDERS[providers.activeProvider()]}) і спробуй ще раз.`
       : 'Слухаю. Постав своє запитання.';
     
     return {
@@ -1435,6 +1487,13 @@ class LLMService {
   }
 
   async testConnection() {
+    if (providers.activeProvider() !== 'gemini') {
+      try {
+        return await providers.testActive();
+      } catch (error) {
+        return { success: false, error: error.message };
+      }
+    }
     if (!this.isInitialized) {
       return { success: false, error: 'Service not initialized' };
     }
@@ -1462,7 +1521,7 @@ class LLMService {
           result = await this.client.models.generateContent({
             model: modelName,
             contents: 'Test connection. Please respond with "OK".',
-            config: generationConfig
+            config: this._requestForModel({ generationConfig }, modelName).generationConfig
           });
           usedModel = modelName;
           const latency = Date.now() - startTime;
@@ -1564,7 +1623,9 @@ class LLMService {
 
   getStats() {
     return {
-      isInitialized: this.isInitialized,
+      isInitialized: this.isReady(),
+      provider: providers.activeProvider(),
+      model: providers.activeModel(),
       requestCount: this.requestCount,
       errorCount: this.errorCount,
       successRate: this.requestCount > 0 ? ((this.requestCount - this.errorCount) / this.requestCount) * 100 : 0,
@@ -1578,6 +1639,9 @@ class LLMService {
 
   async executeAlternativeRequest(geminiRequest) {
     this.applyResponseLanguage(geminiRequest);
+    if (providers.activeProvider() !== 'gemini') {
+      return providers.streamGeminiRequest(geminiRequest, null);
+    }
     const https = require('https');
     const apiKey = config.getApiKey('GEMINI');
     const primaryModel = this.getPrimaryModel();

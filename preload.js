@@ -4,7 +4,24 @@ const { contextBridge, ipcRenderer } = require('electron')
 // the ipcRenderer without exposing the entire object
 contextBridge.exposeInMainWorld('electronAPI', {
   // Screenshot and OCR
-  takeScreenshot: () => ipcRenderer.invoke('take-screenshot'),
+  takeScreenshot: (mode) => ipcRenderer.invoke('take-screenshot', mode),
+
+  // Quick settings, hotkeys, chat attachments (KnOwly)
+  getQuickState: () => ipcRenderer.invoke('get-quick-state'),
+  setQuickSetting: (patch) => ipcRenderer.invoke('set-quick-setting', patch),
+  testAiConnection: () => ipcRenderer.invoke('test-ai-connection'),
+  getHotkeys: () => ipcRenderer.invoke('get-hotkeys'),
+  sendChatWithImages: (payload) => ipcRenderer.invoke('send-chat-with-images', payload),
+  sendVoiceNow: () => ipcRenderer.invoke('send-voice-now'),
+  listAudioApps: () => ipcRenderer.invoke('list-audio-apps'),
+  onQuickStateChanged: (callback) => ipcRenderer.on('quick-state-changed', callback),
+  onAppearanceChanged: (callback) => ipcRenderer.on('appearance-changed', callback),
+  onToast: (callback) => ipcRenderer.on('toast', callback),
+  onOpenQuickSettings: (callback) => ipcRenderer.on('open-quick-settings', callback),
+  onChatInsertText: (callback) => ipcRenderer.on('chat-insert-text', callback),
+  onChatAttachImage: (callback) => ipcRenderer.on('chat-attach-image', callback),
+  onChatSubmit: (callback) => ipcRenderer.on('chat-submit', callback),
+  onVoicePending: (callback) => ipcRenderer.on('voice-pending', callback),
   
   // Speech recognition
   startSpeechRecognition: () => ipcRenderer.invoke('start-speech-recognition'),

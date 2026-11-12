@@ -246,15 +246,16 @@ class MainWindowUI {
             const commandTab = document.querySelector('.command-tab');
             if (commandTab && window.electronAPI && window.electronAPI.resizeWindow) {
                 const rect = commandTab.getBoundingClientRect();
-                const width = Math.ceil(rect.width);
+                let width = Math.ceil(rect.width);
                 let height = Math.ceil(rect.height);
 
-                // If shortcuts popover is visible, extend height to fit it
-                if (this.shortcutsPopover && this.shortcutsPopover.classList.contains('is-open')) {
-                    const popRect = this.shortcutsPopover.getBoundingClientRect();
-                    // popover is positioned below the bar (top:36px), add that plus its height and a small margin
-                    height = Math.max(height, Math.ceil(36 + popRect.height + 8));
-                }
+                // Open popovers (shortcuts ℹ, quick settings ⚡) hang below the bar:
+                // grow the window so they are not clipped.
+                document.querySelectorAll('.shortcuts-popover.is-open').forEach((pop) => {
+                    const popRect = pop.getBoundingClientRect();
+                    height = Math.max(height, Math.ceil(popRect.bottom + 8));
+                    width = Math.max(width, Math.ceil(popRect.width + 16));
+                });
                 
                 logger.debug('Resizing window to content', {
                     width,
@@ -670,7 +671,10 @@ class MainWindowUI {
             navigator.platform || '')).toLowerCase();
         const useRendererCapture = platform.includes('win') || platform.includes('mac');
         if (useRendererCapture) {
-            this._startRendererAudioCapture();
+            // captureMic=false: "system sound only" listening mode
+            if (options.captureMic !== false) {
+                this._startRendererAudioCapture();
+            }
             if (options.captureSystemAudio) {
                 this._startSystemAudioCapture();
             }

@@ -5,6 +5,7 @@
     <title>KnOwly</title>
     <link href="./dist/output.css" rel="stylesheet" />
     <link href="./src/styles/common.css" rel="stylesheet" />
+    <link href="./src/styles/glass.css" rel="stylesheet" />
     <style>
       body {
         margin: 0;
@@ -349,13 +350,59 @@
       .shortcuts-footer a:hover {
         text-decoration: underline;
       }
+      /* ── Quick settings popover ── */
+      .quick-popover { width: 372px; min-width: 0 !important; padding: 14px !important; }
+      .qs-title { font-size: 13px; font-weight: 700; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+      .qs-title i { color: var(--accent); }
+      .qs-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+      .qs-tab {
+        flex: 1; text-align: center; padding: 6px 4px; border-radius: 8px; cursor: pointer;
+        font-size: 11px; font-weight: 600; color: var(--muted); background: transparent; border: none;
+      }
+      .qs-tab:hover { background: rgba(255,255,255,0.07); color: var(--text); }
+      .qs-tab.active { background: rgba(124,140,255,0.22); color: var(--text); }
+      .qs-page { display: none; }
+      .qs-page.active { display: block; }
+      .qs-section { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; margin: 4px 0 8px; display: flex; justify-content: space-between; align-items: center; }
+      .qs-row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+      .qs-row label { color: rgba(238,240,246,0.85); }
+      .qs-control, .qs-row select, .qs-row input[type=text], .qs-row input[type=password] {
+        width: 100%; box-sizing: border-box; height: 30px; padding: 0 9px; border-radius: 8px;
+        background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: var(--text);
+        font: 12px var(--font); outline: none;
+      }
+      .qs-row select option { background: #1b1f2c; }
+      .qs-row select:focus, .qs-row input:focus { border-color: var(--accent); }
+      .qs-inline { display: flex; gap: 6px; align-items: center; }
+      .qs-inline input[type=range] { flex: 1; accent-color: var(--accent); }
+      .qs-value { min-width: 40px; text-align: right; font-size: 11px; color: var(--muted); }
+      .qs-btn {
+        height: 30px; padding: 0 12px; border-radius: 8px; cursor: pointer; font: 600 12px var(--font);
+        color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+      }
+      .qs-btn:hover { background: rgba(255,255,255,0.14); }
+      .qs-btn.primary { background: var(--accent-grad); border: none; color: white; }
+      .qs-note { font-size: 11px; color: var(--muted); line-height: 1.45; margin: 6px 0 2px; }
+      .qs-status { font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; color: var(--text); }
+      .qs-status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--idle); }
+      .qs-status .dot.ok { background: var(--ok); } .qs-status .dot.error { background: var(--err); }
+      .qs-status .dot.busy { background: var(--warn); } .qs-status .dot.rec { background: #ff4d6d; }
+      .qs-detail { font-size: 11px; margin: 0 0 8px; color: var(--muted); word-break: break-word; }
+      .qs-detail.ok { color: var(--ok); } .qs-detail.error { color: var(--err); }
+      .qs-seg { display: flex; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 2px; gap: 2px; }
+      .qs-seg button { flex: 1; height: 24px; border: none; border-radius: 6px; background: transparent; color: var(--muted); font: 600 11px var(--font); cursor: pointer; }
+      .qs-seg button.on { background: rgba(124,140,255,0.3); color: var(--text); }
+      .qs-row-stack { grid-template-columns: 1fr; gap: 6px; }
+      .qs-seg button { white-space: nowrap; }
+      .qs-hr { height: 1px; background: rgba(255,255,255,0.07); margin: 10px 0; }
+      #barToast { color: var(--ok); font-size: 11px; font-weight: 600; white-space: nowrap; display: none; padding: 0 4px; }
+      #barToast.show { display: inline; }
     </style>
   </head>
   <body>
     <div class="command-tab">
-      <div class="command-item">
+      <div class="command-item" title="Скріншот (Ctrl+Shift+S) · у поле чату: Ctrl+Alt+S">
         <i class="fas fa-camera"></i>
-        <span>⌘⇧S</span>
       </div>
       <div class="command-separator"></div>
       <div class="command-item" id="micButton">
@@ -380,7 +427,18 @@
         </select>
       </div>
       <div class="command-separator"></div>
-      <div class="command-item" id="infoButton" title="Shortcuts">
+      <div class="status-chip" id="aiChip" title="Стан ШІ — клік: швидкі налаштування">
+        <span class="dot" id="aiChipDot"></span><span id="aiChipText">ШІ</span>
+      </div>
+      <div class="status-chip" id="speechChip" title="Розпізнавання мови — клік: налаштування слухання">
+        <span class="dot" id="speechChipDot"></span><span id="speechChipText">Мова</span>
+      </div>
+      <span id="barToast"></span>
+      <div class="command-separator"></div>
+      <div class="command-item" id="quickButton" title="Швидкі налаштування (Ctrl+Shift+K)">
+        <i class="fas fa-sliders"></i>
+      </div>
+      <div class="command-item" id="infoButton" title="Гарячі клавіші">
         <i class="fas fa-circle-info"></i>
       </div>
       <div class="command-separator"></div>
@@ -389,74 +447,78 @@
 
   <!-- Shortcuts Popover (hidden by default via CSS) -->
   <div id="shortcutsPopover" class="shortcuts-popover">
-      <div class="shortcuts-title">
-        <i class="fas fa-bolt"></i> Global Shortcuts
-      </div>
-      <table class="shortcuts-table">
-        <thead>
-          <tr>
-            <th style="width: 45%">Shortcut</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>
-              <span class="kbd">Ctrl/Cmd</span>
-              + <span class="kbd">Shift</span>
-              + <span class="kbd">S</span>
-            </td>
-            <td>Capture screenshot and analyze</td>
-          </tr>
-          <tr>
-            <td>
-              <span class="kbd">Ctrl/Cmd</span>
-              + <span class="kbd">Shift</span>
-              + <span class="kbd">V</span>
-            </td>
-            <td>Toggle visibility</td>
-          </tr>
-          <tr>
-            <td>
-              <span class="kbd">Ctrl/Cmd</span>
-              + <span class="kbd">Shift</span>
-              + <span class="kbd">I</span>
-              <span style="opacity:.7; margin:0 4px;">or</span>
-              <span class="kbd">Alt</span>
-              + <span class="kbd">A</span>
-            </td>
-            <td>Toggle interaction (click-through)</td>
-          </tr>
-          <tr>
-            <td>
-              <span class="kbd">Ctrl/Cmd</span>
-              + <span class="kbd">Shift</span>
-              + <span class="kbd">C</span>
-            </td>
-            <td>Open chat</td>
-          </tr>
-          <tr>
-            <td>
-              <span class="kbd">Alt</span>
-              + <span class="kbd">R</span>
-            </td>
-            <td>Toggle speech</td>
-          </tr>
-          <tr>
-            <td>
-              <span class="kbd">Ctrl/Cmd</span>
-              + <span class="kbd">,</span>
-            </td>
-            <td>Open settings</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="shortcuts-title"><i class="fas fa-keyboard"></i> Гарячі клавіші — працюють з будь-якої програми</div>
+      <table class="shortcuts-table"><tbody id="shortcutsBody"></tbody></table>
       <div class="shortcuts-footer">
-        <span>Tip: Alt+A also toggles interaction from anywhere.</span>
-        <span>KnOwly by Oleksandr Kyrychenko &amp; Claude Code</span>
+        <span id="shortcutsNote">Закреслені комбінації вже зайняті іншою програмою.</span>
+        <span>KnOwly</span>
       </div>
     </div>
 
+  <!-- Quick settings popover -->
+  <div id="quickPopover" class="shortcuts-popover glass-popover quick-popover">
+    <div class="qs-title"><i class="fas fa-sliders"></i> Швидкі налаштування</div>
+    <div class="qs-tabs">
+      <button class="qs-tab active" data-tab="ai"><i class="fas fa-robot"></i> ШІ</button>
+      <button class="qs-tab" data-tab="listen"><i class="fas fa-headphones"></i> Слухання</button>
+      <button class="qs-tab" data-tab="requests"><i class="fas fa-comment-dots"></i> Запити</button>
+      <button class="qs-tab" data-tab="window"><i class="fas fa-window-maximize"></i> Вікно</button>
+    </div>
+
+    <div class="qs-page active" data-page="ai">
+      <div class="qs-section">Стан <span class="qs-status"><span class="dot" id="qsAiDot"></span><span id="qsAiText">—</span></span></div>
+      <div class="qs-row"><label>Провайдер</label><select id="qsProvider"></select></div>
+      <div class="qs-row" id="qsPresetRow"><label>Сервіс</label><select id="qsPreset"></select></div>
+      <div class="qs-row"><label>Модель</label>
+        <select id="qsModel"></select></div>
+      <div class="qs-note" id="qsFavNote" style="margin:-2px 0 8px"></div>
+      <div class="qs-row" id="qsKeyRow"><label id="qsKeyLabel">API-ключ</label>
+        <div class="qs-inline"><input type="password" id="qsKey" class="qs-control" placeholder="вставте ключ" spellcheck="false" /><button class="qs-btn" id="qsKeySave">Зберегти</button></div></div>
+      <div class="qs-detail" id="qsAiDetail"></div>
+      <button class="qs-btn primary" id="qsTest"><i class="fas fa-plug"></i> Перевірити з'єднання</button>
+      <div class="qs-note">Ключ кожного сервісу зберігається окремо в .env — між провайдерами можна перемикатись без повторного введення.</div>
+    </div>
+
+    <div class="qs-page" data-page="listen">
+      <div class="qs-section">Розпізнавання <span class="qs-status"><span class="dot" id="qsSpeechDot"></span><span id="qsSpeechText">—</span></span></div>
+      <div class="qs-row"><label>Рушій</label><select id="qsSpeechProvider"><option value="whisper">Whisper (локально)</option><option value="azure">Azure Speech</option></select></div>
+      <div class="qs-row"><label>Модель Whisper</label><select id="qsWhisperModel">
+        <option value="small">small — швидка</option><option value="medium">medium</option><option value="turbo">turbo — найкраща для uk</option><option value="large-v3">large-v3</option></select></div>
+      <div class="qs-row qs-row-stack"><label>Що слухати</label>
+        <div class="qs-seg" id="qsListenMode"><button data-v="mic">🎤 Лише мікрофон</button><button data-v="system">🔊 Лише системний звук</button><button data-v="both">Обидва</button></div></div>
+      <div class="qs-row" id="qsAppRow"><label>Програма</label>
+        <div class="qs-inline"><select id="qsAudioApp"><option value="">Увесь звук ПК</option></select>
+          <button class="qs-btn" id="qsAppRefresh" title="Оновити список програм"><i class="fas fa-rotate"></i></button></div></div>
+      <div class="qs-row"><label>Відповіді</label>
+        <div class="qs-seg" id="qsTarget"><button data-v="chat">Чат</button><button data-v="overlay">Оверлей</button><button data-v="both">Обидва</button></div></div>
+      <div class="qs-note">«Програма» — слухати лише її звук (Zoom, Teams, браузер, Spotify…), а не весь звук ПК. Мікрофон і системний звук розпізнаються окремо. Зміни застосуються з наступного запису.</div>
+    </div>
+
+    <div class="qs-page" data-page="requests">
+      <div class="qs-section">Голосові запити</div>
+      <div class="qs-row"><label>Куди</label>
+        <div class="qs-seg" id="qsVoiceMode"><button data-v="auto">Одразу до ШІ</button><button data-v="input">В поле чату</button></div></div>
+      <div class="qs-row"><label>Пауза</label>
+        <div class="qs-inline"><input type="range" id="qsPause" min="300" max="6000" step="100" /><span class="qs-value" id="qsPauseVal"></span></div></div>
+      <div class="qs-note">Скільки тиші після останньої фрази чекати, перш ніж запит вважається завершеним. «В поле чату» — текст з'явиться в чаті, його можна доповнити й надіслати самому. Надіслати одразу: Ctrl+Shift+Enter.</div>
+      <div class="qs-hr"></div>
+      <div class="qs-section">Скріншоти</div>
+      <div class="qs-row"><label>Куди</label>
+        <div class="qs-seg" id="qsShotMode"><button data-v="auto">Одразу до ШІ</button><button data-v="input">В поле чату</button></div></div>
+      <div class="qs-note">«В поле чату» — скріншот прикріпиться до повідомлення, допишіть питання і надішліть. Ctrl+Alt+S завжди кладе скріншот у чат.</div>
+    </div>
+
+    <div class="qs-page" data-page="window">
+      <div class="qs-section">Прозорість</div>
+      <div class="qs-row"><label>Непрозорість</label>
+        <div class="qs-inline"><input type="range" id="qsOpacity" min="20" max="100" step="1" /><span class="qs-value" id="qsOpacityVal"></span></div></div>
+      <div class="qs-note">Ctrl+Alt+↑ / ↓ — менш / більш прозоро. Alt+A — кліки крізь вікно (вимкнути тим самим Alt+A). Ctrl+Shift+V — показати / сховати.</div>
+    </div>
+  </div>
+
+    <script src="./src/ui/glass.js"></script>
     <script src="./src/ui/main-window.js"></script>
+    <script src="./src/core/shortcuts.js"></script>
+    <script src="./src/ui/quick-settings.js"></script>
   </body>
 </html>

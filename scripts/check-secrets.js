@@ -15,7 +15,8 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const SECRET_ENV_KEYS = ['GEMINI_API_KEY', 'AZURE_SPEECH_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'];
+const SECRET_ENV_KEYS = ['GEMINI_API_KEY', 'AZURE_SPEECH_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY',
+  'OPENROUTER_API_KEY', 'DEEPSEEK_API_KEY', 'GROQ_API_KEY'];
 const PATTERNS = [
   { name: 'Google API key', re: /AIza[0-9A-Za-z_-]{35}/ },
   { name: 'Anthropic key', re: /sk-ant-[A-Za-z0-9_-]{20,}/ },

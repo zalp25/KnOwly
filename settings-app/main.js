@@ -31,11 +31,19 @@ const LOGS_DIR = path.join(require('os').homedir(), '.KnOwly', 'logs');
 
 // Only these .env keys are read/written by this app.
 const ENV_KEYS = [
+  'LLM_PROVIDER',
   'GEMINI_API_KEY', 'GEMINI_MODEL',
+  'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL',
+  'OPENAI_BASE_URL', 'OPENAI_MODEL', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'DEEPSEEK_API_KEY', 'GROQ_API_KEY',
   'SPEECH_PROVIDER', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION',
-  'WHISPER_MODEL', 'WHISPER_LANGUAGE', 'CAPTURE_SYSTEM_AUDIO'
+  'WHISPER_MODEL', 'WHISPER_LANGUAGE', 'CAPTURE_SYSTEM_AUDIO', 'SYSTEM_AUDIO_MODE', 'SYSTEM_AUDIO_APP',
+  'WHISPER_CAPTURE_MODE', 'WHISPER_RESPONSE_TARGET',
+  'VOICE_SEND_MODE', 'VOICE_PAUSE_MS', 'SCREENSHOT_SEND_MODE', 'UI_OPACITY',
+  'ANSWER_DIFFICULTY', 'ANSWER_MODE', 'ANSWER_LENGTH', 'SPECIALIZATION'
 ];
-const PREF_KEYS = ['activeSkill', 'codingLanguage'];
+const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels'];
+const providers = require('../src/services/providers');
+const { SHORTCUTS } = require('../src/core/shortcuts');
 
 // ── HTTP helper ───────────────────────────────────────────────────────────
 
@@ -124,6 +132,114 @@ async function probeGeminiModel(apiKey, model) {
   return { ok: false, status: res.status, ms: res.ms, message };
 }
 
+// ── Anthropic (Claude) — official SDK ─────────────────────────────────────
+
+function anthropicClient(apiKey) {
+  const Anthropic = require('@anthropic-ai/sdk');
+  return { Anthropic, client: new Anthropic({ apiKey, maxRetries: 0, timeout: 20000 }) };
+}
+
+function anthropicError(Anthropic, error) {
+  if (error instanceof Anthropic.AuthenticationError) return 'Ключ недійсний (401)';
+  if (error instanceof Anthropic.PermissionDeniedError) return 'Немає доступу (403)';
+  if (error instanceof Anthropic.NotFoundError) return 'Модель недоступна (404)';
+  if (error instanceof Anthropic.RateLimitError) return 'Ліміт запитів (429)';
+  if (error instanceof Anthropic.APIConnectionError) return 'Немає з\'єднання з API';
+  if (error instanceof Anthropic.APIError) return `Помилка API (${error.status})`;
+  return error.message;
+}
+
+async function listAnthropicModels(apiKey) {
+  if (!apiKey) return { ok: false, message: 'Ключ не вказано' };
+  const { Anthropic, client } = anthropicClient(apiKey);
+  try {
+    const models = [];
+    for await (const m of client.models.list({ limit: 100 })) {
+      models.push({ id: m.id, name: m.display_name || m.id, created: m.created_at });
+    }
+    models.sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    return { ok: true, models };
+  } catch (error) {
+    return { ok: false, message: anthropicError(Anthropic, error) };
+  }
+}
+
+async function probeAnthropicModel(apiKey, model) {
+  const { Anthropic, client } = anthropicClient(apiKey);
+  const started = Date.now();
+  try {
+    await client.messages.create({
+      model,
+      max_tokens: 64,
+      messages: [{ role: 'user', content: 'Відповідай одним словом: привіт' }]
+    });
+    return { ok: true, ms: Date.now() - started };
+  } catch (error) {
+    return { ok: false, ms: Date.now() - started, message: anthropicError(Anthropic, error) };
+  }
+}
+
+// ── OpenAI-compatible (OpenAI, OpenRouter, DeepSeek, Groq, Ollama, LM Studio) ──
+
+async function listOpenAIModels(apiKey, baseUrl) {
+  const url = `${String(baseUrl || providers.OPENAI_PRESETS.OpenAI.url).replace(/\/+$/, '')}/models`;
+  try {
+    const res = await fetch(url, {
+      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!res.ok) return { ok: false, message: res.status === 401 ? 'Ключ недійсний (401)' : `HTTP ${res.status}` };
+    const body = await res.json();
+    const models = (body.data || body.models || [])
+      .map((m) => ({ id: m.id || m.name, name: m.name && m.name !== m.id ? m.name : '' }))
+      .filter((m) => m.id && !/embed|whisper|tts|dall-e|moderation|audio|realtime|transcribe|image/i.test(m.id))
+      .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+    return { ok: true, models };
+  } catch (error) {
+    return { ok: false, message: /ECONNREFUSED|fetch failed/.test(error.message) ? 'Сервер не відповідає (запущено?)' : error.message };
+  }
+}
+
+async function probeOpenAIModel(apiKey, baseUrl, model) {
+  const url = `${String(baseUrl || providers.OPENAI_PRESETS.OpenAI.url).replace(/\/+$/, '')}/chat/completions`;
+  const started = Date.now();
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+      body: JSON.stringify({ model, max_tokens: 16, messages: [{ role: 'user', content: 'Відповідай одним словом: привіт' }] }),
+      signal: AbortSignal.timeout(30000)
+    });
+    if (res.ok) return { ok: true, ms: Date.now() - started };
+    return { ok: false, ms: Date.now() - started, message: `HTTP ${res.status}` };
+  } catch (error) {
+    return { ok: false, ms: Date.now() - started, message: error.message };
+  }
+}
+
+// ── Knowledge bases (knowledge/*.md) ──────────────────────────────────────
+
+function listKnowledge() {
+  fs.mkdirSync(KNOWLEDGE_DIR, { recursive: true });
+  return fs.readdirSync(KNOWLEDGE_DIR)
+    .filter((f) => f.toLowerCase().endsWith('.md'))
+    .map((f) => {
+      const stat = fs.statSync(path.join(KNOWLEDGE_DIR, f));
+      return { id: f.replace(/\.md$/i, ''), file: f, size: stat.size, modified: stat.mtimeMs };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function createKnowledge(name) {
+  const clean = String(name || '').trim().replace(/[\\/:*?"<>|]+/g, '').slice(0, 60);
+  if (!clean) return { ok: false, message: 'Вкажіть назву' };
+  const file = path.join(KNOWLEDGE_DIR, `${clean}.md`);
+  if (fs.existsSync(file)) return { ok: false, message: 'Така база вже є' };
+  fs.mkdirSync(KNOWLEDGE_DIR, { recursive: true });
+  fs.writeFileSync(file, `# ${clean}\n\nКонспект, факти, формули чи приклади коду — усе це додається до кожного запиту, коли обрано цю базу.\n`, 'utf8');
+  return { ok: true, id: clean };
+}
+
 // ── Azure Speech ──────────────────────────────────────────────────────────
 
 async function testAzure(key, region) {
@@ -162,6 +278,13 @@ function loadState() {
       whisperLanguage: config.get('speech.whisper.language'),
       defaultSkill: loader.getDefaultSkill()
     },
+    providers: {
+      names: providers.PROVIDERS,
+      openaiPresets: providers.OPENAI_PRESETS,
+      anthropicDefaults: providers.ANTHROPIC_MODELS,
+      geminiDefaults: providers.GEMINI_MODELS
+    },
+    shortcuts: SHORTCUTS,
     paths: { env: ENV_PATH, settings: USER_SETTINGS_PATH, knowledge: KNOWLEDGE_DIR, logs: LOGS_DIR },
     platform: process.platform,
     version: require('../package.json').version
@@ -199,6 +322,28 @@ ipcMain.handle('state:save', (_e, payload) => {
 ipcMain.handle('gemini:models', (_e, key) => listGeminiModels(String(key || '').trim()));
 ipcMain.handle('gemini:probe', (_e, key, model) => probeGeminiModel(String(key || '').trim(), String(model || '')));
 ipcMain.handle('azure:test', (_e, key, region) => testAzure(String(key || '').trim(), String(region || '').trim()));
+ipcMain.handle('models:list', (_e, provider, key, baseUrl) => {
+  const k = String(key || '').trim();
+  if (provider === 'anthropic') return listAnthropicModels(k);
+  if (provider === 'openai') return listOpenAIModels(k, baseUrl);
+  return listGeminiModels(k);
+});
+ipcMain.handle('models:probe', (_e, provider, key, model, baseUrl) => {
+  const k = String(key || '').trim();
+  if (provider === 'anthropic') return probeAnthropicModel(k, String(model));
+  if (provider === 'openai') return probeOpenAIModel(k, baseUrl, String(model));
+  return probeGeminiModel(k, String(model));
+});
+ipcMain.handle('apps:list', () => require('../src/services/app-audio.service').listApps());
+ipcMain.handle('kb:list', () => listKnowledge());
+ipcMain.handle('kb:create', (_e, name) => {
+  try { return createKnowledge(name); } catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle('kb:open', (_e, id) => {
+  const file = path.join(KNOWLEDGE_DIR, `${String(id).replace(/[\\/]/g, '')}.md`);
+  if (!fs.existsSync(file)) return { ok: false };
+  return shell.openPath(file).then((err) => ({ ok: !err, message: err }));
+});
 ipcMain.handle('open:path', (_e, kind) => {
   const target = { knowledge: KNOWLEDGE_DIR, logs: LOGS_DIR, config: path.dirname(ENV_PATH) }[kind];
   if (!target) return { ok: false };
@@ -206,7 +351,11 @@ ipcMain.handle('open:path', (_e, kind) => {
   return shell.openPath(target).then((err) => ({ ok: !err, message: err }));
 });
 ipcMain.handle('open:url', (_e, url) => {
-  const allowed = ['https://aistudio.google.com/apikey', 'https://portal.azure.com/'];
+  const allowed = [
+    'https://aistudio.google.com/apikey', 'https://portal.azure.com/',
+    'https://console.anthropic.com/settings/keys', 'https://platform.openai.com/api-keys',
+    'https://openrouter.ai/keys', 'https://platform.deepseek.com/api_keys', 'https://console.groq.com/keys'
+  ];
   if (!allowed.includes(url)) return { ok: false };
   return shell.openExternal(url).then(() => ({ ok: true }));
 });
@@ -264,7 +413,7 @@ function createWindow() {
         win.focus();
         await wait(2500); // let the model list load
         fs.mkdirSync(captureDir, { recursive: true });
-        for (const page of ['connections', 'model', 'speech', 'general', 'about']) {
+        for (const page of ['connections', 'model', 'answers', 'speech', 'requests', 'appearance', 'shortcuts', 'knowledge', 'about']) {
           await win.webContents.executeJavaScript(`document.querySelector('[data-page="${page}"]').click()`);
           await wait(400);
           const image = await win.webContents.capturePage();
