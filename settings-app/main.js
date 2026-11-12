@@ -370,6 +370,7 @@ function createWindow() {
     minHeight: 600,
     show: false,
     title: 'KnOwly Settings',
+    icon: path.join(__dirname, '..', 'assests', 'icons', 'app-icon.png'),
     backgroundColor: '#0d0f14',
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#0d0f14', symbolColor: '#c9cfdb', height: 44 },

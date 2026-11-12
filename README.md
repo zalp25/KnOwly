@@ -1,10 +1,46 @@
-# KnOwly
+<p align="center">
+  <img src="assests/icons/app-icon-256.png" alt="KnOwly" width="128" height="128">
+</p>
+
+<h1 align="center">KnOwly</h1>
 
 **AI-помічник для навчання та швидкого пошуку рішень.** Українською, з власними базами знань у звичайних `.md` файлах.
 
 Запитуйте голосом, текстом або скриншотом: відповідь у реальному часі з'являється в маленькому вікні поверх екрана й у чаті, з підсвіткою коду.
 
 *KnOwly by Oleksandr Kyrychenko & Claude Code* · форк [OpenCluely](https://github.com/TechyCSR/OpenCluely) (Apache-2.0)
+
+<p align="center">
+  <img src="docs/screenshots/overlay-quick-ai.png" alt="Панель KnOwly зі швидкими налаштуваннями" width="760">
+</p>
+
+## Скріншоти
+
+| Чат: голосовий запит чекає паузи | Відповідь ШІ поверх екрана |
+|---|---|
+| <img src="docs/screenshots/chat.png" alt="Чат" width="360"> | <img src="docs/screenshots/response.png" alt="Вікно відповіді" width="460"> |
+
+| Швидкі налаштування: слухання | Швидкі налаштування: запити | Гарячі клавіші (ℹ) |
+|---|---|---|
+| <img src="docs/screenshots/overlay-listening.png" alt="Слухання" width="300"> | <img src="docs/screenshots/overlay-requests.png" alt="Запити" width="300"> | <img src="docs/screenshots/overlay-shortcuts.png" alt="Гарячі клавіші" width="300"> |
+
+<details>
+<summary><b>KnOwly Settings — усі вкладки</b></summary>
+
+| | |
+|---|---|
+| **Підключення** — ключі Gemini, Claude, OpenAI-сумісних сервісів, Azure | **Моделі ШІ** — живий каталог, ★ обрані для швидких налаштувань |
+| <img src="docs/screenshots/settings-connections.png" alt="Підключення"> | <img src="docs/screenshots/settings-model.png" alt="Моделі ШІ"> |
+| **Відповіді** — складність, самоперевірка, довжина, спеціалізація | **Слухання** — мікрофон / системний звук / обидва, окрема програма |
+| <img src="docs/screenshots/settings-answers.png" alt="Відповіді"> | <img src="docs/screenshots/settings-speech.png" alt="Слухання"> |
+| **Голос і скріншоти** — одразу до ШІ або в поле чату, пауза | **Бази знань** — `knowledge/*.md`, створення й редагування |
+| <img src="docs/screenshots/settings-requests.png" alt="Голос і скріншоти"> | <img src="docs/screenshots/settings-knowledge.png" alt="Бази знань"> |
+| **Вигляд** — прозорість скляних вікон | **Гарячі клавіші** |
+| <img src="docs/screenshots/settings-appearance.png" alt="Вигляд"> | <img src="docs/screenshots/settings-shortcuts.png" alt="Гарячі клавіші"> |
+
+</details>
+
+> Скріншоти оверлею зроблено з демо-даними на нейтральному фоні.
 
 > **Альфа-версія (0.1.0-alpha.1).** Основне працює, але можливі помилки. Повідомляйте про них у розділі Issues цього репозиторію.
 

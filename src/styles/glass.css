@@ -247,3 +247,12 @@ body.llm-response-body {
 /* Compact shortcuts list */
 .shortcuts-table th, .shortcuts-table td { padding: 5px 8px !important; }
 .shortcuts-popover:not(.quick-popover) { width: 430px; min-width: 0 !important; }
+
+/* Rendered markdown: the "\n\n" between blocks must not become blank lines
+   (pre-wrap stays for plain streaming text). */
+.message.assistant .message-text:has(p, ul, ol, pre, h1, h2, h3, table) { white-space: normal; }
+.message.assistant .message-text p { margin: 0 0 8px; }
+.message.assistant .message-text ul, .message.assistant .message-text ol { margin: 4px 0 8px; padding-left: 20px; }
+.message.assistant .message-text li { margin: 2px 0; }
+.message.assistant .message-text pre { white-space: pre; }
+.message.assistant .message-text > :last-child { margin-bottom: 0; }
