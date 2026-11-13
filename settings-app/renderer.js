@@ -217,8 +217,9 @@
     $('#textScaleValue').textContent = `${Math.round(scale * 100)}%`;
     $('#textPreview').style.fontSize = `${(13.5 * scale).toFixed(1)}px`;
     const accent = window.KnowlyAppearance.ACCENTS[current['pref:accent']] || window.KnowlyAppearance.ACCENTS.violet;
-    $('#glassPreview').style.setProperty('--accent', accent.colors[0]);
-    $('#textPreview').style.setProperty('--accent', accent.colors[0]);
+    // The picked accent recolours this app as well (live, before saving).
+    document.documentElement.style.setProperty('--accent', accent.colors[0]);
+    document.documentElement.style.setProperty('--accent-2', accent.colors[1]);
 
     renderFavCount();
   }
