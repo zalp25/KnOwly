@@ -66,7 +66,32 @@ function buildAnswerStyleDirective(env = process.env) {
   ].filter(Boolean);
   const specialization = String(env.SPECIALIZATION || '').trim().slice(0, 200);
   if (specialization) lines.push(`Контекст користувача: ${specialization}. Добирай приклади й терміни з цієї галузі.`);
-  return lines.length ? `## Стиль відповіді\n- ${lines.join('\n- ')}` : '';
+  if (!lines.length) return '';
+  // The quick style is the user's choice right now: it must beat format rules
+  // from the knowledge base ("answer briefly, like at an oral exam") and the
+  // shape of earlier answers in the conversation, which the model otherwise copies.
+  const priority = style === 'normal' ? '' : '\n\nЦей стиль користувач обрав щойно перемикачем. Він має пріоритет над ' +
+    'вказівками щодо довжини й формату відповіді з бази знань і над форматом твоїх попередніх відповідей у розмові: ' +
+    'не копіюй їхню структуру, якщо вона не відповідає стилю.';
+  return `## Стиль відповіді\n- ${lines.join('\n- ')}${priority}`;
 }
 
-module.exports = { buildAnswerStyleDirective, answerStyle, STYLE_IDS };
+const REMINDER_MARK = '[Стиль відповіді:';
+const REMINDER = {
+  brief: 'максимально коротко, 1–3 речення',
+  simple: 'максимально просто, без термінів',
+  exam: 'як на іспиті: суть, ключові положення, приклад, висновок',
+  full: 'максимально детально, крок за кроком, з прикладами'
+};
+
+/**
+ * One line appended to the current user message ('' for "normal"). The model
+ * weighs the latest message most, so this keeps the chosen style from being
+ * drowned out by a long system prompt and by earlier answers.
+ */
+function answerStyleReminder(env = process.env) {
+  const style = answerStyle(env);
+  return REMINDER[style] ? `${REMINDER_MARK} ${REMINDER[style]}.]` : '';
+}
+
+module.exports = { buildAnswerStyleDirective, answerStyle, answerStyleReminder, REMINDER_MARK, STYLE_IDS };

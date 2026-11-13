@@ -26,6 +26,11 @@ module.exports = {
     return process.env.SCREENSHOT_SEND_MODE === 'input' ? 'input' : 'auto';
   },
 
+  /** VOICE_WITH_SHOTS: screenshots attached in the chat go with the next voice request (default on). */
+  shotsWithVoice() {
+    return String(process.env.VOICE_WITH_SHOTS || 'true').toLowerCase() !== 'false';
+  },
+
   uiOpacity() {
     const v = parseFloat(process.env.UI_OPACITY || '');
     return Number.isFinite(v) ? clampOpacity(v) : 0.72;
@@ -78,7 +83,7 @@ module.exports = {
         captureMode: process.env.WHISPER_CAPTURE_MODE || 'vad'
       },
       voice: { pauseMs: this.voicePauseMs(), sendMode: this.voiceSendMode() },
-      screenshot: { sendMode: this.screenshotSendMode() },
+      screenshot: { sendMode: this.screenshotSendMode(), withVoice: this.shotsWithVoice() },
       answerStyle: AnswerStyle.answerStyle(),
       opacity: this.uiOpacity(),
       barLayout: BarItems.normalize(settings.barLayout),
@@ -137,6 +142,7 @@ module.exports = {
     if (['auto', 'input'].includes(patch.voiceSendMode)) updates.VOICE_SEND_MODE = patch.voiceSendMode;
     if (AnswerStyle.STYLE_IDS.includes(patch.answerStyle)) updates.ANSWER_STYLE = patch.answerStyle;
     if (['auto', 'input'].includes(patch.screenshotSendMode)) updates.SCREENSHOT_SEND_MODE = patch.screenshotSendMode;
+    if (typeof patch.shotsWithVoice === 'boolean') updates.VOICE_WITH_SHOTS = patch.shotsWithVoice ? 'true' : 'false';
     if (Number.isFinite(patch.opacity)) updates.UI_OPACITY = clampOpacity(patch.opacity).toFixed(2);
 
     const sourcesChanged = ['SYSTEM_AUDIO_MODE', 'SYSTEM_AUDIO_APP']

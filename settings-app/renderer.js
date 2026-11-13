@@ -111,6 +111,7 @@
       AUTO_SCREENSHOT: pick('AUTO_SCREENSHOT', 'auto', ['auto', 'off']),
       CONTEXT_HISTORY: pick('CONTEXT_HISTORY', '10'),
       HISTORY_TRIM: String(env.HISTORY_TRIM || 'true').toLowerCase() === 'false' ? 'false' : 'true',
+      VOICE_WITH_SHOTS: String(env.VOICE_WITH_SHOTS || 'true').toLowerCase() === 'false' ? 'false' : 'true',
       PROMPT_CACHE: String(env.PROMPT_CACHE || 'true').toLowerCase() === 'false' ? 'false' : 'true'
     });
     values['pref:codingLanguage'] = state.prefs.codingLanguage || 'cpp';

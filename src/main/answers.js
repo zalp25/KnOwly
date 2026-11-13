@@ -271,7 +271,7 @@ module.exports = {
 
       // Screenshots attached in the chat go with this voice request. The AI
       // then gets no extra screenshot of its own: the user already chose.
-      const attached = this.takeChatAttachments();
+      const attached = this.shotsWithVoice() ? this.takeChatAttachments() : [];
       const planned = await this.planQuestion(cleanText, { allowScreen: !attached.length });
       if (attached.length) {
         planned.image = attached[0].buffer;

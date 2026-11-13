@@ -6,7 +6,7 @@ const config = require('../core/config');
 const { promptLoader, PromptLoader } = require('../core/prompt-loader');
 const { RESPONSE_LANGUAGE_DIRECTIVE, SPEAKER_SOURCES_DIRECTIVE, TRANSCRIPTION_ERRORS_DIRECTIVE } = require('../core/language');
 const providers = require('./providers');
-const { buildAnswerStyleDirective } = require('../core/answer-style');
+const { buildAnswerStyleDirective, answerStyleReminder, REMINDER_MARK } = require('../core/answer-style');
 const knowledgeSelect = require('../core/knowledge-select');
 const sessionManager = require('../managers/session.manager');
 
@@ -859,6 +859,13 @@ class LLMService {
     const current = request.systemInstruction.parts;
     if (style && !current.some((p) => typeof p.text === 'string' && p.text.startsWith('## Стиль відповіді'))) {
       request.systemInstruction = { parts: [...current, { text: style }] };
+    }
+    // The quick style also goes at the end of the current user message, where
+    // the model gives it the most weight (see answerStyleReminder).
+    const reminder = answerStyleReminder();
+    const lastUser = [...(request.contents || [])].reverse().find((c) => c && c.role === 'user' && Array.isArray(c.parts));
+    if (reminder && lastUser && !lastUser.parts.some((p) => typeof p.text === 'string' && p.text.includes(REMINDER_MARK))) {
+      lastUser.parts.push({ text: reminder });
     }
     return request;
   }

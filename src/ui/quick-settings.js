@@ -129,6 +129,7 @@
     // Requests tab
     seg('qsVoiceMode', s.voice.sendMode);
     seg('qsShotMode', s.screenshot.sendMode);
+    seg('qsShotVoice', s.screenshot.withVoice ? 'on' : 'off');
     if (!pauseDragging) {
       $('qsPause').value = s.voice.pauseMs;
       $('qsPauseVal').textContent = (s.voice.pauseMs / 1000).toFixed(1) + ' с';
@@ -197,6 +198,7 @@
   segClick('qsTarget', (v) => set({ responseTarget: v }));
   segClick('qsVoiceMode', (v) => set({ voiceSendMode: v }));
   segClick('qsShotMode', (v) => set({ screenshotSendMode: v }));
+  segClick('qsShotVoice', (v) => set({ shotsWithVoice: v === 'on' }));
 
   let pauseDragging = false;
   $('qsPause').addEventListener('input', (e) => {
