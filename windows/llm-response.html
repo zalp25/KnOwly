@@ -7,6 +7,8 @@
     <title>KnOwly</title>
     <script src="../src/ui/lib/markdown.js"></script>
     <script src="../src/ui/lib/safe-html.js"></script>
+    <link rel="stylesheet" href="../node_modules/katex/dist/katex.min.css">
+    <script src="../node_modules/katex/dist/katex.min.js"></script>
     <script src="../src/ui/lib/mathrender.js"></script>
     <style>
         .text-white { color: white; }
@@ -587,16 +589,9 @@
             }
         }
 
-        // AI text -> HTML, sanitized (no javascript: links, no raw HTML).
+        // AI text -> sanitized HTML with KaTeX formulas (src/ui/lib/mathrender.js).
         function renderMarkdown(text) {
-            try {
-                if (typeof markdown !== 'undefined' && typeof markdown.toHTML === 'function') {
-                    return window.KnowlySafeHtml.sanitize(markdown.toHTML(text));
-                }
-            } catch (error) {
-                console.error('Markdown parsing failed:', error);
-            }
-            return escapeHtml(text).replace(/\n/g, '<br>');
+            return window.KnowlyMath.renderMarkdown(text);
         }
 
         function calculateContentMetrics(response, codeBlocks) {
@@ -820,7 +815,6 @@
             // Render text content
             const textHtml = renderMarkdown(textContent);
             document.getElementById('text-content').innerHTML = textHtml;
-            if (window.renderMathInElement) window.renderMathInElement(document.getElementById('text-content'));
 
             // Render code blocks
             const codeContainer = document.getElementById('code-content');
@@ -865,7 +859,6 @@
             const html = renderMarkdown(response);
             const full = document.getElementById('full-markdown');
             full.innerHTML = html;
-            if (window.renderMathInElement) window.renderMathInElement(full);
 
             // Highlight any code if Prism is available
             if (typeof Prism !== 'undefined') {

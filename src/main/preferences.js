@@ -235,6 +235,11 @@ module.exports = {
     }
     const speechKeys = changed.filter((key) => SPEECH_ENV.test(key));
     if (speechKeys.length) this.reinitSpeechWhenIdle(speechKeys);
+    // "Що слухати" changed in KnOwly Settings: apply to a running recording.
+    if (changed.some((key) => /^(SYSTEM_AUDIO_MODE|SYSTEM_AUDIO_APP|CAPTURE_SYSTEM_AUDIO)$/.test(key))) {
+      this.broadcastQuickState();
+      this.restartListeningIfActive();
+    }
   },
 
   /** Re-create the speech client, but never in the middle of a recording. */

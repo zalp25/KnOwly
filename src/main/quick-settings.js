@@ -139,7 +139,10 @@ module.exports = {
     if (['auto', 'input'].includes(patch.screenshotSendMode)) updates.SCREENSHOT_SEND_MODE = patch.screenshotSendMode;
     if (Number.isFinite(patch.opacity)) updates.UI_OPACITY = clampOpacity(patch.opacity).toFixed(2);
 
+    const sourcesChanged = ['SYSTEM_AUDIO_MODE', 'SYSTEM_AUDIO_APP']
+      .some((key) => updates[key] !== undefined && updates[key] !== (process.env[key] || ''));
     persistEnv(updates, logger);
+    if (sourcesChanged) this.restartListeningIfActive();
     if (aiChanged) {
       this._aiCheck = null;
       if (updates.GEMINI_API_KEY !== undefined || updates.GEMINI_MODEL !== undefined || updates.LLM_PROVIDER) {

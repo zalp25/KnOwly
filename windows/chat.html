@@ -178,7 +178,8 @@
       }
       
       /* Ensure all content in assistant messages is fully visible */
-      .message.assistant *,
+      /* KaTeX positions formula parts with its own heights: keep it out */
+      .message.assistant *:not(.katex):not(.katex *),
       .message.assistant .bullet-point,
       .message.assistant .numbered-point,
       .message.assistant strong,
@@ -734,6 +735,8 @@
     </div>
     <script src="../src/ui/lib/markdown.js"></script>
     <script src="../src/ui/lib/safe-html.js"></script>
+    <link rel="stylesheet" href="../node_modules/katex/dist/katex.min.css">
+    <script src="../node_modules/katex/dist/katex.min.js"></script>
     <script src="../src/ui/lib/mathrender.js"></script>
     <!-- PrismJS core and autoloader for language components -->
     <script src="../node_modules/prismjs/components/prism-core.min.js"></script>
@@ -901,7 +904,6 @@
         // Format assistant messages as markdown
         if (type === 'assistant') {
           textDiv.innerHTML = formatMarkdown(text);
-          if (window.renderMathInElement) window.renderMathInElement(textDiv);
         } else {
           textDiv.textContent = text;
         }
@@ -918,19 +920,9 @@
         }
       }
 
-      // AI text -> HTML. markdown.js output still goes through the sanitizer:
-      // links like [x](javascript:...) must never reach the page.
+      // AI text -> sanitized HTML with KaTeX formulas (src/ui/lib/mathrender.js).
       function formatMarkdown(text) {
-        if (!text) return '';
-        const safe = window.KnowlySafeHtml;
-        try {
-          if (typeof markdown !== 'undefined' && markdown.toHTML) {
-            return safe.sanitize(markdown.toHTML(text));
-          }
-        } catch (error) {
-          console.error('Markdown parsing failed:', error);
-        }
-        return safe.escape(text).replace(/\n/g, '<br>');
+        return window.KnowlyMath.renderMarkdown(text);
       }
 
       // Show thinking indicator

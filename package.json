@@ -1,6 +1,6 @@
 {
   "name": "Knowly",
-  "version": "0.2.0-alpha.3",
+  "version": "0.2.0-alpha.4",
   "description": "KnOwly — AI study assistant (fork of OpenCluely)",
   "main": "src/main/index.js",
   "scripts": {
@@ -33,6 +33,7 @@
     "@fortawesome/fontawesome-free": "^7.2.0",
     "@google/genai": "^2.9.0",
     "dotenv": "^16.3.1",
+    "katex": "0.19.1",
     "microsoft-cognitiveservices-speech-sdk": "^1.40.0",
     "node-record-lpcm16": "^1.0.1",
     "prismjs": "^1.30.0",

@@ -256,3 +256,8 @@ body.llm-response-body {
 .message.assistant .message-text li { margin: 2px 0; }
 .message.assistant .message-text pre { white-space: pre; }
 .message.assistant .message-text > :last-child { margin-bottom: 0; }
+
+/* Formulas (KaTeX): long display formulas scroll instead of overflowing */
+.katex { font-size: 1.08em; }
+.katex-display { margin: 0.6em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.katex { white-space: nowrap; text-shadow: none; }

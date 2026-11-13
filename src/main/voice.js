@@ -142,6 +142,30 @@ module.exports = {
     }
   },
 
+  /**
+   * "Що слухати" changed: what is captured (mic / system sound / one program)
+   * is decided when a recording starts, so a recording in progress is
+   * restarted with the new sources instead of silently keeping the old ones.
+   */
+  restartListeningIfActive() {
+    if (!speechService.isRecording) return;
+    const LABELS = { mic: 'лише мікрофон', system: 'лише системний звук', both: 'мікрофон і системний звук' };
+    speechService.once('recording-stopped', () => {
+      // Whisper may still be transcribing the last phrase; wait for it (max ~10 s).
+      let tries = 0;
+      const start = () => {
+        if (speechService.isProcessingAudio && tries++ < 50) {
+          setTimeout(start, 200);
+          return;
+        }
+        speechService.startRecording();
+        this.toast(`Слухаю: ${LABELS[speechService.getListenMode()] || speechService.getListenMode()}`);
+      };
+      setTimeout(start, 150);
+    });
+    speechService.stopRecording();
+  },
+
   /** Recompute availability and tell every window (mic button visibility). */
   broadcastSpeechAvailability() {
     this.speechAvailable = speechService.isAvailable();
