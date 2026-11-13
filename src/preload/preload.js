@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   takeScreenshot: invoke('take-screenshot'),
   sendChatMessage: invoke('send-chat-message'),
   sendChatWithImages: invoke('send-chat-with-images'),
+  // Screenshots attached in the chat input, mirrored to main for voice requests.
+  setChatAttachments: (list) => ipcRenderer.send('chat-attachments', Array.isArray(list) ? list : []),
   sendVoiceNow: invoke('send-voice-now'),
   saveToKnowledge: invoke('save-to-knowledge'),
   copyToClipboard: (text) => ipcRenderer.invoke('copy-to-clipboard', String(text ?? '')),
@@ -83,6 +85,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onChatInsertText: listen('chat-insert-text'),
   onChatAttachImage: listen('chat-attach-image'),
   onChatSubmit: listen('chat-submit'),
+  onChatAttachmentsSent: listen('chat-attachments-sent'),
   onVoicePending: listen('voice-pending'),
   onSkillsChanged: listen('skills-changed'),
   onTranscriptionReceived: listen('transcription-received'),

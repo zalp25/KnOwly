@@ -44,6 +44,7 @@ function registerIpc(ctrl) {
     return { success: true };
   });
   handle('send-chat-with-images', (_e, payload) => ctrl.sendChatWithImages(payload || {}));
+  on('chat-attachments', (_e, list) => ctrl.setChatAttachments(list));
   handle('send-voice-now', () => ctrl.sendVoiceNow());
   handle('save-to-knowledge', (_e, payload) => ctrl.saveAnswerToKnowledge(payload || {}));
   handle('copy-to-clipboard', (_e, text) => {

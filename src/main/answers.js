@@ -13,6 +13,19 @@ const sessionManager = require('../managers/session.manager');
 const logger = require('../core/logger').createServiceLogger('ANSWERS');
 
 const VOICE_TARGETS = ['chat', 'overlay', 'both'];
+const IMAGE_DATA_URL = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i;
+const MAX_ATTACHMENTS = 10;
+
+/** [{ dataUrl }] -> [{ mimeType, buffer }], images only. */
+function decodeImages(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((img) => {
+      const m = IMAGE_DATA_URL.exec((img && img.dataUrl) || '');
+      return m ? { mimeType: m[1], buffer: Buffer.from(m[2], 'base64') } : null;
+    })
+    .filter(Boolean)
+    .slice(0, MAX_ATTACHMENTS);
+}
 
 module.exports = {
   nextMessageId(prefix) {
@@ -66,14 +79,29 @@ module.exports = {
     }
   },
 
+  /**
+   * Screenshots attached in the chat input (mirrored by the chat window).
+   * A voice request sent straight to the AI takes them along.
+   */
+  setChatAttachments(list) {
+    this._chatAttachments = (Array.isArray(list) ? list : [])
+      .filter((a) => a && typeof a.dataUrl === 'string' && IMAGE_DATA_URL.test(a.dataUrl))
+      .slice(0, MAX_ATTACHMENTS);
+  },
+
+  /** Take the attached screenshots (decoded) and clear them, here and in the chat. */
+  takeChatAttachments() {
+    const images = decodeImages(this._chatAttachments || []);
+    if (images.length) {
+      this._chatAttachments = [];
+      this.sendToChatWindow('chat-attachments-sent', { count: images.length });
+    }
+    return images;
+  },
+
   /** Chat message with screenshots attached: [{ dataUrl }] + typed text. */
   async sendChatWithImages({ text = '', images = [] }) {
-    const decoded = (Array.isArray(images) ? images : [])
-      .map((img) => {
-        const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec((img && img.dataUrl) || '');
-        return m ? { mimeType: m[1], buffer: Buffer.from(m[2], 'base64') } : null;
-      })
-      .filter(Boolean);
+    const decoded = decodeImages(images);
     const typed = String(text || '').trim();
 
     if (!decoded.length) {
@@ -187,8 +215,8 @@ module.exports = {
    * screen, a screenshot is taken (KnOwly's own windows are excluded from
    * captures). Returns { plan, image?, mimeType? }.
    */
-  async planQuestion(text) {
-    const plan = await llmService.planRequest(text, this.activeSkill);
+  async planQuestion(text, { allowScreen = true } = {}) {
+    const plan = await llmService.planRequest(text, this.activeSkill, { allowScreen });
     if (!plan.screen) return { plan };
     try {
       const capture = await captureService.captureAndProcess();
@@ -207,7 +235,13 @@ module.exports = {
     if (planned.image) {
       return llmService.processImageWithSkillStream(
         planned.image, planned.mimeType, this.activeSkill, history, programmingLanguage, onDelta,
-        { userText: text, knowledgeOpts: planned.plan.knowledgeOpts, withHistory: true, fromSpeech: kind === 'voice' }
+        {
+          userText: text,
+          knowledgeOpts: planned.plan.knowledgeOpts,
+          withHistory: true,
+          fromSpeech: kind === 'voice',
+          extraImages: planned.extraImages || []
+        }
       );
     }
     const run = kind === 'voice'
@@ -235,7 +269,16 @@ module.exports = {
       this.sendToResponseTargets('transcription-llm-response-start', { messageId, skill: this.activeSkill });
       if (this.shouldShowOverlay()) windowManager.showLLMLoading();
 
-      const planned = await this.planQuestion(cleanText);
+      // Screenshots attached in the chat go with this voice request. The AI
+      // then gets no extra screenshot of its own: the user already chose.
+      const attached = this.takeChatAttachments();
+      const planned = await this.planQuestion(cleanText, { allowScreen: !attached.length });
+      if (attached.length) {
+        planned.image = attached[0].buffer;
+        planned.mimeType = attached[0].mimeType;
+        planned.extraImages = attached.slice(1);
+        sessionManager.addUserInput(`[скріншот ×${attached.length}] надіслано з голосовим запитом`, 'speech');
+      }
       const llmResult = await this.answerPlanned('voice', cleanText, planned, sessionHistory.recent, programmingLanguage,
         (delta) => this.sendToResponseTargets('transcription-llm-response-chunk', { messageId, delta }));
       llmResult.metadata = { ...llmResult.metadata, messageId };

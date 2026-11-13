@@ -11,6 +11,9 @@
   let attachments = []; // [{ dataUrl, mimeType }]
 
   function renderAttachments() {
+    // Main keeps a copy: a voice request sent straight to the AI takes the
+    // attached screenshots with it (src/main/answers.js).
+    if (api && api.setChatAttachments) api.setChatAttachments(attachments);
     attachmentsEl.innerHTML = '';
     attachments.forEach((a, i) => {
       const box = document.createElement('div');
@@ -90,6 +93,15 @@
     });
   }
   if (api.onChatSubmit) api.onChatSubmit(() => window.knowlySend());
+  // A voice request took the attached screenshots with it.
+  if (api.onChatAttachmentsSent) {
+    api.onChatAttachmentsSent((_e, data) => {
+      attachments = [];
+      renderAttachments();
+      const n = (data && data.count) || 0;
+      if (n && window.knowlyGlass) window.knowlyGlass.toast(`Скріншоти (${n}) надіслано разом з голосовим запитом`);
+    });
+  }
 
   // "Voice request will be sent in N s" bar with a shrinking progress line
   let pendingAnim = null;
