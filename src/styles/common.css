@@ -301,12 +301,12 @@ body {
 }
 
 .message.assistant code {
-    background: rgba(0, 0, 0, 0.3);
+    background: color-mix(in srgb, var(--accent, #7c8cff) 14%, rgba(0, 0, 0, 0.35));
     padding: 2px 4px;
     border-radius: 3px;
     font-family: 'Monaco', 'Menlo', monospace;
     font-size: 11px;
-    color: #64ffda;
+    color: color-mix(in srgb, var(--accent, #7c8cff) 62%, #fff);
 }
 
 /* Thinking indicator animation */

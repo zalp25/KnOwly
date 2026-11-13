@@ -245,13 +245,14 @@
         color: rgba(255, 255, 255, 0.9);
       }
       
+      /* Inline code follows the accent colour (KnOwly Settings → Вигляд) */
       .message.assistant code {
-        background: rgba(0, 0, 0, 0.3);
-        padding: 2px 4px;
-        border-radius: 3px;
+        background: color-mix(in srgb, var(--accent, #7c8cff) 14%, rgba(0, 0, 0, 0.35));
+        padding: 2px 5px;
+        border-radius: 4px;
         font-family: 'Monaco', 'Menlo', monospace;
         font-size: 11px;
-        color: #64ffda;
+        color: color-mix(in srgb, var(--accent, #7c8cff) 62%, #fff);
         display: inline;
       }
       
@@ -262,7 +263,7 @@
         border-radius: 6px;
         font-family: 'Monaco', 'Menlo', monospace;
         font-size: 11px;
-        color: #64ffda;
+        color: #e5e7eb; /* Prism colours the tokens */
         overflow-x: auto;
         white-space: pre-wrap;
         word-wrap: break-word;
