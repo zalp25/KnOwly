@@ -981,7 +981,14 @@ class LLMService {
           knowledgeOpts = { mode: 'ai', picked: knowledgeSelect.parsePicked(m[1], count) }; // [] = outline only
         }
       }
-      logger.info('Request planned', { screen, picked: knowledgeOpts && knowledgeOpts.picked, ms: Date.now() - started });
+      // Section titles, not just numbers, so the log shows what the model got.
+      const picked = knowledgeOpts && knowledgeOpts.picked;
+      const sent = Array.isArray(picked) && md
+        ? knowledgeSelect.splitSections(md).sections
+          .filter((s) => picked.includes(s.index) || knowledgeSelect.isPinned(s))
+          .map((s) => s.title)
+        : undefined;
+      logger.info('Request planned', { screen, picked, sections: sent, ms: Date.now() - started });
       return { screen, knowledgeOpts };
     } catch (error) {
       logger.warn('Planning request failed; no screenshot, local section match', { error: error.message });

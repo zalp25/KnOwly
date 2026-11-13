@@ -16,6 +16,20 @@ const BUDGET_CHARS = 9000;     // selected sections, roughly 2–3k tokens
 const PREAMBLE_CHARS = 1500;   // text before the first section (title, intro)
 const MAX_SECTIONS = 8;
 
+/**
+ * Sections sent with every request whatever is picked: the base's own rules
+ * ("# Системний промт", "## Інструкції", "## Як користуватися"…) or any
+ * heading marked [завжди] / [always]. Without this, answering from a picked
+ * section dropped the instructions on how to answer.
+ */
+const PINNED_TITLE = /^(систем\S*\s+пром\S*|system\s+prompt|інструкці\S*|правила(\s+відповід\S*)?|як\s+користуватися)/i;
+const PINNED_MARK = /\[(завжди|always)\]/i;
+
+function isPinned(section) {
+  const title = String(section.title || '').replace(/^[\d.\s]+/, '').trim();
+  return PINNED_TITLE.test(title) || PINNED_MARK.test(section.title);
+}
+
 const STOP = new Set([
   'що', 'як', 'це', 'для', 'або', 'але', 'так', 'тому', 'який', 'яка', 'яке', 'які', 'чому', 'коли', 'де',
   'мені', 'мене', 'тебе', 'його', 'її', 'вони', 'ми', 'ви', 'був', 'була', 'було', 'буде', 'бути', 'має',
@@ -113,15 +127,20 @@ function assemble(preamble, sections, chosen) {
   return parts.join('\n\n');
 }
 
-function withinBudget(list) {
+/** The first `always` items (pinned sections) are kept outside the size budget. */
+function withinBudget(list, always = 0) {
   const out = [];
   let used = 0;
-  for (const s of list) {
-    if (out.length >= MAX_SECTIONS) break;
-    if (used && used + s.text.length > BUDGET_CHARS) continue;
+  list.forEach((s, i) => {
+    if (i < always) {
+      out.push(s);
+      return;
+    }
+    if (out.length >= MAX_SECTIONS + always) return;
+    if (used && used + s.text.length > BUDGET_CHARS) return;
     out.push(s);
     used += s.text.length;
-  }
+  });
   return out;
 }
 
@@ -136,21 +155,23 @@ function selectKnowledge(md, opts = {}) {
   const query = String(opts.query || '').trim();
   if (!query && !Array.isArray(opts.picked)) return md; // e.g. a screenshot without text: we can't know
   const { preamble, sections } = splitSections(md);
+  const pinned = sections.filter(isPinned);
+  const withPinned = (list) => withinBudget([...pinned, ...list.filter((s) => !isPinned(s))], pinned.length);
 
   if (Array.isArray(opts.picked)) {
-    const chosen = withinBudget(sections.filter((s) => opts.picked.includes(s.index)));
-    return assemble(preamble, sections, chosen);
+    return assemble(preamble, sections, withPinned(sections.filter((s) => opts.picked.includes(s.index))));
   }
   const ranked = rankSections(sections, query);
   // Keep sections scoring at least a quarter of the best one: drops weak, accidental matches
   const top = ranked.length ? ranked.filter((r) => r.score >= ranked[0].score * 0.25).map((r) => r.section) : [];
-  return assemble(preamble, sections, withinBudget(top));
+  return assemble(preamble, sections, withPinned(top));
 }
 
 /** Table of contents for the "ai" mode: "3. Title — first words…" */
 function tableOfContents(md) {
   const { sections } = splitSections(md);
-  return sections.map((s) => {
+  // Pinned sections are always sent: no need to offer them for picking.
+  return sections.filter((s) => !isPinned(s)).map((s) => {
     const body = s.text.split('\n').slice(1).join(' ').replace(/[#*_`>|-]+/g, ' ').replace(/\s+/g, ' ').trim();
     return `${s.index}. ${s.title}${body ? ` — ${body.slice(0, 90)}${body.length > 90 ? '…' : ''}` : ''}`;
   }).join('\n');
@@ -163,6 +184,6 @@ function parsePicked(reply, count) {
 }
 
 module.exports = {
-  mode, selectKnowledge, splitSections, shouldSplit, tableOfContents, parsePicked, stems,
+  mode, selectKnowledge, splitSections, shouldSplit, tableOfContents, parsePicked, stems, isPinned,
   SMALL_BASE_CHARS, BUDGET_CHARS
 };
