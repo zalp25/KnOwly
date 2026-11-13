@@ -207,7 +207,7 @@ module.exports = {
     if (planned.image) {
       return llmService.processImageWithSkillStream(
         planned.image, planned.mimeType, this.activeSkill, history, programmingLanguage, onDelta,
-        { userText: text, knowledgeOpts: planned.plan.knowledgeOpts, withHistory: true }
+        { userText: text, knowledgeOpts: planned.plan.knowledgeOpts, withHistory: true, fromSpeech: kind === 'voice' }
       );
     }
     const run = kind === 'voice'

@@ -4,7 +4,7 @@ const { GoogleGenAI } = require('@google/genai');
 const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
 const { promptLoader, PromptLoader } = require('../core/prompt-loader');
-const { RESPONSE_LANGUAGE_DIRECTIVE, SPEAKER_SOURCES_DIRECTIVE } = require('../core/language');
+const { RESPONSE_LANGUAGE_DIRECTIVE, SPEAKER_SOURCES_DIRECTIVE, TRANSCRIPTION_ERRORS_DIRECTIVE } = require('../core/language');
 const providers = require('./providers');
 const { buildAnswerStyleDirective } = require('../core/answer-style');
 const knowledgeSelect = require('../core/knowledge-select');
@@ -156,7 +156,9 @@ class LLMService {
 
     try {
       // Build system instruction using the skill prompt (with optional language injection)
-      const skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, this.imageKnowledgeOpts(options)) || '';
+      let skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, this.imageKnowledgeOpts(options)) || '';
+      // A spoken question with a screenshot: the question may be misheard.
+      if (options.fromSpeech) skillPrompt = [skillPrompt, TRANSCRIPTION_ERRORS_DIRECTIVE].filter(Boolean).join('\n\n');
 
       // Build request with text + image parts
       const base64 = imageBuffer.toString('base64');
@@ -256,7 +258,9 @@ class LLMService {
     this.requestCount++;
 
     try {
-      const skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, this.imageKnowledgeOpts(options)) || '';
+      let skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, this.imageKnowledgeOpts(options)) || '';
+      // A spoken question with a screenshot: the question may be misheard.
+      if (options.fromSpeech) skillPrompt = [skillPrompt, TRANSCRIPTION_ERRORS_DIRECTIVE].filter(Boolean).join('\n\n');
       const base64 = imageBuffer.toString('base64');
 
       const geminiRequest = {
@@ -801,7 +805,7 @@ class LLMService {
 
 Вхідний текст — транскрипція мовлення. Відповідай по суті, з доречною стислістю, не повторюй запитання.
 Якщо надиктовано умову задачі з програмування без коду — одразу дай повне робоче рішення, не перепитуючи; фінальну реалізацію став у блок коду з тегом мови.
-Транскрипція може містити помилки розпізнавання — розумій зміст за контекстом.`];
+Транскрипція може містити помилки розпізнавання: див. розділ «Помилки розпізнавання мови» нижче.`];
 
     if (topic) {
       sections.push(`## Тема: ${topic}
@@ -827,6 +831,8 @@ class LLMService {
       sections.push(topic ? `## База знань «${topic}»\n\n${knowledge}` : knowledge);
     }
 
+    // After the knowledge base: it is the main reference for fixing misheard terms.
+    sections.push(TRANSCRIPTION_ERRORS_DIRECTIVE);
     sections.push(SPEAKER_SOURCES_DIRECTIVE);
     return sections.join('\n\n');
   }
@@ -961,7 +967,8 @@ class LLMService {
         '"explain this code" with no code given). General questions, follow-ups to earlier answers and small talk: no.');
     }
     if (wantSections) {
-      rules.push('sections: numbers of the notes sections needed to answer, comma-separated, or 0 if none are needed.');
+      rules.push('sections: numbers of the notes sections needed to answer, comma-separated, or 0 if none are needed. ' +
+        'The message may come from speech recognition and contain misheard words: match sections by meaning and by similar-sounding terms.');
     }
     const user = [
       previous ? `Previous question: ${previous}` : '',
