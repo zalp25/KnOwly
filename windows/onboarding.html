@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Welcome to KnOwly</title>
-    <link rel="stylesheet" href="./assets/vendor/fontawesome/all.min.css">
+    <link rel="stylesheet" href="../assets/vendor/fontawesome/all.min.css">
     <style>
         *, *::before, *::after {
             margin: 0;
@@ -166,12 +167,8 @@
             width: 80px;
             height: 80px;
             border-radius: 20px;
-            background: var(--accent);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 36px;
-            color: var(--bg);
+            display: block;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
             margin-bottom: 24px;
         }
         .hero h1 {
@@ -669,7 +666,7 @@
 
         /* Responsive adjustments */
         @media (max-width: 520px) {
-            .hero-logo { width: 70px; height: 70px; font-size: 32px; }
+            .hero-logo { width: 70px; height: 70px; }
             .screen h1 { font-size: 22px; }
             .hero h1 { font-size: 24px; }
             .content { padding: 0 20px 16px; }
@@ -721,7 +718,7 @@
             <!-- SCREEN 1: Welcome -->
             <section class="screen active" data-screen="welcome">
                 <div class="hero">
-                    <div class="hero-logo"><i class="fas fa-bolt"></i></div>
+                    <img class="hero-logo" src="../assets/icons/app-icon-256.png" alt="KnOwly">
                     <h1>Welcome to KnOwly</h1>
                     <p class="tagline">
                         Your AI-powered interview &amp; problem-solving copilot.
@@ -956,6 +953,6 @@
         </div>
     </div>
 
-    <script src="./onboarding.js"></script>
+    <script src="../src/ui/onboarding.js"></script>
 </body>
 </html>

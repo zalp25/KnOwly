@@ -1185,42 +1185,6 @@ class SpeechService extends EventEmitter {
     };
   }
 
-  async recognizeFromFile(audioFilePath) {
-    if (this.provider === 'azure') {
-      if (!this.speechConfig) {
-        throw new Error('Speech service not initialized');
-      }
-
-      if (!fs.existsSync(audioFilePath)) {
-        throw new Error(`Audio file not found: ${audioFilePath}`);
-      }
-
-      const audioConfig = sdk.AudioConfig.fromWavFileInput(audioFilePath);
-      const recognizer = new sdk.SpeechRecognizer(this.speechConfig, audioConfig);
-
-      return await new Promise((resolve, reject) => {
-        recognizer.recognizeOnceAsync(
-          (result) => {
-            resolve(result.reason === sdk.ResultReason.RecognizedSpeech ? result.text : '');
-            recognizer.close();
-            audioConfig.close();
-          },
-          (error) => {
-            reject(new Error(`File recognition error: ${error}`));
-            recognizer.close();
-            audioConfig.close();
-          }
-        );
-      });
-    }
-
-    if (this.provider === 'whisper') {
-      return this._transcribeWhisperFile(audioFilePath);
-    }
-
-    throw new Error('Speech service not initialized');
-  }
-
   async testConnection() {
     if (this.provider === 'azure') {
       if (!this.speechConfig) {
@@ -1313,24 +1277,6 @@ class SpeechService extends EventEmitter {
     this.isProcessingAudio = false;
     this._cleanup();
     this.whisperWorker.close();
-  }
-
-  updateSettings(settings = {}) {
-    const speechKeys = ['speechProvider', 'azureKey', 'azureRegion', 'whisperCommand', 'whisperModelDir', 'whisperModel', 'whisperLanguage', 'whisperCaptureMode', 'whisperDevice', 'whisperSegmentMs'];
-    let changed = false;
-
-    for (const key of speechKeys) {
-      if (Object.prototype.hasOwnProperty.call(settings, key)) {
-        this.runtimeSettings[key] = settings[key];
-        changed = true;
-      }
-    }
-
-    if (changed) {
-      this.initializeClient();
-    }
-
-    return this.getStatus();
   }
 
   _getConfiguredProvider() {

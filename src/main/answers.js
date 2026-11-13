@@ -1,0 +1,348 @@
+/**
+ * Asking the AI and delivering the answer: typed chat, voice, screenshots.
+ * Mixed into AppController (methods use `this`).
+ *
+ * Every answer is streamed: a "start" event creates the bubble, "chunk"
+ * events carry deltas, the final "transcription-llm-response" replaces the
+ * bubble with the full text. One messageId ties the three together.
+ */
+const captureService = require('../services/capture.service');
+const llmService = require('../services/llm.service');
+const windowManager = require('../managers/window.manager');
+const sessionManager = require('../managers/session.manager');
+const logger = require('../core/logger').createServiceLogger('ANSWERS');
+
+const VOICE_TARGETS = ['chat', 'overlay', 'both'];
+
+module.exports = {
+  nextMessageId(prefix) {
+    this._responseSeq = (this._responseSeq || 0) + 1;
+    return `${prefix}-${Date.now()}-${this._responseSeq}`;
+  },
+
+  // ── Typed chat ──────────────────────────────────────────────────────────
+
+  /** Text question from the chat; sessionHistory = sessionManager.getOptimizedHistory(). */
+  async processWithLLM(text, sessionHistory) {
+    try {
+      sessionManager.addUserInput(text, 'llm_input');
+      const programmingLanguage = this.getProgrammingLanguage();
+      const messageId = this.nextMessageId('chat');
+      windowManager.broadcastToAllWindows('transcription-llm-response-start', { messageId, skill: this.activeSkill });
+      windowManager.showLLMLoading();
+
+      const planned = await this.planQuestion(text);
+      const llmResult = await this.answerPlanned('text', text, planned, sessionHistory.recent, programmingLanguage,
+        (delta) => windowManager.broadcastToAllWindows('transcription-llm-response-chunk', { messageId, delta }));
+      llmResult.metadata = { ...llmResult.metadata, messageId };
+
+      logger.info('Chat answer ready', {
+        responseLength: llmResult.response.length,
+        skill: this.activeSkill,
+        programmingLanguage: programmingLanguage || 'none',
+        processingTime: llmResult.metadata.processingTime
+      });
+
+      const meta = {
+        skill: this.activeSkill,
+        processingTime: llmResult.metadata.processingTime,
+        usedFallback: llmResult.metadata.usedFallback
+      };
+      sessionManager.addModelResponse(llmResult.response, meta);
+      this.broadcastAnswer(llmResult);
+      windowManager.showLLMResponse(llmResult.response, meta);
+    } catch (error) {
+      logger.error('LLM processing failed', { error: error.message, skill: this.activeSkill });
+      windowManager.hideLLMResponse();
+      sessionManager.addConversationEvent({
+        role: 'system',
+        content: `LLM processing failed: ${error.message}`,
+        action: 'llm_error',
+        metadata: { error: error.message, skill: this.activeSkill }
+      });
+      this.broadcastLLMError(error.message);
+    }
+  },
+
+  /** Chat message with screenshots attached: [{ dataUrl }] + typed text. */
+  async sendChatWithImages({ text = '', images = [] }) {
+    const decoded = (Array.isArray(images) ? images : [])
+      .map((img) => {
+        const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec((img && img.dataUrl) || '');
+        return m ? { mimeType: m[1], buffer: Buffer.from(m[2], 'base64') } : null;
+      })
+      .filter(Boolean);
+    const typed = String(text || '').trim();
+
+    if (!decoded.length) {
+      if (typed) {
+        sessionManager.addUserInput(typed, 'chat');
+        await this.processWithLLM(typed, sessionManager.getOptimizedHistory());
+      }
+      return { success: true };
+    }
+
+    sessionManager.addUserInput(typed ? `[скріншот] ${typed}` : '[скріншот]', 'chat');
+    const messageId = this.nextMessageId('img');
+    windowManager.broadcastToAllWindows('transcription-llm-response-start', { messageId, skill: this.activeSkill });
+    try {
+      const [first, ...rest] = decoded;
+      const llmResult = await llmService.processImageWithSkillStream(
+        first.buffer, first.mimeType, this.activeSkill,
+        sessionManager.getOptimizedHistory().recent, this.getProgrammingLanguage(),
+        (delta) => windowManager.broadcastToAllWindows('transcription-llm-response-chunk', { messageId, delta }),
+        { userText: typed, extraImages: rest }
+      );
+      llmResult.metadata = { ...llmResult.metadata, messageId };
+      sessionManager.addModelResponse(llmResult.response, { skill: this.activeSkill, isImageAnalysis: true });
+      this.broadcastAnswer(llmResult);
+    } catch (error) {
+      logger.error('Chat with screenshot failed', { error: error.message });
+      this.broadcastLLMError(error.message);
+    }
+    return { success: true };
+  },
+
+  // ── Screenshots ─────────────────────────────────────────────────────────
+
+  /** Hotkey / bar button. mode "input" attaches the shot to the chat input instead. */
+  async triggerScreenshot(mode = null) {
+    if (!this.isReady) {
+      logger.warn('Screenshot requested before application ready');
+      return;
+    }
+
+    if ((mode || this.screenshotSendMode()) === 'input') {
+      try {
+        const capture = await captureService.captureAndProcess();
+        if (!capture.imageBuffer || !capture.imageBuffer.length) throw new Error('Failed to capture screenshot image');
+        const mimeType = capture.mimeType || 'image/png';
+        this.sendToChatWindow('chat-attach-image', {
+          dataUrl: `data:${mimeType};base64,${capture.imageBuffer.toString('base64')}`,
+          mimeType
+        });
+        this.showChatWindow();
+      } catch (error) {
+        logger.error('Screenshot to chat failed', { error: error.message });
+        this.broadcastScreenshotError(error.message);
+      }
+      return;
+    }
+
+    const startTime = Date.now();
+    try {
+      windowManager.showLLMLoading();
+      const capture = await captureService.captureAndProcess();
+      if (!capture.imageBuffer || !capture.imageBuffer.length) {
+        windowManager.hideLLMResponse();
+        this.broadcastScreenshotError('Failed to capture screenshot image');
+        return;
+      }
+
+      const messageId = this.nextMessageId('img');
+      windowManager.broadcastToAllWindows('transcription-llm-response-start', { messageId, skill: this.activeSkill });
+      const llmResult = await llmService.processImageWithSkillStream(
+        capture.imageBuffer,
+        capture.mimeType || 'image/png',
+        this.activeSkill,
+        sessionManager.getOptimizedHistory().recent,
+        this.getProgrammingLanguage(),
+        (delta) => windowManager.broadcastToAllWindows('transcription-llm-response-chunk', { messageId, delta })
+      );
+      llmResult.metadata = { ...llmResult.metadata, messageId };
+
+      const meta = {
+        skill: this.activeSkill,
+        processingTime: llmResult.metadata.processingTime,
+        usedFallback: llmResult.metadata.usedFallback,
+        isImageAnalysis: true
+      };
+      sessionManager.addModelResponse(llmResult.response, meta);
+      this.broadcastAnswer(llmResult);
+      windowManager.showLLMResponse(llmResult.response, meta);
+    } catch (error) {
+      logger.error('Screenshot answer failed', { error: error.message, duration: Date.now() - startTime });
+      windowManager.hideLLMResponse();
+      this.broadcastScreenshotError(error.message);
+      sessionManager.addConversationEvent({
+        role: 'system',
+        content: `Screenshot failed: ${error.message}`,
+        action: 'ocr_error',
+        metadata: { error: error.message }
+      });
+    }
+  },
+
+  // ── Two-step answer: plan, then answer ──────────────────────────────────
+
+  /**
+   * Request 1 of 2 (llmService.planRequest): which knowledge sections the
+   * question needs and whether it needs the screen. When the AI asks for the
+   * screen, a screenshot is taken (KnOwly's own windows are excluded from
+   * captures). Returns { plan, image?, mimeType? }.
+   */
+  async planQuestion(text) {
+    const plan = await llmService.planRequest(text, this.activeSkill);
+    if (!plan.screen) return { plan };
+    try {
+      const capture = await captureService.captureAndProcess();
+      if (capture.imageBuffer && capture.imageBuffer.length) {
+        this.toast('ШІ дивиться на екран: зроблено знімок');
+        return { plan, image: capture.imageBuffer, mimeType: capture.mimeType || 'image/png' };
+      }
+    } catch (error) {
+      logger.warn('Screenshot requested by the AI failed; answering without it', { error: error.message });
+    }
+    return { plan };
+  },
+
+  /** Request 2 of 2: the answer, with the screenshot when the plan asked for one. */
+  async answerPlanned(kind, text, planned, history, programmingLanguage, onDelta) {
+    if (planned.image) {
+      return llmService.processImageWithSkillStream(
+        planned.image, planned.mimeType, this.activeSkill, history, programmingLanguage, onDelta,
+        { userText: text, knowledgeOpts: planned.plan.knowledgeOpts, withHistory: true }
+      );
+    }
+    const run = kind === 'voice'
+      ? llmService.processTranscriptionWithIntelligentResponseStream.bind(llmService)
+      : llmService.processTextWithSkillStream.bind(llmService);
+    return run(text, this.activeSkill, history, programmingLanguage, onDelta, planned.plan.knowledgeOpts);
+  },
+
+  // ── Voice ───────────────────────────────────────────────────────────────
+
+  async processTranscriptionWithLLM(text, sessionHistory) {
+    // Hoisted so a fallback answer replaces the same streamed bubble instead
+    // of leaving it empty next to a duplicate.
+    let messageId = null;
+    const cleanText = typeof text === 'string' ? text.trim() : '';
+    if (cleanText.length < 2) {
+      logger.debug('Skipping LLM for empty / very short transcription', { textLength: cleanText.length });
+      return;
+    }
+
+    try {
+      logger.info('Answering voice request', { skill: this.activeSkill, textLength: cleanText.length });
+      const programmingLanguage = this.getProgrammingLanguage();
+      messageId = this.nextMessageId('tr');
+      this.sendToVoiceResponseWindows('transcription-llm-response-start', { messageId, skill: this.activeSkill });
+      if (this.shouldShowVoiceOverlay()) windowManager.showLLMLoading();
+
+      const planned = await this.planQuestion(cleanText);
+      const llmResult = await this.answerPlanned('voice', cleanText, planned, sessionHistory.recent, programmingLanguage,
+        (delta) => this.sendToVoiceResponseWindows('transcription-llm-response-chunk', { messageId, delta }));
+      llmResult.metadata = { ...llmResult.metadata, messageId };
+      this.deliverVoiceAnswer(llmResult, { usedFallback: llmResult.metadata.usedFallback });
+
+      logger.info('Voice answer ready', {
+        responseLength: llmResult.response.length,
+        programmingLanguage: programmingLanguage || 'none',
+        processingTime: llmResult.metadata.processingTime
+      });
+    } catch (error) {
+      logger.error('Voice answer failed', { error: error.message, skill: this.activeSkill });
+      try {
+        const fallback = llmService.generateIntelligentFallbackResponse(cleanText, this.activeSkill);
+        if (messageId) fallback.metadata = { ...fallback.metadata, messageId };
+        this.deliverVoiceAnswer(fallback, { usedFallback: true, fallbackReason: error.message });
+      } catch (fallbackError) {
+        logger.error('Fallback response also failed', { error: fallbackError.message });
+        sessionManager.addConversationEvent({
+          role: 'system',
+          content: `Transcription LLM processing failed: ${error.message}`,
+          action: 'transcription_llm_error',
+          metadata: { error: error.message, skill: this.activeSkill }
+        });
+        this.broadcastLLMError(error.message);
+      }
+    }
+  },
+
+  deliverVoiceAnswer(llmResult, extraMeta) {
+    const meta = {
+      skill: this.activeSkill,
+      processingTime: llmResult.metadata.processingTime,
+      isTranscriptionResponse: true,
+      ...extraMeta
+    };
+    sessionManager.addModelResponse(llmResult.response, meta);
+    this._lastAnswer = llmResult.response || this._lastAnswer;
+    this.sendToVoiceResponseWindows('transcription-llm-response', this.answerPayload(llmResult));
+    if (this.shouldShowVoiceOverlay()) {
+      windowManager.showLLMResponse(llmResult.response, {
+        skill: meta.skill,
+        processingTime: meta.processingTime,
+        usedFallback: meta.usedFallback,
+        isTranscriptionResponse: true
+      });
+    }
+  },
+
+  /** Where voice answers go: WHISPER_RESPONSE_TARGET = chat | overlay | both. */
+  getVoiceResponseTarget() {
+    const configured = String(process.env.WHISPER_RESPONSE_TARGET || 'both').trim().toLowerCase();
+    return VOICE_TARGETS.includes(configured) ? configured : 'both';
+  },
+
+  shouldShowVoiceOverlay() {
+    return ['overlay', 'both'].includes(this.getVoiceResponseTarget());
+  },
+
+  sendToVoiceResponseWindows(channel, data) {
+    const target = this.getVoiceResponseTarget();
+    if (target === 'chat' || target === 'both') this.sendToChatWindow(channel, data);
+    if (target === 'overlay' || target === 'both') {
+      const responseWindow = windowManager.getWindow('llmResponse');
+      if (responseWindow && !responseWindow.isDestroyed()) responseWindow.webContents.send(channel, data);
+    }
+  },
+
+  // ── Delivery ────────────────────────────────────────────────────────────
+
+  answerPayload(llmResult) {
+    return {
+      response: llmResult.response,
+      metadata: llmResult.metadata,
+      messageId: llmResult.metadata && llmResult.metadata.messageId,
+      skill: this.activeSkill,
+      isTranscriptionResponse: true
+    };
+  },
+
+  /** Final answer to every window (the chat replaces its streamed bubble). */
+  broadcastAnswer(llmResult) {
+    this._lastAnswer = llmResult.response || this._lastAnswer;
+    windowManager.broadcastToAllWindows('transcription-llm-response', this.answerPayload(llmResult));
+  },
+
+  broadcastLLMError(message) {
+    windowManager.broadcastToAllWindows('llm-error', { error: message, timestamp: new Date().toISOString() });
+    this.toast(`Помилка ШІ: ${message}`);
+  },
+
+  broadcastScreenshotError(message) {
+    windowManager.broadcastToAllWindows('ocr-error', { error: message, timestamp: new Date().toISOString() });
+    this.toast(`Не вдалося зробити знімок: ${message}`);
+  },
+
+  toast(text) {
+    windowManager.broadcastToAllWindows('toast', { text });
+  },
+
+  sendToChatWindow(channel, data) {
+    const chatWindow = windowManager.getWindow('chat');
+    if (!chatWindow || chatWindow.isDestroyed()) {
+      logger.warn('Chat window unavailable', { channel });
+      return;
+    }
+    chatWindow.webContents.send(channel, data);
+  },
+
+  showChatWindow() {
+    const chat = windowManager.getWindow('chat');
+    if (!chat || chat.isDestroyed()) return;
+    if (!chat.isVisible()) windowManager.switchToWindow('chat');
+    chat.focus();
+  }
+};

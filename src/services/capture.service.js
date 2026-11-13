@@ -6,23 +6,6 @@ class CaptureService {
     this.isProcessing = false;
   }
 
-  listDisplays() {
-    try {
-      const displays = screen.getAllDisplays().map(d => ({
-        id: d.id,
-        bounds: d.bounds,
-        size: d.size,
-        scaleFactor: d.scaleFactor,
-        rotation: d.rotation,
-        touchSupport: d.touchSupport || 'unknown'
-      }));
-      return { success: true, displays };
-    } catch (error) {
-      logger.error('Failed to list displays', { error: error.message });
-      return { success: false, error: error.message };
-    }
-  }
-
   /**
    * Capture screenshot and return an image buffer.
    * options: { displayId?: number, area?: { x, y, width, height } }

@@ -1,6 +1,6 @@
 const logger = require('../core/logger').createServiceLogger('SESSION');
 const config = require('../core/config');
-const { promptLoader } = require('../../prompt-loader');
+const { promptLoader } = require('../core/prompt-loader');
 
 class SessionManager {
   constructor() {
@@ -108,22 +108,6 @@ class SessionManager {
   }
 
   /**
-   * Add OCR extracted text
-   */
-  addOCREvent(extractedText, metadata = {}) {
-    return this.addConversationEvent({
-      role: 'user',
-      content: extractedText,
-      action: 'ocr_extraction',
-      metadata: {
-        ...metadata,
-        source: 'screenshot',
-        textLength: extractedText.length
-      }
-    });
-  }
-
-  /**
    * Create a conversation event with consistent structure
    */
   createConversationEvent({ role, content, skill, action, metadata = {} }) {
@@ -169,23 +153,6 @@ class SessionManager {
       .filter(event => event.role !== 'system' || !event.metadata?.isInitialization)
       .slice(-maxEntries);
     
-    return conversationEvents.map(event => ({
-      role: event.role,
-      content: event.content,
-      timestamp: event.timestamp,
-      skill: event.skill,
-      action: event.action
-    }));
-  }
-
-  /**
-   * Get the entire conversation history (excluding initialization system messages)
-   * This is useful when the model needs complete context for each new message.
-   */
-  getFullConversationHistory() {
-    const conversationEvents = this.sessionMemory
-      .filter(event => event.role !== 'system' || !event.metadata?.isInitialization);
-
     return conversationEvents.map(event => ({
       role: event.role,
       content: event.content,

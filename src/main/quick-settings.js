@@ -1,0 +1,257 @@
+/**
+ * The overlay bar's quick settings (sliders button): AI provider / model /
+ * key, speech, answer style, opacity, bar layout. Mixed into AppController.
+ * Values live in .env (secrets, provider settings) and knowly-settings.json
+ * (bar layout, starred models, appearance); KnOwly Settings edits the same.
+ */
+const { Menu, BrowserWindow } = require('electron');
+const llmService = require('../services/llm.service');
+const speechService = require('../services/speech.service');
+const providers = require('../services/providers');
+const appAudio = require('../services/app-audio.service');
+const windowManager = require('../managers/window.manager');
+const BarItems = require('../core/bar-items');
+const AnswerStyle = require('../core/answer-style');
+const { normalizeAppearance } = require('../core/appearance');
+const { persistEnv, prefs } = require('./env');
+const logger = require('../core/logger').createServiceLogger('QUICK');
+
+const STYLE_LABELS = { normal: 'звичайно', brief: 'коротко', simple: 'просто', exam: 'як на іспиті', full: 'детально' };
+
+const clampOpacity = (v) => Math.min(1, Math.max(0.2, v));
+
+module.exports = {
+  /** "auto" = answer at once, "input" = attach the shot to the chat input. */
+  screenshotSendMode() {
+    return process.env.SCREENSHOT_SEND_MODE === 'input' ? 'input' : 'auto';
+  },
+
+  uiOpacity() {
+    const v = parseFloat(process.env.UI_OPACITY || '');
+    return Number.isFinite(v) ? clampOpacity(v) : 0.72;
+  },
+
+  /** Models starred in KnOwly Settings (knowly-settings.json → favoriteModels). */
+  favoriteModels(provider) {
+    const fav = prefs.get().favoriteModels;
+    const list = fav && Array.isArray(fav[provider]) ? fav[provider] : [];
+    return list.filter((m) => typeof m === 'string' && m.trim());
+  },
+
+  aiStatus(provider) {
+    if (!providers.hasKey(provider) || (provider === 'gemini' && !llmService.isReady())) {
+      return { state: 'error', text: 'Немає ключа' };
+    }
+    if (!this._aiCheck) return { state: 'idle', text: 'Не перевірено' };
+    return this._aiCheck.success
+      ? { state: 'ok', text: 'Працює', detail: `${this._aiCheck.latency || '?'} мс` }
+      : { state: 'error', text: 'Помилка', detail: this._aiCheck.error };
+  },
+
+  getQuickState() {
+    const provider = providers.activeProvider();
+    const keyEnv = providers.keyEnvFor(provider);
+    const favorites = this.favoriteModels(provider);
+    const settings = prefs.get();
+    return {
+      provider,
+      providers: providers.PROVIDERS,
+      model: providers.activeModel(provider),
+      models: providers.modelSuggestions(provider, favorites),
+      hasFavorites: favorites.length > 0,
+      openaiPresets: Object.keys(providers.OPENAI_PRESETS),
+      openaiPreset: providers.openaiPresetName(),
+      openaiBaseUrl: providers.openaiBaseUrl(),
+      keyEnv,
+      keyNeeded: keyEnv !== null,
+      hasKey: providers.hasKey(provider),
+      aiStatus: this.aiStatus(provider),
+      speech: {
+        provider: speechService.provider || process.env.SPEECH_PROVIDER || 'whisper',
+        available: this.speechAvailable,
+        recording: !!speechService.isRecording,
+        whisperModel: process.env.WHISPER_MODEL || 'small',
+        listenMode: speechService.getListenMode(),
+        audioApp: process.env.SYSTEM_AUDIO_APP || '',
+        appAudioSupported: appAudio.isSupported(),
+        responseTarget: this.getVoiceResponseTarget(),
+        captureMode: process.env.WHISPER_CAPTURE_MODE || 'vad'
+      },
+      voice: { pauseMs: this.voicePauseMs(), sendMode: this.voiceSendMode() },
+      screenshot: { sendMode: this.screenshotSendMode() },
+      answerStyle: AnswerStyle.answerStyle(),
+      opacity: this.uiOpacity(),
+      barLayout: BarItems.normalize(settings.barLayout),
+      appearance: normalizeAppearance(settings),
+      hotkeys: this.hotkeys.list()
+    };
+  },
+
+  broadcastQuickState() {
+    try {
+      windowManager.broadcastToAllWindows('quick-state-changed', this.getQuickState());
+    } catch (error) {
+      logger.warn('Failed to broadcast quick state', { error: error.message });
+    }
+  },
+
+  /** Apply one change from the quick-settings panel and persist it to .env. */
+  setQuickSetting(patch = {}) {
+    if (patch.bar && typeof patch.bar === 'object') {
+      this.updateBarLayout(patch.bar);
+      return this.getQuickState();
+    }
+
+    const updates = {};
+    let aiChanged = false;
+    if (patch.provider && providers.PROVIDERS[patch.provider]) {
+      updates.LLM_PROVIDER = patch.provider;
+      aiChanged = true;
+    }
+    if (patch.openaiPreset && providers.OPENAI_PRESETS[patch.openaiPreset]) {
+      const preset = providers.OPENAI_PRESETS[patch.openaiPreset];
+      updates.OPENAI_BASE_URL = preset.url;
+      updates.OPENAI_MODEL = preset.model;
+      aiChanged = true;
+    }
+    if (typeof patch.model === 'string' && patch.model.trim()) {
+      updates[providers.modelEnvFor(patch.provider || providers.activeProvider())] = patch.model.trim();
+      aiChanged = true;
+    }
+    if (typeof patch.apiKey === 'string') {
+      const keyEnv = providers.keyEnvFor();
+      if (keyEnv) {
+        updates[keyEnv] = patch.apiKey.trim();
+        aiChanged = true;
+      }
+    }
+    if (['whisper', 'azure'].includes(patch.speechProvider)) updates.SPEECH_PROVIDER = patch.speechProvider;
+    if (typeof patch.whisperModel === 'string' && /^[\w.-]{1,40}$/.test(patch.whisperModel)) updates.WHISPER_MODEL = patch.whisperModel;
+    if (['mic', 'system', 'both'].includes(patch.listenMode)) {
+      updates.SYSTEM_AUDIO_MODE = patch.listenMode;
+      updates.CAPTURE_SYSTEM_AUDIO = patch.listenMode === 'mic' ? 'false' : 'true'; // read by KnOwly Settings
+    }
+    if (typeof patch.audioApp === 'string') updates.SYSTEM_AUDIO_APP = patch.audioApp.trim();
+    if (['chat', 'overlay', 'both'].includes(patch.responseTarget)) updates.WHISPER_RESPONSE_TARGET = patch.responseTarget;
+    if (Number.isFinite(patch.voicePauseMs)) updates.VOICE_PAUSE_MS = String(Math.round(patch.voicePauseMs));
+    if (['auto', 'input'].includes(patch.voiceSendMode)) updates.VOICE_SEND_MODE = patch.voiceSendMode;
+    if (AnswerStyle.STYLE_IDS.includes(patch.answerStyle)) updates.ANSWER_STYLE = patch.answerStyle;
+    if (['auto', 'input'].includes(patch.screenshotSendMode)) updates.SCREENSHOT_SEND_MODE = patch.screenshotSendMode;
+    if (Number.isFinite(patch.opacity)) updates.UI_OPACITY = clampOpacity(patch.opacity).toFixed(2);
+
+    persistEnv(updates, logger);
+    if (aiChanged) {
+      this._aiCheck = null;
+      if (updates.GEMINI_API_KEY !== undefined || updates.GEMINI_MODEL !== undefined || updates.LLM_PROVIDER) {
+        try { llmService.initializeClient(); } catch (_) { /* surfaced via the status dot */ }
+      }
+    }
+    const speechKeys = Object.keys(updates).filter((k) => /^(SPEECH_PROVIDER|WHISPER_)/.test(k));
+    if (speechKeys.length) this.reinitSpeechWhenIdle(speechKeys);
+    if (updates.UI_OPACITY) {
+      windowManager.broadcastToAllWindows('appearance-changed', { opacity: this.uiOpacity() });
+    }
+    this.broadcastQuickState();
+    return this.getQuickState();
+  },
+
+  async testAiConnection() {
+    this._aiCheck = null;
+    windowManager.broadcastToAllWindows('quick-state-changed', {
+      ...this.getQuickState(), aiStatus: { state: 'busy', text: 'Перевіряю…' }
+    });
+    try {
+      this._aiCheck = await llmService.testConnection();
+    } catch (error) {
+      this._aiCheck = { success: false, error: error.message };
+    }
+    this.broadcastQuickState();
+    return this._aiCheck;
+  },
+
+  openQuickSettings() {
+    windowManager.showAllWindows();
+    const main = windowManager.getWindow('main');
+    if (main && !main.isDestroyed()) main.webContents.send('open-quick-settings');
+  },
+
+  /** Hotkey: next answer style (Звичайно → Коротко → Просто → Іспит → Детально). */
+  cycleAnswerStyle() {
+    const ids = AnswerStyle.STYLE_IDS;
+    const next = ids[(ids.indexOf(AnswerStyle.answerStyle()) + 1) % ids.length];
+    this.setQuickSetting({ answerStyle: next });
+    this.toast(`Стиль відповіді: ${STYLE_LABELS[next]}`);
+  },
+
+  nudgeOpacity(delta) {
+    this.setQuickSetting({ opacity: Math.round((this.uiOpacity() + delta) * 100) / 100 });
+    this.toast(`Непрозорість: ${Math.round(this.uiOpacity() * 100)}%`);
+  },
+
+  /** Text size of the chat and answer windows (KnOwly Settings → Вигляд). */
+  applyTextScale() {
+    const { textScale } = normalizeAppearance(prefs.get());
+    this._textScaleHooked = this._textScaleHooked || new WeakSet();
+    ['chat', 'llmResponse'].forEach((name) => {
+      const win = windowManager.getWindow(name);
+      if (!win || win.isDestroyed()) return;
+      try { win.webContents.setZoomFactor(textScale); } catch (_) { /* window still loading */ }
+      if (!this._textScaleHooked.has(win.webContents)) {
+        this._textScaleHooked.add(win.webContents);
+        win.webContents.on('did-finish-load', () => this.applyTextScale());
+      }
+    });
+  },
+
+  // ── Bar layout ──────────────────────────────────────────────────────────
+
+  /** { hide: id } | { show: id } | { reset: true } | { showAll: true } */
+  updateBarLayout(change) {
+    const layout = BarItems.normalize(prefs.get().barLayout);
+    let hidden = new Set(layout.hidden);
+    let order = layout.order;
+    const item = change.hide && BarItems.byId(change.hide);
+    if (item && !item.locked) hidden.add(change.hide);
+    if (change.show) hidden.delete(change.show);
+    if (change.showAll) hidden = new Set();
+    if (change.reset) {
+      order = BarItems.DEFAULT.order;
+      hidden = new Set(BarItems.DEFAULT.hidden);
+    }
+    prefs.set({ barLayout: { order, hidden: [...hidden] } });
+    this.broadcastQuickState();
+  },
+
+  /** Right click on a bar button: hide it, bring hidden ones back, open the layout editor. */
+  showBarContextMenu(sender, itemId) {
+    const item = BarItems.byId(itemId);
+    const layout = BarItems.normalize(prefs.get().barLayout);
+    const template = [];
+    if (item && !item.locked) {
+      template.push({ label: `Сховати «${item.title}»`, click: () => this.updateBarLayout({ hide: item.id }) });
+    } else if (item && item.locked) {
+      template.push({ label: `«${item.title}» завжди видима`, enabled: false });
+    }
+    if (layout.hidden.length) {
+      template.push({
+        label: 'Повернути кнопку',
+        submenu: layout.hidden.map((id) => ({ label: BarItems.byId(id).title, click: () => this.updateBarLayout({ show: id }) }))
+      });
+      template.push({ label: 'Показати всі кнопки', click: () => this.updateBarLayout({ showAll: true }) });
+    }
+    template.push({ type: 'separator' });
+    template.push({ label: 'Налаштувати панель…', click: () => this.openSettingsApp('bar') });
+    template.push({ label: 'Скинути панель', click: () => this.updateBarLayout({ reset: true }) });
+    Menu.buildFromTemplate(template).popup({ window: BrowserWindow.fromWebContents(sender) || undefined });
+    return true;
+  },
+
+  /** Buttons that exist only on the bar (chat, notes, settings). */
+  runBarAction(action) {
+    if (action === 'chat') return this.showChatWindow();
+    if (action === 'notes') return this.saveAnswerToKnowledge();
+    if (action === 'settings') return this.openSettingsApp();
+    if (action === 'bar') return this.openSettingsApp('bar');
+    return null;
+  }
+};

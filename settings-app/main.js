@@ -17,7 +17,7 @@ const PROJECT_DIR = path.join(__dirname, '..');
 const { MAIN_APP_DIR_NAME, resolveEnvPath, userSettingsPathFor } = require('../src/core/paths');
 const { readEnvFile, writeEnvUpdates } = require('../src/core/env-file');
 const { readUserSettings, writeUserSettings } = require('../src/core/user-settings');
-const { PromptLoader } = require('../prompt-loader');
+const { PromptLoader } = require('../src/core/prompt-loader');
 const config = require('../src/core/config');
 
 app.setName('KnOwly Settings');

@@ -5,7 +5,7 @@
   const $ = (id) => document.getElementById(id);
 
   // Shortcut list (ℹ) comes from the main process: the user's combinations + status.
-  const LOGOS = { gemini: './assets/providers/gemini.svg', anthropic: './assets/providers/claude.svg', openai: './assets/providers/openai.svg' };
+  const LOGOS = { gemini: '../assets/providers/gemini.svg', anthropic: '../assets/providers/claude.svg', openai: '../assets/providers/openai.svg' };
 
   const pop = $('quickPopover');
   const keysPop = $('shortcutsPopover');
@@ -113,7 +113,7 @@
     $('qsSpeechProvider').value = sp.provider;
     $('qsWhisperModel').value = sp.whisperModel;
     if ($('qsWhisperModel').value !== sp.whisperModel) {
-      $('qsWhisperModel').insertAdjacentHTML('afterbegin', `<option value="${sp.whisperModel}">${sp.whisperModel}</option>`);
+      $('qsWhisperModel').insertAdjacentHTML('afterbegin', `<option value="${esc(sp.whisperModel)}">${esc(sp.whisperModel)}</option>`);
       $('qsWhisperModel').value = sp.whisperModel;
     }
     $('qsWhisperRow').style.display = sp.provider === 'whisper' ? '' : 'none';

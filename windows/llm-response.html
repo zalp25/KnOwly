@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KnOwly</title>
-    <script src="lib/markdown.js"></script>
-    <script src="lib/mathrender.js"></script>
+    <script src="../src/ui/lib/markdown.js"></script>
+    <script src="../src/ui/lib/safe-html.js"></script>
+    <script src="../src/ui/lib/mathrender.js"></script>
     <style>
         .text-white { color: white; }
         .text-gray-300 { color: #d1d5db; }
@@ -416,7 +418,7 @@
             transform: scale(0.98);
         }
     </style>
-    <link href="./src/styles/glass.css" rel="stylesheet" />
+    <link href="../src/styles/glass.css" rel="stylesheet" />
 </head>
 <body class="llm-response-body text-white">
     <div class="main-container has-header">
@@ -502,25 +504,6 @@
             
             console.log('[LLM-RESPONSE] Initializing window...');
 
-            // Prefer marked when available, but fall back to the bundled markdown.js parser.
-            if (typeof marked !== 'undefined') {
-                marked.setOptions({
-                    highlight: function(code, lang) {
-                        if (typeof Prism !== 'undefined' && Prism.languages[lang]) {
-                            return Prism.highlight(code, Prism.languages[lang], lang);
-                        }
-                        return code;
-                    },
-                    breaks: true,
-                    gfm: true
-                });
-                console.log('[LLM-RESPONSE] marked configured');
-            } else if (typeof markdown !== 'undefined' && typeof markdown.toHTML === 'function') {
-                console.log('[LLM-RESPONSE] using bundled markdown.js renderer');
-            } else {
-                console.error('[LLM-RESPONSE] no markdown renderer available, falling back to plain text');
-            }
-
             console.log('[LLM-RESPONSE] electronAPI exists:', !!window.electronAPI);
             console.log('[LLM-RESPONSE] onDisplayLlmResponse method:', typeof window.electronAPI?.onDisplayLlmResponse);
             
@@ -603,15 +586,15 @@
             }
         }
 
+        // AI text -> HTML, sanitized (no javascript: links, no raw HTML).
         function renderMarkdown(text) {
-            if (typeof marked !== 'undefined') {
-                return marked.parse ? marked.parse(text) : marked(text);
+            try {
+                if (typeof markdown !== 'undefined' && typeof markdown.toHTML === 'function') {
+                    return window.KnowlySafeHtml.sanitize(markdown.toHTML(text));
+                }
+            } catch (error) {
+                console.error('Markdown parsing failed:', error);
             }
-
-            if (typeof markdown !== 'undefined' && typeof markdown.toHTML === 'function') {
-                return markdown.toHTML(text);
-            }
-
             return escapeHtml(text).replace(/\n/g, '<br>');
         }
 
@@ -764,7 +747,7 @@
             let match;
             while ((match = regex.exec(text)) !== null) {
                 const info = (match[2] || '').trim();
-                const langToken = info.split(/\s+/)[0] || 'text';
+                const langToken = (info.split(/\s+/)[0] || '').replace(/[^\w+#.-]/g, '').slice(0, 30) || 'text';
                 blocks.push({ language: langToken, code: match[3], fullMatch: match[0] });
             }
             return blocks;
@@ -1038,6 +1021,6 @@
             }
         })();
     </script>
-    <script src="./src/ui/glass.js"></script>
+    <script src="../src/ui/glass.js"></script>
 </body>
 </html>

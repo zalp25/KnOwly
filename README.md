@@ -28,7 +28,7 @@
 
 > Скріншоти оверлею зроблено з демо-даними на нейтральному фоні.
 
-> **Альфа-версія (0.1.0-alpha.1).** Основне працює, але можливі помилки. Повідомляйте про них у розділі Issues цього репозиторію.
+> **Альфа-версія (0.2.0-alpha.1).** Основне працює, але можливі помилки. Повідомляйте про них у розділі Issues цього репозиторію.
 
 ---
 
@@ -255,10 +255,26 @@ npm run build:win          # інсталятор Windows (з перевірко
 
 **Випуск релізу.** Версію беремо з тегу, а альфа/бета-теги (з дефісом) автоматично стають pre-release:
 ```bash
-git tag v0.1.0-alpha.1
-git push origin v0.1.0-alpha.1
+git tag v0.2.0-alpha.1
+git push origin v0.2.0-alpha.1
 ```
 GitHub Actions (`.github/workflows/release.yml`) збере Windows і Linux, перевірить збірку на секрети і створить реліз.
+
+**Структура проєкту.**
+```
+src/main/           main-процес: index.js (точка входу), app-controller.js (запуск, гарячі клавіші),
+                    answers.js (запити до ШІ, скріншоти), voice.js (голос → один запит),
+                    quick-settings.js (панель), preferences.js (налаштування, база знань),
+                    ipc.js, security.js, shortcuts.js, env.js, app-identity.js, chromium.js
+src/preload/        міст між вікнами і main-процесом (лише потрібні функції)
+src/core/           спільна логіка без Electron: конфіг, .env, бази знань, промпти, гарячі клавіші
+src/services/       ШІ-провайдери, розпізнавання мови, Whisper, знімки екрана, звук програм
+src/managers/       вікна та історія розмови
+src/ui/, src/styles/  скрипти й стилі вікон; src/ui/lib/ — markdown, формули, санітайзер HTML
+windows/            HTML-вікна: панель, чат, відповідь, вбудовані налаштування, майстер першого запуску
+settings-app/       окрема програма KnOwly Settings
+knowledge/          бази знань (*.md)
+```
 
 ---
 

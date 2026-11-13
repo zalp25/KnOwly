@@ -1,11 +1,14 @@
+const https = require('https');
+const net = require('net');
 const { GoogleGenAI } = require('@google/genai');
 const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
-const { promptLoader, PromptLoader } = require('../../prompt-loader');
+const { promptLoader, PromptLoader } = require('../core/prompt-loader');
 const { RESPONSE_LANGUAGE_DIRECTIVE, SPEAKER_SOURCES_DIRECTIVE } = require('../core/language');
 const providers = require('./providers');
 const { buildAnswerStyleDirective } = require('../core/answer-style');
 const knowledgeSelect = require('../core/knowledge-select');
+const sessionManager = require('../managers/session.manager');
 
 /** AUTO_SCREENSHOT=auto (default): the AI may ask for a screenshot of the screen. */
 function autoScreenshotEnabled() {
@@ -153,7 +156,6 @@ class LLMService {
 
     try {
       // Build system instruction using the skill prompt (with optional language injection)
-      const { promptLoader } = require('../../prompt-loader');
       const skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, this.imageKnowledgeOpts(options)) || '';
 
       // Build request with text + image parts
@@ -254,7 +256,6 @@ class LLMService {
     this.requestCount++;
 
     try {
-      const { promptLoader } = require('../../prompt-loader');
       const skillPrompt = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, this.imageKnowledgeOpts(options)) || '';
       const base64 = imageBuffer.toString('base64');
 
@@ -597,7 +598,6 @@ class LLMService {
 
   buildGeminiRequest(text, activeSkill, sessionMemory, programmingLanguage, knowledgeOpts = null) {
     // Check if we have the new conversation history format
-    const sessionManager = require('../managers/session.manager');
 
     if (sessionManager && typeof sessionManager.getConversationHistory === 'function') {
       const conversationHistory = this.recentHistory(sessionManager);
@@ -701,7 +701,6 @@ class LLMService {
     }
 
     // Check if we have the new conversation history format
-    const sessionManager = require('../managers/session.manager');
     
     if (sessionManager && typeof sessionManager.getConversationHistory === 'function') {
       const conversationHistory = this.recentHistory(sessionManager);
@@ -910,7 +909,7 @@ class LLMService {
   imageHistory(options = {}) {
     if (!options || !options.withHistory) return [];
     try {
-      return this.historyContents(this.recentHistory(require('../managers/session.manager')));
+      return this.historyContents(this.recentHistory(sessionManager));
     } catch (_) {
       return [];
     }
@@ -919,7 +918,6 @@ class LLMService {
   /** The previous question (for "and what about..." follow-ups), '' when none. */
   previousQuestion() {
     try {
-      const sessionManager = require('../managers/session.manager');
       const history = sessionManager.getConversationHistory(8).filter((e) => e.role !== 'system');
       while (history.length && history[history.length - 1].role !== 'model') history.pop();
       const lastUser = [...history].reverse().find((e) => e.role === 'user');
@@ -1395,7 +1393,6 @@ class LLMService {
   }
 
   _streamRequestForModel(geminiRequest, modelName, apiKey, onDelta) {
-    const https = require('https');
     // Idle timeout between streamed chunks: a healthy stream starts in ~1-3s,
     // so a shorter limit lets a stalled model fail over quickly.
     const timeout = config.get('llm.gemini.streamTimeout') || config.get('llm.gemini.timeout');
@@ -1470,27 +1467,6 @@ class LLMService {
       req.write(postData);
       req.end();
     });
-  }
-
-  async performPreflightCheck() {
-    // Quick connectivity check
-    try {
-      const startTime = Date.now();
-      await this.testNetworkConnection({ 
-        host: 'generativelanguage.googleapis.com', 
-        port: 443, 
-        name: 'Gemini API Endpoint' 
-      });
-      const latency = Date.now() - startTime;
-      
-      logger.debug('Preflight check passed', { latency });
-    } catch (error) {
-      logger.warn('Preflight check failed', { 
-        error: error.message,
-        suggestion: 'Network connectivity issue detected before API call'
-      });
-      // Don't throw here - let the actual API call fail with more detail
-    }
   }
 
   getUserAgent() {
@@ -1584,7 +1560,6 @@ class LLMService {
 
   async testNetworkConnection({ host, port, name }) {
     return new Promise((resolve, reject) => {
-      const net = require('net');
       const socket = new net.Socket();
       
       const timeout = setTimeout(() => {
@@ -1805,7 +1780,6 @@ class LLMService {
     if (providers.activeProvider() !== 'gemini') {
       return providers.streamGeminiRequest(geminiRequest, null);
     }
-    const https = require('https');
     const apiKey = config.getApiKey('GEMINI');
     const primaryModel = this.getPrimaryModel();
     const fallbackModels = config.get('llm.gemini.fallbackModels') || [];
@@ -1846,7 +1820,6 @@ class LLMService {
   }
 
   async _executeAlternativeRequestForModel(geminiRequest, modelName, apiKey) {
-    const https = require('https');
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
 

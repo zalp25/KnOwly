@@ -1,0 +1,193 @@
+/**
+ * Speech → one AI request per spoken question. Mixed into AppController.
+ *
+ * VAD emits a transcript per natural pause, but one question can still arrive
+ * as several fragments (mid-thought pauses). Fragments are shown right away
+ * and buffered; the AI is asked once the speaker has paused for
+ * VOICE_PAUSE_MS. That stops one spoken line from producing several slow,
+ * half-answered requests.
+ */
+const speechService = require('../services/speech.service');
+const sessionManager = require('../managers/session.manager');
+const windowManager = require('../managers/window.manager');
+const { SOURCE_LABELS } = require('../core/language');
+const logger = require('../core/logger').createServiceLogger('VOICE');
+
+const DEFAULT_PAUSE_MS = 800;
+
+module.exports = {
+  initVoice() {
+    this._utteranceBuffer = '';
+    this._utteranceLastSource = null;
+    this._utteranceTimer = null;
+    this._utteranceDispatchInFlight = false;
+  },
+
+  voicePauseMs() {
+    const ms = parseInt(process.env.VOICE_PAUSE_MS || '', 10);
+    return Number.isFinite(ms) ? Math.min(8000, Math.max(300, ms)) : DEFAULT_PAUSE_MS;
+  },
+
+  /** "auto" = straight to the AI, "input" = into the chat input box. */
+  voiceSendMode() {
+    return process.env.VOICE_SEND_MODE === 'input' ? 'input' : 'auto';
+  },
+
+  clearUtteranceTimer() {
+    if (this._utteranceTimer) {
+      clearTimeout(this._utteranceTimer);
+      this._utteranceTimer = null;
+    }
+  },
+
+  /** A transcribed fragment: show it, buffer it, (re)arm the pause timer. */
+  handleTranscriptionFragment(text, source = 'mic') {
+    const fragment = (text || '').trim();
+    if (!fragment) return;
+
+    // System sound = the other person, mic = the user.
+    const speaker = source === 'system' ? 'system' : 'mic';
+    const label = SOURCE_LABELS[speaker];
+    const labeled = `[${label}]: ${fragment}`;
+
+    sessionManager.addUserInput(labeled, 'speech');
+    this.sendToVoiceResponseWindows('transcription-received', { text: `${label}: ${fragment}`, source: speaker });
+
+    // Same speaker → join the line; a new speaker starts a new labelled line.
+    if (!this._utteranceBuffer) {
+      this._utteranceBuffer = labeled;
+    } else if (this._utteranceLastSource === speaker) {
+      this._utteranceBuffer = `${this._utteranceBuffer} ${fragment}`;
+    } else {
+      this._utteranceBuffer = `${this._utteranceBuffer}\n${labeled}`;
+    }
+    this._utteranceLastSource = speaker;
+    this.clearUtteranceTimer();
+
+    // Manual capture: mic and system transcripts both arrive after stop and
+    // are sent together on "transcription-complete".
+    if (speechService.isManualCaptureMode()) return;
+
+    const pauseMs = this.voicePauseMs();
+    this._utteranceTimer = setTimeout(() => {
+      this._utteranceTimer = null;
+      this.dispatchCoalescedUtterance();
+    }, pauseMs);
+    this.sendToChatWindow('voice-pending', { text: this._utteranceBuffer, pauseMs, mode: this.voiceSendMode() });
+  },
+
+  /**
+   * Send the buffered utterance. While a previous request is still running
+   * the buffer is left alone; that request picks it up when it finishes, so
+   * requests for one person talking never overlap.
+   */
+  async dispatchCoalescedUtterance(forceSend = false) {
+    if (this._utteranceDispatchInFlight) return;
+    const combined = this._utteranceBuffer.trim();
+    if (!combined) return;
+    this._utteranceBuffer = '';
+    this._utteranceLastSource = null;
+    this.sendToChatWindow('voice-pending', { text: '' });
+
+    // "Into the chat input": the user edits / adds to it and sends it themselves.
+    if (!forceSend && this.voiceSendMode() === 'input') {
+      const plain = combined.replace(/^\[[^\]]+\]:\s*/gm, '').replace(/\n+/g, ' ').trim();
+      this.sendToChatWindow('chat-insert-text', { text: plain });
+      this.showChatWindow();
+      return;
+    }
+
+    this._utteranceDispatchInFlight = true;
+    try {
+      await this.processTranscriptionWithLLM(combined, sessionManager.getOptimizedHistory());
+    } catch (error) {
+      logger.error('Failed to process transcription', { error: error.message });
+    } finally {
+      this._utteranceDispatchInFlight = false;
+      if (this._utteranceBuffer.trim()) this.dispatchCoalescedUtterance();
+    }
+  },
+
+  /** Hotkey: send the pending voice request now, or the typed chat message. */
+  sendVoiceNow() {
+    this.clearUtteranceTimer();
+    if (this._utteranceBuffer.trim()) return this.dispatchCoalescedUtterance(true);
+    this.sendToChatWindow('chat-submit', {});
+    return null;
+  },
+
+  toggleVoiceSendMode() {
+    const next = this.voiceSendMode() === 'auto' ? 'input' : 'auto';
+    this.setQuickSetting({ voiceSendMode: next });
+    this.toast(next === 'auto' ? 'Голосові запити: одразу до ШІ' : 'Голосові запити: в поле вводу чату');
+  },
+
+  /** Hotkey / mic button: start or stop listening. */
+  toggleSpeechRecognition() {
+    if (!speechService.isAvailable()) {
+      logger.warn('Speech recognition unavailable; toggle ignored');
+      windowManager.broadcastToAllWindows('speech-status', { status: 'Speech recognition unavailable', available: false });
+      windowManager.broadcastToAllWindows('speech-availability', { available: false });
+      return;
+    }
+    try {
+      if (speechService.getStatus().isRecording) {
+        speechService.stopRecording();
+      } else {
+        speechService.startRecording();
+        windowManager.showChatWindow();
+      }
+    } catch (error) {
+      logger.error('Error toggling speech recognition', { error: error.message });
+    }
+  },
+
+  /** Recompute availability and tell every window (mic button visibility). */
+  broadcastSpeechAvailability() {
+    this.speechAvailable = speechService.isAvailable();
+    windowManager.broadcastToAllWindows('speech-availability', { available: this.speechAvailable });
+  },
+
+  /** Speech service events → windows and the AI. */
+  wireSpeechEvents(appAudio, binDir) {
+    speechService.on('recording-started', (payload) => {
+      windowManager.handleRecordingStarted(payload);
+      // Listening to one program: captured here, fed in as the 'system' source.
+      if (payload && payload.systemAudioApp) {
+        appAudio.setBinDir(binDir);
+        appAudio.start(payload.systemAudioApp, (chunk) => speechService.handleAudioChunkFromRenderer(chunk, 'system'))
+          .then((result) => {
+            if (!result.ok) this.toast(`Не вдалося слухати «${payload.systemAudioApp}»: ${result.error}`);
+          });
+      }
+    });
+
+    speechService.on('recording-stopped', () => {
+      appAudio.stop();
+      windowManager.handleRecordingStopped();
+    });
+
+    speechService.on('transcription', (text, meta) => this.handleTranscriptionFragment(text, meta && meta.source));
+
+    // Manual mode: mic + system transcripts arrive after stop; answer once.
+    speechService.on('transcription-complete', () => {
+      if (speechService.isManualCaptureMode()) this.dispatchCoalescedUtterance();
+    });
+
+    speechService.on('interim-transcription', (text, meta) => {
+      const label = SOURCE_LABELS[(meta && meta.source) || 'mic'] || SOURCE_LABELS.mic;
+      windowManager.broadcastToAllWindows('interim-transcription', { text: `${label}: ${text}` });
+    });
+
+    speechService.on('status', (status) => {
+      this.speechAvailable = speechService.isAvailable();
+      windowManager.broadcastToAllWindows('speech-status', { status, available: this.speechAvailable });
+      windowManager.broadcastToAllWindows('speech-availability', { available: this.speechAvailable });
+    });
+
+    speechService.on('error', (error) => {
+      this.speechAvailable = speechService.isAvailable();
+      windowManager.broadcastToAllWindows('speech-error', { error, available: this.speechAvailable });
+    });
+  }
+};

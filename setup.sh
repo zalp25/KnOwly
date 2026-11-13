@@ -278,11 +278,8 @@ setup_whisper_env() {
   upsert_env "WHISPER_LANGUAGE" "${WHISPER_LANGUAGE}"
   upsert_env "WHISPER_SEGMENT_MS" "${WHISPER_SEGMENT_MS}"
 
-  if [[ "$whisper_found" -eq 1 ]]; then
-    echo "Running Whisper smoke test"
-    npm run test-speech
-  else
-    echo "Skipping Whisper smoke test (CLI not found)"
+  if [[ "$whisper_found" -ne 1 ]]; then
+    echo "Whisper CLI not found: install it from the onboarding wizard or set WHISPER_COMMAND in .env"
   fi
 }
 

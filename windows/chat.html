@@ -2,11 +2,12 @@
 <html>
   <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
     <title>Chat</title>
-    <link href="./src/styles/common.css" rel="stylesheet" />
+    <link href="../src/styles/common.css" rel="stylesheet" />
     <!-- PrismJS theme for syntax highlighting -->
-    <link rel="stylesheet" href="./node_modules/prismjs/themes/prism-tomorrow.min.css" />
-    <link href="./src/styles/glass.css" rel="stylesheet" />
+    <link rel="stylesheet" href="../node_modules/prismjs/themes/prism-tomorrow.min.css" />
+    <link href="../src/styles/glass.css" rel="stylesheet" />
     <style>
       /* Font Awesome now loaded via <link> above */
 
@@ -730,15 +731,16 @@
         </div>
       </div>
     </div>
-    <script src="lib/markdown.js"></script>
-    <script src="lib/mathrender.js"></script>
+    <script src="../src/ui/lib/markdown.js"></script>
+    <script src="../src/ui/lib/safe-html.js"></script>
+    <script src="../src/ui/lib/mathrender.js"></script>
     <!-- PrismJS core and autoloader for language components -->
-    <script src="./node_modules/prismjs/prism.min.js"></script>
-    <script src="./node_modules/prismjs/plugins/autoloader/prism-autoloader.min.js"></script>
+    <script src="../node_modules/prismjs/components/prism-core.min.js"></script>
+    <script src="../node_modules/prismjs/plugins/autoloader/prism-autoloader.min.js"></script>
     
     <script>
       // Configure Prism autoloader
-      try { if (window.Prism && Prism.plugins && Prism.plugins.autoloader) { Prism.plugins.autoloader.languages_path = './node_modules/prismjs/components/'; } } catch (_) {}
+      try { if (window.Prism && Prism.plugins && Prism.plugins.autoloader) { Prism.plugins.autoloader.languages_path = '../node_modules/prismjs/components/'; } } catch (_) {}
     </script>
     <script>
       // Use electronAPI from preload script instead of direct require
@@ -915,25 +917,19 @@
         }
       }
 
-      // Markdown formatter using markdown.js library
+      // AI text -> HTML. markdown.js output still goes through the sanitizer:
+      // links like [x](javascript:...) must never reach the page.
       function formatMarkdown(text) {
         if (!text) return '';
-        
+        const safe = window.KnowlySafeHtml;
         try {
           if (typeof markdown !== 'undefined' && markdown.toHTML) {
-            return markdown.toHTML(text);
-          } else {
-            console.warn('Markdown library not loaded, falling back to basic formatting');
-            return text
-              .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-              .replace(/\*(.+?)\*/g, '<em>$1</em>')
-              .replace(/`(.+?)`/g, '<code>$1</code>')
-              .replace(/\n/g, '<br>');
+            return safe.sanitize(markdown.toHTML(text));
           }
         } catch (error) {
           console.error('Markdown parsing failed:', error);
-          return text.replace(/\n/g, '<br>');
         }
+        return safe.escape(text).replace(/\n/g, '<br>');
       }
 
       // Show thinking indicator
@@ -1066,7 +1062,7 @@
         let match;
         while ((match = regex.exec(text)) !== null) {
           const info = (match[2] || '').trim();
-          const langToken = info.split(/\s+/)[0] || 'text';
+          const langToken = (info.split(/\s+/)[0] || '').replace(/[^\w+#.-]/g, '').slice(0, 30) || 'text';
           blocks.push({ language: langToken, code: match[3], fullMatch: match[0] });
         }
         return blocks;
@@ -1344,7 +1340,7 @@
         addMessage('Recording in Progress. press Alt+R to stop recording.', 'system');
       }
     </script>
-    <script src="./src/ui/glass.js"></script>
-    <script src="./src/ui/chat-extras.js"></script>
+    <script src="../src/ui/glass.js"></script>
+    <script src="../src/ui/chat-extras.js"></script>
   </body>
 </html>

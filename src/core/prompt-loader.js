@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
-const { selectKnowledge } = require('./src/core/knowledge-select');
+const { selectKnowledge } = require('./knowledge-select');
 
 /**
  * Knowledge bases ("skills") are plain Markdown files in ./knowledge.
@@ -15,7 +15,7 @@ const { selectKnowledge } = require('./src/core/knowledge-select');
  * every window gets the updated list right away. Files are read on every
  * request, so editing a .md file takes effect on the next question.
  */
-const KNOWLEDGE_DIR = path.join(__dirname, 'knowledge');
+const KNOWLEDGE_DIR = path.join(__dirname, '..', '..', 'knowledge');
 const NONE_SKILL = 'None';
 
 // "none" in the language selector means: don't force any programming language.
@@ -179,10 +179,6 @@ class PromptLoader extends EventEmitter {
     return true;
   }
 
-  getSkillsRequiringProgrammingLanguage() {
-    return this.getAvailableSkills();
-  }
-
   // ── Live updates ───────────────────────────────────────────────────────
 
   /**
@@ -218,10 +214,6 @@ class PromptLoader extends EventEmitter {
 
   // ── Backwards-compatible helpers (used by session/LLM code) ───────────
 
-  loadPrompts() {
-    // Files are read on demand; nothing to preload.
-  }
-
   isFirstTimeInteraction(storedMemory) {
     return !storedMemory || storedMemory.length === 0;
   }
@@ -252,33 +244,6 @@ class PromptLoader extends EventEmitter {
     };
   }
 
-  updateStoredMemory(storedMemory, skillName, wasModelMemoryUsed, userMessage, aiResponse, programmingLanguage = null) {
-    return [
-      ...(storedMemory || []),
-      {
-        timestamp: new Date().toISOString(),
-        skillUsed: this.normalizeSkillName(skillName),
-        promptSentAsMemory: wasModelMemoryUsed,
-        userMessage,
-        aiResponse: aiResponse ? aiResponse.substring(0, 200) + '...' : null,
-        action: wasModelMemoryUsed ? 'MODEL_MEMORY_SENT' : 'REGULAR_MESSAGE',
-        programmingLanguage: PromptLoader.normalizeProgrammingLanguage(programmingLanguage)
-      }
-    ];
-  }
-
-  resetSession() {
-    this.skillPromptSent.clear();
-  }
-
-  getSessionStats() {
-    return {
-      knowledgeDir: this.knowledgeDir,
-      availableSkills: this.getAvailableSkills(),
-      skillsUsedInSession: this.skillPromptSent.size,
-      skillsUsed: Array.from(this.skillPromptSent)
-    };
-  }
 }
 
 const promptLoader = new PromptLoader();

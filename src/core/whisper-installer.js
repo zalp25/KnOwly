@@ -383,44 +383,6 @@ class WhisperInstaller {
     return { found: false, path: null };
   }
 
-  /**
-   * Short platform-tailored hints to show the user in the wizard.
-   */
-  installHints() {
-    switch (this.platform) {
-      case 'win32':
-        return {
-          title: 'Install via a project-local Python venv',
-          steps: [
-            'Python 3.10+ must be on PATH (download from python.org if missing).',
-            "We'll create <code>.venv-whisper\\</code> in the app directory — no admin needed.",
-            'openai-whisper installs into the venv via pip (live progress shown below).',
-            'First transcription downloads the <code>small</code> model (~461 MB).',
-          ],
-        };
-      case 'darwin':
-        return {
-          title: 'Install via a project-local Python venv',
-          steps: [
-            'Uses your existing Python 3 (install via Homebrew if missing).',
-            "We'll create <code>.venv-whisper/</code> in the app directory.",
-            'openai-whisper installs into the venv — no <code>sudo</code> required.',
-            'First transcription downloads the <code>small</code> model (~461 MB).',
-          ],
-        };
-      default:
-        return {
-          title: 'Install via a project-local Python venv',
-          steps: [
-            'Uses your system Python 3.',
-            "We'll create <code>.venv-whisper/</code> in the app directory.",
-            'This avoids the "externally-managed-environment" pip error on Ubuntu 23.04+, Debian 12+, Fedora 38+.',
-            'First transcription downloads the <code>small</code> model (~461 MB).',
-          ],
-        };
-    }
-  }
-
   // ─────────────────────────────────────────────────────────────────
   // Internals
   // ─────────────────────────────────────────────────────────────────
