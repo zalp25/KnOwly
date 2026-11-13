@@ -74,7 +74,7 @@ module.exports = {
         listenMode: speechService.getListenMode(),
         audioApp: process.env.SYSTEM_AUDIO_APP || '',
         appAudioSupported: appAudio.isSupported(),
-        responseTarget: this.getVoiceResponseTarget(),
+        responseTarget: this.getResponseTarget(),
         captureMode: process.env.WHISPER_CAPTURE_MODE || 'vad'
       },
       voice: { pauseMs: this.voicePauseMs(), sendMode: this.voiceSendMode() },

@@ -51,7 +51,7 @@ module.exports = {
     const labeled = `[${label}]: ${fragment}`;
 
     sessionManager.addUserInput(labeled, 'speech');
-    this.sendToVoiceResponseWindows('transcription-received', { text: `${label}: ${fragment}`, source: speaker });
+    this.sendToResponseTargets('transcription-received', { text: `${label}: ${fragment}`, source: speaker });
 
     // Same speaker → join the line; a new speaker starts a new labelled line.
     if (!this._utteranceBuffer) {

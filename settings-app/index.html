@@ -319,12 +319,13 @@
         </div>
 
         <div class="card">
-          <h2 class="card-title">Де показувати відповіді на голос</h2>
+          <h2 class="card-title">Де показувати відповіді</h2>
           <div class="segmented three" data-env="WHISPER_RESPONSE_TARGET">
-            <button data-value="chat"><i class="fa-solid fa-comments"></i>Чат</button>
-            <button data-value="overlay"><i class="fa-solid fa-clone"></i>Оверлей</button>
-            <button data-value="both"><i class="fa-solid fa-table-columns"></i>Обидва</button>
+            <button data-value="chat"><i class="fa-solid fa-comments"></i>Чат<small>без вікна відповіді</small></button>
+            <button data-value="overlay"><i class="fa-solid fa-clone"></i>Вікно відповіді<small>під панеллю KnOwly</small></button>
+            <button data-value="both"><i class="fa-solid fa-table-columns"></i>Обидва<small>чат і вікно відповіді</small></button>
           </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Для голосу, скріншотів і питань із чату. На питання, набране в чаті, відповідь завжди є й у самому чаті.</span></p>
         </div>
       </section>
 

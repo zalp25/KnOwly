@@ -29,7 +29,9 @@ module.exports = {
       const programmingLanguage = this.getProgrammingLanguage();
       const messageId = this.nextMessageId('chat');
       windowManager.broadcastToAllWindows('transcription-llm-response-start', { messageId, skill: this.activeSkill });
-      windowManager.showLLMLoading();
+      // Asked in the chat: the answer is always there; the answer window
+      // only when "Де показувати відповіді" includes it.
+      if (this.shouldShowOverlay()) windowManager.showLLMLoading();
 
       const planned = await this.planQuestion(text);
       const llmResult = await this.answerPlanned('text', text, planned, sessionHistory.recent, programmingLanguage,
@@ -50,7 +52,7 @@ module.exports = {
       };
       sessionManager.addModelResponse(llmResult.response, meta);
       this.broadcastAnswer(llmResult);
-      windowManager.showLLMResponse(llmResult.response, meta);
+      if (this.shouldShowOverlay()) windowManager.showLLMResponse(llmResult.response, meta);
     } catch (error) {
       logger.error('LLM processing failed', { error: error.message, skill: this.activeSkill });
       windowManager.hideLLMResponse();
@@ -129,9 +131,11 @@ module.exports = {
       return;
     }
 
+    // Where the answer goes: "Де показувати відповіді" (chat / answer window / both).
+    const overlay = this.shouldShowOverlay();
     const startTime = Date.now();
     try {
-      windowManager.showLLMLoading();
+      if (overlay) windowManager.showLLMLoading();
       const capture = await captureService.captureAndProcess();
       if (!capture.imageBuffer || !capture.imageBuffer.length) {
         windowManager.hideLLMResponse();
@@ -140,14 +144,15 @@ module.exports = {
       }
 
       const messageId = this.nextMessageId('img');
-      windowManager.broadcastToAllWindows('transcription-llm-response-start', { messageId, skill: this.activeSkill });
+      if (!overlay) this.showChatWindow(); // chat only: bring it up, the answer appears there
+      this.sendToResponseTargets('transcription-llm-response-start', { messageId, skill: this.activeSkill });
       const llmResult = await llmService.processImageWithSkillStream(
         capture.imageBuffer,
         capture.mimeType || 'image/png',
         this.activeSkill,
         sessionManager.getOptimizedHistory().recent,
         this.getProgrammingLanguage(),
-        (delta) => windowManager.broadcastToAllWindows('transcription-llm-response-chunk', { messageId, delta })
+        (delta) => this.sendToResponseTargets('transcription-llm-response-chunk', { messageId, delta })
       );
       llmResult.metadata = { ...llmResult.metadata, messageId };
 
@@ -158,8 +163,9 @@ module.exports = {
         isImageAnalysis: true
       };
       sessionManager.addModelResponse(llmResult.response, meta);
-      this.broadcastAnswer(llmResult);
-      windowManager.showLLMResponse(llmResult.response, meta);
+      this._lastAnswer = llmResult.response || this._lastAnswer;
+      this.sendToResponseTargets('transcription-llm-response', this.answerPayload(llmResult));
+      if (overlay) windowManager.showLLMResponse(llmResult.response, meta);
     } catch (error) {
       logger.error('Screenshot answer failed', { error: error.message, duration: Date.now() - startTime });
       windowManager.hideLLMResponse();
@@ -226,12 +232,12 @@ module.exports = {
       logger.info('Answering voice request', { skill: this.activeSkill, textLength: cleanText.length });
       const programmingLanguage = this.getProgrammingLanguage();
       messageId = this.nextMessageId('tr');
-      this.sendToVoiceResponseWindows('transcription-llm-response-start', { messageId, skill: this.activeSkill });
-      if (this.shouldShowVoiceOverlay()) windowManager.showLLMLoading();
+      this.sendToResponseTargets('transcription-llm-response-start', { messageId, skill: this.activeSkill });
+      if (this.shouldShowOverlay()) windowManager.showLLMLoading();
 
       const planned = await this.planQuestion(cleanText);
       const llmResult = await this.answerPlanned('voice', cleanText, planned, sessionHistory.recent, programmingLanguage,
-        (delta) => this.sendToVoiceResponseWindows('transcription-llm-response-chunk', { messageId, delta }));
+        (delta) => this.sendToResponseTargets('transcription-llm-response-chunk', { messageId, delta }));
       llmResult.metadata = { ...llmResult.metadata, messageId };
       this.deliverVoiceAnswer(llmResult, { usedFallback: llmResult.metadata.usedFallback });
 
@@ -268,8 +274,8 @@ module.exports = {
     };
     sessionManager.addModelResponse(llmResult.response, meta);
     this._lastAnswer = llmResult.response || this._lastAnswer;
-    this.sendToVoiceResponseWindows('transcription-llm-response', this.answerPayload(llmResult));
-    if (this.shouldShowVoiceOverlay()) {
+    this.sendToResponseTargets('transcription-llm-response', this.answerPayload(llmResult));
+    if (this.shouldShowOverlay()) {
       windowManager.showLLMResponse(llmResult.response, {
         skill: meta.skill,
         processingTime: meta.processingTime,
@@ -279,18 +285,22 @@ module.exports = {
     }
   },
 
-  /** Where voice answers go: WHISPER_RESPONSE_TARGET = chat | overlay | both. */
-  getVoiceResponseTarget() {
+  /**
+   * Where answers go (voice, screenshots; typed chat questions are always
+   * answered in the chat too): WHISPER_RESPONSE_TARGET = chat | overlay | both.
+   * "overlay" is the answer window under the bar. The env name is historical.
+   */
+  getResponseTarget() {
     const configured = String(process.env.WHISPER_RESPONSE_TARGET || 'both').trim().toLowerCase();
     return VOICE_TARGETS.includes(configured) ? configured : 'both';
   },
 
-  shouldShowVoiceOverlay() {
-    return ['overlay', 'both'].includes(this.getVoiceResponseTarget());
+  shouldShowOverlay() {
+    return ['overlay', 'both'].includes(this.getResponseTarget());
   },
 
-  sendToVoiceResponseWindows(channel, data) {
-    const target = this.getVoiceResponseTarget();
+  sendToResponseTargets(channel, data) {
+    const target = this.getResponseTarget();
     if (target === 'chat' || target === 'both') this.sendToChatWindow(channel, data);
     if (target === 'overlay' || target === 'both') {
       const responseWindow = windowManager.getWindow('llmResponse');
