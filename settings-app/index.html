@@ -269,7 +269,7 @@
                 <option value="turbo">turbo · 1,6 ГБ: найкраща з відеокартою</option>
                 <option value="small">small · 480 МБ: найкраща без відеокарти</option>
                 <option value="medium">medium · 1,5 ГБ: повільніша за turbo</option>
-                <option value="large-v3">large-v3 · 3 ГБ: потрібно 10 ГБ відеопам'яті</option>
+                <option value="large-v3">large-v3 · 3 ГБ: потрібно ~7 ГБ відеопам'яті</option>
                 <option value="base">base · 145 МБ: слабо для української</option>
                 <option value="tiny">tiny · 75 МБ: лише для перевірки</option>
               </select></label>
@@ -280,12 +280,20 @@
                 <option value="auto">Визначати автоматично</option>
               </select></label>
           </div>
+          <div id="whisperDeviceRow" hidden>
+            <div class="segmented three" data-env="WHISPER_DEVICE" style="margin-top:16px">
+              <button data-value="auto"><i class="fa-solid fa-wand-magic-sparkles"></i>Авто<small>відеокарта, якщо є</small></button>
+              <button data-value="cuda"><i class="fa-solid fa-microchip"></i>Відеокарта<small>найшвидше</small></button>
+              <button data-value="cpu"><i class="fa-solid fa-battery-half"></i>Процесор<small>береже батарею</small></button>
+            </div>
+          </div>
           <div class="whisper-status" id="whisperStatus">
             <span class="status busy" id="whisperGpu"></span>
             <span class="status" id="whisperModelState"></span>
+            <span class="status" id="whisperFit"></span>
             <button class="btn ghost small" id="whisperDownload" hidden><i class="fa-solid fa-download"></i>Завантажити</button>
           </div>
-          <p class="hint" id="whisperHint"><i class="fa-solid fa-circle-info"></i>Модель завантажується сама під час першого запису. Кнопка «Завантажити» робить це заздалегідь, щоб перший запит не чекав.</p>
+          <p class="hint" id="whisperHint"><i class="fa-solid fa-circle-info"></i>Модель завантажується один раз (під час першого запису або кнопкою «Завантажити») і далі береться з диска. Якщо відеокарті забракне пам'яті, Whisper сам перейде на процесор.</p>
           </div>
         </div>
 
@@ -508,6 +516,7 @@
   <script src="../src/core/shortcuts.js"></script>
   <script src="../src/core/bar-items.js"></script>
   <script src="../src/core/appearance.js"></script>
+  <script src="../src/core/whisper-models.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

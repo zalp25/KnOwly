@@ -22,12 +22,21 @@ if torch.cuda.is_available():
 # "auto" -> the best model this machine runs fast (see src/core/whisper-models.js)
 AUTO_GPU_MODEL = 'turbo'
 AUTO_CPU_MODEL = 'small'
+AUTO_TURBO_MIN_VRAM_GB = 5
 LANGUAGE_ALIASES = {'ua': 'uk', 'uk-ua': 'uk', 'ukr': 'uk', 'ukrainian': 'uk', 'detect': 'auto'}
 
 model = None
 model_name = None
 model_dir = None
 model_device = None
+model_key = None      # (setting, dir, device setting) the loaded model answers
+fallback_note = None  # why the GPU was not used, reported with every result
+
+
+def vram_gb():
+    if not torch.cuda.is_available():
+        return 0.0
+    return torch.cuda.get_device_properties(0).total_memory / 2 ** 30
 
 
 def send(payload):
@@ -36,53 +45,88 @@ def send(payload):
 
 
 def unload_model():
-    global model, model_name, model_dir, model_device
+    global model, model_name, model_dir, model_device, model_key
     model = None
     model_name = None
     model_dir = None
     model_device = None
+    model_key = None
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
 
+def resolve_name(setting, device):
+    if setting != 'auto':
+        return setting
+    if device == 'cuda' and vram_gb() >= AUTO_TURBO_MIN_VRAM_GB:
+        return AUTO_GPU_MODEL
+    return AUTO_CPU_MODEL
+
+
+def load_weights(name, device, directory):
+    """Load a downloaded model straight from its file.
+
+    whisper.load_model(name) re-hashes the whole checkpoint on every load
+    (~2.5 s for turbo); the file was verified when it was downloaded. Missing
+    or damaged files go through load_model(name), which (re)downloads them.
+    """
+    url = whisper._MODELS.get(name)
+    if url and directory:
+        path = os.path.join(directory, os.path.basename(url))
+        if os.path.isfile(path):
+            try:
+                return whisper.load_model(path, device=device)
+            except Exception:  # truncated download and the like
+                pass
+    return whisper.load_model(name, device=device, download_root=directory)
+
+
+def warm_gpu(loaded):
+    # The first GPU pass compiles kernels and tunes cuDNN (~1.5 s).
+    # Pay it here, while the user is still speaking, not on phrase one.
+    loaded.transcribe(np.zeros(whisper.audio.SAMPLE_RATE, dtype=np.float32),
+                      language='en', fp16=True, temperature=0, verbose=None)
+
+
 def ensure_model(request):
-    global model, model_name, model_dir, model_device
+    global model, model_name, model_dir, model_device, model_key, fallback_note
     requested_dir = request.get('model_dir') or None
-    requested_device = request.get('device') or 'auto'
-    if requested_device == 'auto':
-        requested_device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    requested_name = str(request.get('model') or 'auto').strip().lower()
-    if requested_name == 'auto':
-        requested_name = AUTO_GPU_MODEL if requested_device == 'cuda' else AUTO_CPU_MODEL
+    device_setting = str(request.get('device') or 'auto').strip().lower()
+    setting = str(request.get('model') or 'auto').strip().lower()
+    key = (setting, requested_dir, device_setting)
+    if model is not None and model_key == key:
+        return model, model_device
 
-    if requested_device == 'cuda' and not torch.cuda.is_available():
-        raise RuntimeError(
-            'CUDA was requested but this Python environment has no CUDA-enabled PyTorch build'
-        )
+    unload_model()
+    fallback_note = None
+    device = device_setting if device_setting in ('cuda', 'cpu') else ('cuda' if torch.cuda.is_available() else 'cpu')
+    if device == 'cuda' and not torch.cuda.is_available():
+        device = 'cpu'
+        fallback_note = 'no_cuda'
 
-    if (
-        model is None
-        or model_name != requested_name
-        or model_dir != requested_dir
-        or model_device != requested_device
-    ):
-        unload_model()
-        model = whisper.load_model(
-            requested_name,
-            device=requested_device,
-            download_root=requested_dir,
-        )
-        model_name = requested_name
-        model_dir = requested_dir
-        model_device = requested_device
-        if requested_device == 'cuda':
-            # The first GPU pass compiles kernels and tunes cuDNN (~1.5 s).
-            # Pay it here, while the user is still speaking, not on phrase one.
-            model.transcribe(np.zeros(whisper.audio.SAMPLE_RATE, dtype=np.float32),
-                             language='en', fp16=True, temperature=0, verbose=None)
+    name = resolve_name(setting, device)
+    try:
+        loaded = load_weights(name, device, requested_dir)
+        if device == 'cuda':
+            warm_gpu(loaded)
+    except torch.cuda.OutOfMemoryError:
+        # Not enough free video memory (a game, another app): run on the CPU
+        # instead of failing every phrase.
+        loaded = None
+        gc.collect()
+        torch.cuda.empty_cache()
+        device = 'cpu'
+        fallback_note = 'gpu_out_of_memory'
+        name = resolve_name(setting, device)
+        loaded = load_weights(name, device, requested_dir)
 
-    return model, requested_device
+    model = loaded
+    model_name = name
+    model_dir = requested_dir
+    model_device = device
+    model_key = key
+    return model, device
 
 
 def load_audio_input(audio_path):
@@ -140,6 +184,7 @@ def transcribe(request):
         'language': result.get('language'),
         'device': device,
         'model': model_name,
+        'fallback': fallback_note,
         'cuda_available': torch.cuda.is_available(),
         'gpu': torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
     }
@@ -152,6 +197,7 @@ send({
     'cuda_available': torch.cuda.is_available(),
     'torch_cuda': torch.version.cuda,
     'gpu': torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+    'vram_gb': round(vram_gb(), 1),
 })
 
 for raw_line in sys.stdin:
@@ -175,6 +221,7 @@ for raw_line in sys.stdin:
                 'warmed': True,
                 'device': device,
                 'model': model_name,
+                'fallback': fallback_note,
                 'cuda_available': torch.cuda.is_available(),
                 'gpu': torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
             })

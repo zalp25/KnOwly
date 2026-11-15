@@ -736,8 +736,20 @@ class SpeechService extends EventEmitter {
         logger.info('Whisper GPU warmup completed while recording', {
           model: result.model,
           device: result.device,
-          gpu: result.gpu
+          gpu: result.gpu,
+          fallback: result.fallback
         });
+        // Tell the user once per load why it got slower (shown in the chat)
+        const reason = {
+          gpu_out_of_memory: "відеокарті забракло пам'яті (зайнята іншою програмою?)",
+          no_cuda: 'PyTorch без CUDA, відеокарта недоступна'
+        }[result.fallback];
+        if (reason && this._lastFallbackNote !== `${result.fallback}:${result.model}`) {
+          this._lastFallbackNote = `${result.fallback}:${result.model}`;
+          this.emit('status', `Whisper працює на процесорі (${result.model}): ${reason}`);
+        } else if (!reason) {
+          this._lastFallbackNote = null;
+        }
       }).catch((error) => {
         logger.warn('Whisper warmup failed; transcription will use fallback', {
           error: error.message
@@ -1517,12 +1529,21 @@ class SpeechService extends EventEmitter {
       : sourcePath;
   }
 
-  /** Model the worker runs ("auto" resolved once the worker reports CUDA), or null if unknown yet. */
+  /**
+   * Model the worker runs, for the speech chip: the loaded one if any, else
+   * "auto" resolved from what the worker reported; null while unknown.
+   * " · ЦП" marks the CPU on a machine that has a usable GPU.
+   */
   getWhisperModelInUse() {
     const setting = this._getWhisperModel();
     const info = this.whisperWorker.readyInfo;
-    if (info) return whisperModels.resolveModel(setting, Boolean(info.cuda_available) && this._getWhisperDevice() !== 'cpu');
-    return setting === 'auto' ? null : setting;
+    const cudaOk = Boolean(info && info.cuda_available);
+    const active = this.whisperWorker.active;
+    if (active) return active.device === 'cpu' && cudaOk ? `${active.model} · ЦП` : active.model;
+    if (!info) return setting === 'auto' ? null : setting;
+    const onGpu = cudaOk && this._getWhisperDevice() !== 'cpu';
+    const model = whisperModels.resolveModel(setting, onGpu, onGpu ? info.vram_gb : null);
+    return !onGpu && cudaOk ? `${model} · ЦП` : model;
   }
 
   _configureWhisperWorker() {
@@ -1531,6 +1552,7 @@ class SpeechService extends EventEmitter {
     // Reloading turbo takes ~10 s, so keep the model for 10 minutes of silence.
     const idleUnloadMs = Math.max(10000, Number(process.env.WHISPER_GPU_IDLE_MS || 600000));
     this.whisperWorker.configure({ pythonPath, scriptPath, idleUnloadMs });
+    this.whisperWorker.active = null; // settings may have changed: the chip recomputes
 
     logger.info('Whisper worker configuration', {
       configured: this.whisperWorker.isConfigured(),

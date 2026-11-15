@@ -765,4 +765,4 @@ input[type="text"], input[type="password"], select, textarea { background: rgba(
 /* ── Whisper status ── */
 .whisper-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .whisper-status .status { white-space: normal; }
-.whisper-status [hidden] { display: none; }
+.whisper-status [hidden], #whisperDeviceRow[hidden] { display: none; }

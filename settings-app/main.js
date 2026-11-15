@@ -36,7 +36,7 @@ const ENV_KEYS = [
   'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL',
   'OPENAI_BASE_URL', 'OPENAI_MODEL', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'DEEPSEEK_API_KEY', 'GROQ_API_KEY',
   'SPEECH_PROVIDER', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION',
-  'WHISPER_MODEL', 'WHISPER_LANGUAGE', 'CAPTURE_SYSTEM_AUDIO', 'SYSTEM_AUDIO_MODE', 'SYSTEM_AUDIO_APP',
+  'WHISPER_MODEL', 'WHISPER_LANGUAGE', 'WHISPER_DEVICE', 'CAPTURE_SYSTEM_AUDIO', 'SYSTEM_AUDIO_MODE', 'SYSTEM_AUDIO_APP',
   'WHISPER_CAPTURE_MODE', 'WHISPER_RESPONSE_TARGET',
   'VOICE_SEND_MODE', 'VOICE_PAUSE_MS', 'SCREENSHOT_SEND_MODE', 'VOICE_WITH_SHOTS', 'UI_OPACITY',
   'ANSWER_STYLE', 'ANSWER_DIFFICULTY', 'ANSWER_MODE', 'ANSWER_LENGTH', 'SPECIALIZATION',
@@ -451,8 +451,8 @@ ipcMain.handle('whisper:status', async () => {
     python: Boolean(python),
     gpu: gpuName || null,
     vramGb: vram ? Math.round(Number(vram) / 1024) : null,
+    ramGb: Math.round(require('os').totalmem() / 2 ** 30),
     cuda: cudaCache === true,
-    auto: whisperModels.resolveModel('auto', cudaCache === true),
     downloaded,
     modelDir,
     models: whisperModels.MODELS
@@ -463,7 +463,8 @@ let downloadChild = null;
 ipcMain.handle('whisper:download', (event, name) => new Promise((resolve) => {
   const python = findWhisperPython();
   if (!python) return resolve({ ok: false, message: 'Whisper не встановлено' });
-  const model = whisperModels.resolveModel(name, cudaCache === true);
+  // The page sends the resolved model; "auto" here falls back to the CPU pick.
+  const model = whisperModels.resolveModel(name, false);
   if (!whisperModels.modelInfo(model)) return resolve({ ok: false, message: `Невідома модель ${model}` });
   if (downloadChild) return resolve({ ok: false, message: 'Вже завантажується' });
   const modelDir = whisperModelDir();

@@ -99,6 +99,7 @@
       WHISPER_LANGUAGE: ({ ua: 'uk', 'uk-ua': 'uk', detect: 'auto' })[pick('WHISPER_LANGUAGE', 'uk').toLowerCase()] || pick('WHISPER_LANGUAGE', 'uk').toLowerCase(),
       SYSTEM_AUDIO_MODE: pick('SYSTEM_AUDIO_MODE', legacySystem ? 'both' : 'mic', ['mic', 'system', 'both']),
       WHISPER_CAPTURE_MODE: pick('WHISPER_CAPTURE_MODE', 'vad', ['vad', 'manual']),
+      WHISPER_DEVICE: pick('WHISPER_DEVICE', 'auto', ['auto', 'cuda', 'cpu']),
       WHISPER_RESPONSE_TARGET: pick('WHISPER_RESPONSE_TARGET', 'both', ['chat', 'overlay', 'both']),
       VOICE_SEND_MODE: pick('VOICE_SEND_MODE', 'auto', ['auto', 'input']),
       VOICE_PAUSE_MS: pick('VOICE_PAUSE_MS', '800'),
@@ -232,28 +233,44 @@
   let whisper = null;            // whisper:status result
   let whisperDownloading = null; // { model, pct }
 
+  const WM = window.KnowlyWhisperModels;
+
+  /** Device Whisper will use with the current settings: 'cuda' or 'cpu'. */
+  function whisperDevice() {
+    if (!whisper || !whisper.cuda) return 'cpu';
+    return current.WHISPER_DEVICE === 'cpu' ? 'cpu' : 'cuda';
+  }
+
   function selectedWhisperModel() {
     const setting = current.WHISPER_MODEL || 'auto';
-    return { setting, model: setting === 'auto' ? (whisper ? whisper.auto : null) : setting };
+    if (setting !== 'auto') return { setting, model: setting };
+    if (!whisper) return { setting, model: null };
+    const onGpu = whisperDevice() === 'cuda';
+    return { setting, model: WM.resolveModel('auto', onGpu, onGpu ? whisper.vramGb : null) };
   }
 
   function renderWhisper() {
     const gpuNode = $('#whisperGpu');
     const stateNode = $('#whisperModelState');
+    const fitNode = $('#whisperFit');
     const button = $('#whisperDownload');
     if (!gpuNode) return;
     button.hidden = true;
-    stateNode.className = 'status';
-    stateNode.textContent = '';
+    [stateNode, fitNode].forEach((n) => { n.className = 'status'; n.textContent = ''; });
+    // The GPU / CPU choice only matters with a usable NVIDIA GPU
+    $('#whisperDeviceRow').hidden = !(whisper && whisper.cuda);
     if (!whisper) { setStatus(gpuNode, 'busy', 'Перевірка відеокарти…'); return; }
     if (!whisper.python) { setStatus(gpuNode, 'warn', 'Whisper не встановлено'); return; }
 
     const gpu = (whisper.gpu || '').replace(/^NVIDIA\s+(GeForce\s+)?/i, '');
-    if (whisper.cuda) setStatus(gpuNode, 'ok', `${gpu} · працює на відеокарті`);
+    if (whisper.cuda && whisperDevice() === 'cuda') setStatus(gpuNode, 'ok', `${gpu} · ${whisper.vramGb} ГБ · на відеокарті`);
+    else if (whisper.cuda) setStatus(gpuNode, 'ok', 'Працює на процесорі (обрано)');
     else if (whisper.gpu) setStatus(gpuNode, 'warn', `${gpu}: без CUDA, працює на процесорі`, 'Встановіть PyTorch з CUDA у .venv-whisper, щоб Whisper працював на відеокарті');
     else setStatus(gpuNode, 'warn', 'Немає відеокарти NVIDIA: працює на процесорі');
 
     const { setting, model } = selectedWhisperModel();
+    const fit = WM.assessModel(model, { device: whisperDevice(), vramGb: whisper.vramGb, ramGb: whisper.ramGb });
+    if (fit.level !== 'ok') setStatus(fitNode, fit.level, fit.text, fit.detail);
     const info = whisper.models.find((m) => m.id === model);
     if (!info) return;
     const label = setting === 'auto' ? `Авто → ${model}` : model;
@@ -265,9 +282,6 @@
     } else {
       setStatus(stateNode, 'warn', `${label}: ще не завантажено (${size})`);
       button.hidden = Boolean(whisperDownloading);
-    }
-    if (model === 'large-v3' && whisper.vramGb && whisper.vramGb < 10) {
-      setStatus(stateNode, 'warn', `large-v3 не влізе в ${whisper.vramGb} ГБ відеопам'яті: краще turbo`);
     }
   }
 

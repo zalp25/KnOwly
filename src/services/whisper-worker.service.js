@@ -19,6 +19,7 @@ class WhisperWorkerService {
     this.idleTimer = null;
     this.idleUnloadMs = 600000;
     this.readyInfo = null;
+    this.active = null; // { model, device, fallback } of the loaded model
     this.closing = false;
   }
 
@@ -149,6 +150,14 @@ class WhisperWorkerService {
     clearTimeout(pending.timer);
 
     if (message.ok) {
+      if (message.model) {
+        const changed = !this.active || this.active.model !== message.model || this.active.device !== message.device;
+        this.active = { model: message.model, device: message.device, fallback: message.fallback || null };
+        if (changed && message.fallback) {
+          logger.warn('Whisper runs on the CPU instead of the GPU', this.active);
+        }
+      }
+      if (message.unloaded) this.active = null;
       pending.resolve(message);
     } else {
       const error = new Error(message.error || 'Whisper worker request failed');
