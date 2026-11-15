@@ -4,6 +4,11 @@ const readline = require('readline');
 const { spawn } = require('child_process');
 const logger = require('../core/logger').createServiceLogger('WHISPER-WORKER');
 
+// A model is downloaded the first time it is used (turbo is 1.6 GB), and a
+// transcription queued behind that warmup waits for it, so both get far more
+// than the usual 3 minutes.
+const FIRST_USE_TIMEOUT_MS = 15 * 60 * 1000;
+
 class WhisperWorkerService {
   constructor() {
     this.process = null;
@@ -12,12 +17,12 @@ class WhisperWorkerService {
     this.pending = new Map();
     this.sequence = 0;
     this.idleTimer = null;
-    this.idleUnloadMs = 60000;
+    this.idleUnloadMs = 600000;
     this.readyInfo = null;
     this.closing = false;
   }
 
-  configure({ pythonPath, scriptPath, idleUnloadMs = 60000 }) {
+  configure({ pythonPath, scriptPath, idleUnloadMs = 600000 }) {
     const changed = this.pythonPath !== pythonPath || this.scriptPath !== scriptPath;
     this.pythonPath = pythonPath;
     this.scriptPath = scriptPath;
@@ -44,12 +49,12 @@ class WhisperWorkerService {
     const result = await this._request({
       action: 'transcribe',
       audio_path: audioPath,
-      model: options.model || 'small',
+      model: options.model || 'auto',
       language: options.language || 'auto',
       initial_prompt: options.initialPrompt || null,
       model_dir: options.modelDir || null,
       device: options.device || 'auto'
-    });
+    }, FIRST_USE_TIMEOUT_MS);
     this._scheduleIdleUnload();
     return result;
   }
@@ -61,10 +66,15 @@ class WhisperWorkerService {
     this._clearIdleTimer();
     return this._request({
       action: 'warmup',
-      model: options.model || 'small',
+      model: options.model || 'auto',
       model_dir: options.modelDir || null,
       device: options.device || 'auto'
-    });
+    }, FIRST_USE_TIMEOUT_MS);
+  }
+
+  /** Spawn the worker process ahead of time (no model is loaded). */
+  start() {
+    if (this.isConfigured()) this._ensureProcess();
   }
 
   releaseWhenIdle() {
@@ -82,7 +92,8 @@ class WhisperWorkerService {
     this.closing = false;
     const child = spawn(this.pythonPath, ['-u', this.scriptPath], {
       stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true
+      windowsHide: true,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
     });
     this.process = child;
 

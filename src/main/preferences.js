@@ -115,7 +115,7 @@ module.exports = {
       azureKey: process.env.AZURE_SPEECH_KEY || '',
       azureRegion: process.env.AZURE_SPEECH_REGION || '',
       whisperCommand: process.env.WHISPER_COMMAND || '',
-      whisperModel: process.env.WHISPER_MODEL || 'small',
+      whisperModel: process.env.WHISPER_MODEL || 'auto',
       whisperLanguage: process.env.WHISPER_LANGUAGE || 'uk',
       whisperDevice: process.env.WHISPER_DEVICE || 'auto',
       whisperCaptureMode: process.env.WHISPER_CAPTURE_MODE ||

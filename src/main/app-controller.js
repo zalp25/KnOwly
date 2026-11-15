@@ -93,6 +93,10 @@ class AppController {
       }
       sessionManager.addEvent('Application started');
       logger.info('Application initialized');
+      // Dev aid: KNOWLY_CAPTURE=<dir> saves README screenshots and quits.
+      if (process.env.KNOWLY_CAPTURE) {
+        require('./dev-capture').runCapture({ windowManager, logger, dir: path.resolve(process.env.KNOWLY_CAPTURE) });
+      }
     } catch (error) {
       this.starting = false;
       logger.error('Application initialization failed', { error: error.message, stack: error.stack });

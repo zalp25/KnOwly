@@ -19,7 +19,10 @@ const APP_ROOT = app.getAppPath();
 
 function resolveMainEnvPath() {
   try {
-    return resolveEnvPath({ userDataDir: app.getPath('userData'), projectDir: process.cwd() });
+    // The project folder is where the app lives, not wherever it was started
+    // from: launched from another folder, the repo .env was missed and the
+    // first-run wizard wrote a blank template into userData.
+    return resolveEnvPath({ userDataDir: app.getPath('userData'), projectDir: APP_ROOT });
   } catch (_) {
     // A packaged macOS build may run from a read-only .app bundle.
     try {

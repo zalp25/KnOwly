@@ -422,7 +422,7 @@
     }
 
     try {
-      const r = await window.electronAPI.downloadWhisperModel('small');
+      const r = await window.electronAPI.downloadWhisperModel('auto');
       state.modelDownloading = false;
       if (r.ok) {
         state.modelDownloaded = true;

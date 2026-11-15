@@ -21,5 +21,8 @@ contextBridge.exposeInMainWorld('knowly', {
   probeShortcut: (accelerator) => ipcRenderer.invoke('shortcut:probe', accelerator),
   onGoPage: (callback) => ipcRenderer.on('go-page', (_e, page) => callback(page)),
   openPath: (kind) => ipcRenderer.invoke('open:path', kind),
-  openUrl: (url) => ipcRenderer.invoke('open:url', url)
+  openUrl: (url) => ipcRenderer.invoke('open:url', url),
+  whisperStatus: () => ipcRenderer.invoke('whisper:status'),
+  whisperDownload: (model) => ipcRenderer.invoke('whisper:download', model),
+  onWhisperProgress: (callback) => ipcRenderer.on('whisper:progress', (_e, info) => callback(info))
 });

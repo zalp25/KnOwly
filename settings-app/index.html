@@ -261,14 +261,31 @@
             <button data-value="azure"><i class="fa-solid fa-cloud"></i>Azure<small>хмара, швидко</small></button>
             <button data-value="whisper"><i class="fa-solid fa-laptop"></i>Whisper<small>локально, безкоштовно</small></button>
           </div>
-          <div class="grid-2" id="whisperFields" style="margin-top:16px">
+          <div id="whisperFields">
+          <div class="grid-2" style="margin-top:16px">
             <label class="field"><span>Модель Whisper</span>
-              <select data-env="WHISPER_MODEL">
-                <option value="tiny">tiny: найшвидша, низька якість</option><option value="base">base</option>
-                <option value="small">small: баланс</option><option value="medium">medium: краще для української</option>
-                <option value="turbo">turbo: висока якість, потрібна відеокарта</option><option value="large-v3">large-v3: найкраща, повільна</option>
+              <select data-env="WHISPER_MODEL" id="whisperModel">
+                <option value="auto">★ Авто: найкраща для цього ПК</option>
+                <option value="turbo">turbo · 1,6 ГБ: найкраща з відеокартою</option>
+                <option value="small">small · 480 МБ: найкраща без відеокарти</option>
+                <option value="medium">medium · 1,5 ГБ: повільніша за turbo</option>
+                <option value="large-v3">large-v3 · 3 ГБ: потрібно 10 ГБ відеопам'яті</option>
+                <option value="base">base · 145 МБ: слабо для української</option>
+                <option value="tiny">tiny · 75 МБ: лише для перевірки</option>
               </select></label>
-            <label class="field"><span>Мова</span><input type="text" data-env="WHISPER_LANGUAGE" spellcheck="false" placeholder="uk"></label>
+            <label class="field"><span>Мова</span>
+              <select data-env="WHISPER_LANGUAGE">
+                <option value="uk">Українська (рекомендовано)</option>
+                <option value="en">Англійська</option>
+                <option value="auto">Визначати автоматично</option>
+              </select></label>
+          </div>
+          <div class="whisper-status" id="whisperStatus">
+            <span class="status busy" id="whisperGpu"></span>
+            <span class="status" id="whisperModelState"></span>
+            <button class="btn ghost small" id="whisperDownload" hidden><i class="fa-solid fa-download"></i>Завантажити</button>
+          </div>
+          <p class="hint" id="whisperHint"><i class="fa-solid fa-circle-info"></i>Модель завантажується сама під час першого запису. Кнопка «Завантажити» робить це заздалегідь, щоб перший запит не чекав.</p>
           </div>
         </div>
 

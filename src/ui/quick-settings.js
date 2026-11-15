@@ -77,7 +77,8 @@
     const speechState = sp.recording ? 'rec' : sp.available ? 'ok' : 'error';
     const speechText = sp.recording ? 'Слухаю' : sp.available ? 'Готово' : 'Недоступно';
     setDot($('speechChipDot'), speechState);
-    $('speechChipText').textContent = sp.provider === 'azure' ? 'Azure' : `Whisper · ${sp.whisperModel}`;
+    const whisperShown = sp.whisperModelInUse || (sp.whisperModel === 'auto' ? 'авто' : sp.whisperModel);
+    $('speechChipText').textContent = sp.provider === 'azure' ? 'Azure' : `Whisper · ${whisperShown}`;
     const listenText = { mic: 'Лише мікрофон', system: 'Лише системний звук', both: 'Мікрофон + системний звук' }[sp.listenMode] || '';
     const appText = sp.audioApp && sp.listenMode !== 'mic' ? ` (програма: ${sp.audioApp})` : '';
     $('speechChip').title = `Розпізнавання: ${speechText}\nСлухаю: ${listenText}${appText}`;

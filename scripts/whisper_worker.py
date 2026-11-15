@@ -6,9 +6,23 @@ import traceback
 import wave
 
 import numpy as np
+
+# JSON lines in and out are UTF-8. On Windows the pipes otherwise use the
+# console code page, which mangles Ukrainian text (prompt in, transcript out).
+sys.stdin.reconfigure(encoding='utf-8')
+sys.stdout.reconfigure(encoding='utf-8')
 import torch
 import whisper
 
+if torch.cuda.is_available():
+    # Fixed-shape Whisper kernels: let cuDNN pick the fastest algorithms once.
+    torch.backends.cudnn.benchmark = True
+
+
+# "auto" -> the best model this machine runs fast (see src/core/whisper-models.js)
+AUTO_GPU_MODEL = 'turbo'
+AUTO_CPU_MODEL = 'small'
+LANGUAGE_ALIASES = {'ua': 'uk', 'uk-ua': 'uk', 'ukr': 'uk', 'ukrainian': 'uk', 'detect': 'auto'}
 
 model = None
 model_name = None
@@ -34,11 +48,13 @@ def unload_model():
 
 def ensure_model(request):
     global model, model_name, model_dir, model_device
-    requested_name = request.get('model') or 'small'
     requested_dir = request.get('model_dir') or None
     requested_device = request.get('device') or 'auto'
     if requested_device == 'auto':
         requested_device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    requested_name = str(request.get('model') or 'auto').strip().lower()
+    if requested_name == 'auto':
+        requested_name = AUTO_GPU_MODEL if requested_device == 'cuda' else AUTO_CPU_MODEL
 
     if requested_device == 'cuda' and not torch.cuda.is_available():
         raise RuntimeError(
@@ -60,6 +76,11 @@ def ensure_model(request):
         model_name = requested_name
         model_dir = requested_dir
         model_device = requested_device
+        if requested_device == 'cuda':
+            # The first GPU pass compiles kernels and tunes cuDNN (~1.5 s).
+            # Pay it here, while the user is still speaking, not on phrase one.
+            model.transcribe(np.zeros(whisper.audio.SAMPLE_RATE, dtype=np.float32),
+                             language='en', fp16=True, temperature=0, verbose=None)
 
     return model, requested_device
 
@@ -99,8 +120,9 @@ def load_audio_input(audio_path):
 
 def transcribe(request):
     loaded_model, device = ensure_model(request)
-    language = request.get('language') or None
-    if language in ('auto', 'detect'):
+    language = str(request.get('language') or '').strip().lower() or None
+    language = LANGUAGE_ALIASES.get(language, language)
+    if language == 'auto':
         language = None
 
     result = loaded_model.transcribe(

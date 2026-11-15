@@ -393,6 +393,11 @@ const { EventEmitter } = require('events');
 const logger = require('../core/logger').createServiceLogger('SPEECH');
 const config = require('../core/config');
 const WhisperWorkerService = require('./whisper-worker.service');
+const whisperModels = require('../core/whisper-models');
+
+// Repo / app root: a relative WHISPER_COMMAND or WHISPER_PYTHON (".venv-whisper/...")
+// is meant relative to it, not to whatever folder the app was started from.
+const APP_ROOT = path.resolve(__dirname, '..', '..');
 const SystemAudioChannel = require('./system-audio-channel');
 
 let sdk = null;
@@ -454,6 +459,8 @@ class SpeechService extends EventEmitter {
     this.provider = provider;
 
     if (provider === 'azure') {
+      // Free the Whisper process (Python + torch, ~0.5 GB RAM) when Azure takes over.
+      this.whisperWorker.close();
       this._initializeAzureClient();
       return;
     }
@@ -533,6 +540,9 @@ class SpeechService extends EventEmitter {
 
       this.available = true;
       this._configureWhisperWorker();
+      // Start Python + torch now (~4 s) so the first recording only has to
+      // load the model; the model itself still loads on demand.
+      this.whisperWorker.start();
       logger.info('Local Whisper service initialized successfully', {
         command: [this.whisperCommand.command, ...this.whisperCommand.baseArgs].join(' '),
         model: this._getWhisperModel(),
@@ -1296,8 +1306,9 @@ class SpeechService extends EventEmitter {
     return 'whisper';
   }
 
+  /** Model setting as configured: a model name or "auto" (resolved by the worker). */
   _getWhisperModel() {
-    return this._getSetting('whisperModel') || process.env.WHISPER_MODEL || config.get('speech.whisper.model') || 'small';
+    return String(this._getSetting('whisperModel') || process.env.WHISPER_MODEL || config.get('speech.whisper.model') || whisperModels.DEFAULT_MODEL).trim().toLowerCase();
   }
 
   _getWhisperModelDir() {
@@ -1331,7 +1342,48 @@ class SpeechService extends EventEmitter {
   }
 
   _getWhisperLanguage() {
-    return this._getSetting('whisperLanguage') || process.env.WHISPER_LANGUAGE || config.get('speech.whisper.language') || 'uk';
+    return whisperModels.normalizeLanguage(this._getSetting('whisperLanguage') || process.env.WHISPER_LANGUAGE || config.get('speech.whisper.language') || 'uk');
+  }
+
+  /**
+   * Absolute path for a configured file. Relative values are tried against the
+   * app root first, then the current folder; the first that exists wins.
+   */
+  _resolveLocalPath(value) {
+    const normalized = path.normalize(value);
+    if (path.isAbsolute(normalized)) return normalized;
+    const candidates = [path.resolve(APP_ROOT, normalized), path.resolve(normalized)];
+    return candidates.find((candidate) => fs.existsSync(candidate)) || candidates[0];
+  }
+
+  /** The repo-local venv a developer setup creates (`.venv-whisper` next to package.json). */
+  _getAppRootWhisperCandidate() {
+    const binDir = process.platform === 'win32' ? 'Scripts' : 'bin';
+    const ext = process.platform === 'win32' ? '.exe' : '';
+    const python = path.join(APP_ROOT, '.venv-whisper', binDir, `python${ext}`);
+    return fs.existsSync(python) ? { command: python, baseArgs: ['-m', 'whisper'] } : null;
+  }
+
+  /**
+   * Real interpreter path behind a launcher on PATH (`py -3`, `python`), so the
+   * persistent worker can start even when Whisper was found that way. Without
+   * it every phrase spawned a fresh Whisper CLI: Python, torch and the model
+   * were loaded again each time (5-10 s per phrase).
+   */
+  _pythonExecutableOf(command, pyArgs = []) {
+    try {
+      const probe = spawnSync(command, [...pyArgs, '-c', 'import sys; print(sys.executable)'], {
+        encoding: 'utf8',
+        timeout: 8000,
+        windowsHide: true,
+        // Without it a Cyrillic path ("Документи") comes back in the console code page.
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+      });
+      const exe = String(probe.stdout || '').trim().split(/\r?\n/).pop();
+      return !probe.error && probe.status === 0 && exe && fs.existsSync(exe) ? exe : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   _getWhisperSegmentMs() {
@@ -1412,9 +1464,7 @@ class SpeechService extends EventEmitter {
   _getWhisperPythonPath() {
     const configuredPython = String(process.env.WHISPER_PYTHON || '').trim();
     if (configuredPython) {
-      const resolvedPython = path.isAbsolute(configuredPython)
-        ? path.normalize(configuredPython)
-        : path.resolve(configuredPython);
+      const resolvedPython = this._resolveLocalPath(configuredPython);
       if (fs.existsSync(resolvedPython)) {
         return resolvedPython;
       }
@@ -1426,22 +1476,38 @@ class SpeechService extends EventEmitter {
     }
 
     if (!this.whisperCommand) {
-      return null;
+      const local = this._getAppRootWhisperCandidate();
+      return local ? local.command : null;
     }
 
     const command = path.normalize(this.whisperCommand.command);
-    const moduleIndex = this.whisperCommand.baseArgs.indexOf('-m');
-    if (
-      moduleIndex !== -1 &&
-      this.whisperCommand.baseArgs[moduleIndex + 1] === 'whisper' &&
-      fs.existsSync(command)
-    ) {
+    const baseArgs = this.whisperCommand.baseArgs;
+    const moduleIndex = baseArgs.indexOf('-m');
+    const isModuleForm = moduleIndex !== -1 && baseArgs[moduleIndex + 1] === 'whisper';
+    if (isModuleForm && fs.existsSync(command)) {
       return command;
     }
 
     const pythonName = process.platform === 'win32' ? 'python.exe' : 'python';
     const siblingPython = path.join(path.dirname(command), pythonName);
-    return fs.existsSync(siblingPython) ? siblingPython : null;
+    if (path.dirname(command) !== '.' && fs.existsSync(siblingPython)) {
+      return siblingPython;
+    }
+
+    // A launcher on PATH: `py -3 -m whisper`, `python -m whisper`.
+    if (isModuleForm) {
+      return this._pythonExecutableOf(command, baseArgs.slice(0, moduleIndex));
+    }
+    // A bare `whisper` script on PATH: its interpreter sits next to it.
+    try {
+      const where = spawnSync(process.platform === 'win32' ? 'where' : 'which', [command], { encoding: 'utf8', windowsHide: true, timeout: 4000 });
+      const found = String(where.stdout || '').split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+      const sibling = found ? path.join(path.dirname(found), pythonName) : null;
+      if (sibling && fs.existsSync(sibling)) return sibling;
+    } catch (_) {
+      // fall through
+    }
+    return null;
   }
 
   _getWhisperWorkerScriptPath() {
@@ -1451,10 +1517,19 @@ class SpeechService extends EventEmitter {
       : sourcePath;
   }
 
+  /** Model the worker runs ("auto" resolved once the worker reports CUDA), or null if unknown yet. */
+  getWhisperModelInUse() {
+    const setting = this._getWhisperModel();
+    const info = this.whisperWorker.readyInfo;
+    if (info) return whisperModels.resolveModel(setting, Boolean(info.cuda_available) && this._getWhisperDevice() !== 'cpu');
+    return setting === 'auto' ? null : setting;
+  }
+
   _configureWhisperWorker() {
     const pythonPath = this._getWhisperPythonPath();
     const scriptPath = this._getWhisperWorkerScriptPath();
-    const idleUnloadMs = Math.max(10000, Number(process.env.WHISPER_GPU_IDLE_MS || 60000));
+    // Reloading turbo takes ~10 s, so keep the model for 10 minutes of silence.
+    const idleUnloadMs = Math.max(10000, Number(process.env.WHISPER_GPU_IDLE_MS || 600000));
     this.whisperWorker.configure({ pythonPath, scriptPath, idleUnloadMs });
 
     logger.info('Whisper worker configuration', {
@@ -1499,6 +1574,12 @@ class SpeechService extends EventEmitter {
     const userDataVenv = this._getUserDataWhisperCandidate();
     if (userDataVenv) {
       candidates.push({ ...userDataVenv, source: 'app userData venv' });
+    }
+
+    // Repo-local venv (running KnOwly from the source folder)
+    const appRootVenv = this._getAppRootWhisperCandidate();
+    if (appRootVenv) {
+      candidates.push({ ...appRootVenv, source: 'app folder venv' });
     }
 
     // Platform-aware fallback candidates (higher priority = tried first)
@@ -1617,7 +1698,9 @@ class SpeechService extends EventEmitter {
 
     const output = `${probe.stdout || ''}\n${probe.stderr || ''}`;
     const noModule = output.includes('No module named whisper');
-    const isHelpOutput = output.includes('usage:') || output.includes('whisper') || output.includes('options');
+    // Only real argparse help counts: an error such as "can't open file
+    // ...whisper-script.py" also contains the word "whisper".
+    const isHelpOutput = /usage:/i.test(output);
 
     if (!probe.error && probe.status === 0 && !noModule) {
       return candidate;
@@ -1659,7 +1742,8 @@ class SpeechService extends EventEmitter {
       source: 'configured (normalized)'
     });
 
-    const resolvedPath = path.resolve(normalizedCmd);
+    const looksLikePath = normalizedCmd.includes(path.sep) || normalizedCmd.includes('/');
+    const resolvedPath = looksLikePath ? this._resolveLocalPath(normalizedCmd) : path.resolve(normalizedCmd);
     if (resolvedPath !== normalizedCmd) {
       candidates.push({
         command: resolvedPath,
@@ -1679,12 +1763,15 @@ class SpeechService extends EventEmitter {
         }
       }
       // Some Windows venvs create whisper-script.py alongside whisper.exe
-      const scriptPath = base + '-script.py';
-      candidates.push({ command: 'python', baseArgs: [scriptPath, ...parsed.baseArgs], source: 'configured (script.py)' });
-      // Try using the venv's own python with -m whisper
-      const venvPython = path.join(path.dirname(base), 'python.exe');
-      if (fs.existsSync(venvPython)) {
-        candidates.push({ command: venvPython, baseArgs: ['-m', 'whisper', ...parsed.baseArgs], source: 'configured (venv python -m whisper)' });
+      const scriptPath = (looksLikePath ? resolvedPath : base).replace(/\.exe$/i, '') + '-script.py';
+      if (fs.existsSync(scriptPath)) {
+        candidates.push({ command: 'python', baseArgs: [scriptPath, ...parsed.baseArgs], source: 'configured (script.py)' });
+      }
+      // The venv's own python with -m whisper goes first: it is confirmed
+      // without importing torch, and the persistent worker can use it directly.
+      const venvPython = path.join(path.dirname(looksLikePath ? resolvedPath : base), 'python.exe');
+      if (looksLikePath && fs.existsSync(venvPython)) {
+        candidates.unshift({ command: venvPython, baseArgs: ['-m', 'whisper', ...parsed.baseArgs], source: 'configured (venv python -m whisper)' });
       }
     } else {
       // On Unix, try the directory's python3 with -m whisper if the configured path looks like a venv entry point
@@ -1994,7 +2081,8 @@ class SpeechService extends EventEmitter {
     const args = [
       ...this.whisperCommand.baseArgs,
       audioFilePath,
-      '--model', this._getWhisperModel(),
+      // The CLI runs on the CPU (fp16 off), so "auto" means the CPU pick.
+      '--model', whisperModels.resolveModel(this._getWhisperModel(), false),
       '--task', 'transcribe',
       '--output_format', 'txt',
       '--output_dir', outputDir,

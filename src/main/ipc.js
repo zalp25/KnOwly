@@ -146,7 +146,7 @@ function registerIpc(ctrl) {
     .install({ onProgress: (line) => safeSend(event.sender, 'install-progress', line) })
     .catch((error) => ({ ok: false, command: null, message: error.message, logs: '' })));
   handle('download-whisper-model', (event, modelName) => {
-    const model = typeof modelName === 'string' && /^[\w.-]{1,40}$/.test(modelName) ? modelName : 'small';
+    const model = typeof modelName === 'string' && /^[\w.-]{1,40}$/.test(modelName) ? modelName : 'auto';
     return ctrl.whisperInstaller()
       .downloadModel(model, { onProgress: (line) => safeSend(event.sender, 'install-progress', line) })
       .catch((error) => ({ ok: false, message: error.message, path: null }));

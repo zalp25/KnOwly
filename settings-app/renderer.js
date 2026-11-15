@@ -94,8 +94,9 @@
       OPENAI_BASE_URL: pick('OPENAI_BASE_URL', presets().OpenAI.url),
       OPENAI_MODEL: pick('OPENAI_MODEL', 'gpt-4o-mini'),
       SPEECH_PROVIDER: pick('SPEECH_PROVIDER', env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION ? 'azure' : 'whisper', ['azure', 'whisper']),
-      WHISPER_MODEL: pick('WHISPER_MODEL', state.defaults.whisperModel || 'small'),
-      WHISPER_LANGUAGE: pick('WHISPER_LANGUAGE', state.defaults.whisperLanguage || 'uk'),
+      WHISPER_MODEL: pick('WHISPER_MODEL', state.defaults.whisperModel || 'auto').toLowerCase(),
+      // "ua" is a country code; Whisper's code for Ukrainian is "uk"
+      WHISPER_LANGUAGE: ({ ua: 'uk', 'uk-ua': 'uk', detect: 'auto' })[pick('WHISPER_LANGUAGE', 'uk').toLowerCase()] || pick('WHISPER_LANGUAGE', 'uk').toLowerCase(),
       SYSTEM_AUDIO_MODE: pick('SYSTEM_AUDIO_MODE', legacySystem ? 'both' : 'mic', ['mic', 'system', 'both']),
       WHISPER_CAPTURE_MODE: pick('WHISPER_CAPTURE_MODE', 'vad', ['vad', 'manual']),
       WHISPER_RESPONSE_TARGET: pick('WHISPER_RESPONSE_TARGET', 'both', ['chat', 'overlay', 'both']),
@@ -194,6 +195,7 @@
     Object.entries(sub).forEach(([p, text]) => { const n = $(`#sub-${p}`); if (n) n.textContent = text; });
 
     $('#whisperFields').style.display = current.SPEECH_PROVIDER === 'whisper' ? '' : 'none';
+    renderWhisper();
     $('#appRow').style.display = current.SYSTEM_AUDIO_MODE === 'mic' || data.platform !== 'win32' ? 'none' : '';
     $('#pauseValue').textContent = `${(Number(current.VOICE_PAUSE_MS) / 1000).toFixed(1)} с`;
     const opacity = Number(current.UI_OPACITY);
@@ -223,6 +225,73 @@
     document.documentElement.style.setProperty('--accent-2', accent.colors[1]);
 
     renderFavCount();
+  }
+
+  // ── Whisper: GPU and model status ──────────────────────────────────
+
+  let whisper = null;            // whisper:status result
+  let whisperDownloading = null; // { model, pct }
+
+  function selectedWhisperModel() {
+    const setting = current.WHISPER_MODEL || 'auto';
+    return { setting, model: setting === 'auto' ? (whisper ? whisper.auto : null) : setting };
+  }
+
+  function renderWhisper() {
+    const gpuNode = $('#whisperGpu');
+    const stateNode = $('#whisperModelState');
+    const button = $('#whisperDownload');
+    if (!gpuNode) return;
+    button.hidden = true;
+    stateNode.className = 'status';
+    stateNode.textContent = '';
+    if (!whisper) { setStatus(gpuNode, 'busy', 'Перевірка відеокарти…'); return; }
+    if (!whisper.python) { setStatus(gpuNode, 'warn', 'Whisper не встановлено'); return; }
+
+    const gpu = (whisper.gpu || '').replace(/^NVIDIA\s+(GeForce\s+)?/i, '');
+    if (whisper.cuda) setStatus(gpuNode, 'ok', `${gpu} · працює на відеокарті`);
+    else if (whisper.gpu) setStatus(gpuNode, 'warn', `${gpu}: без CUDA, працює на процесорі`, 'Встановіть PyTorch з CUDA у .venv-whisper, щоб Whisper працював на відеокарті');
+    else setStatus(gpuNode, 'warn', 'Немає відеокарти NVIDIA: працює на процесорі');
+
+    const { setting, model } = selectedWhisperModel();
+    const info = whisper.models.find((m) => m.id === model);
+    if (!info) return;
+    const label = setting === 'auto' ? `Авто → ${model}` : model;
+    const size = info.sizeMb >= 1000 ? `${(info.sizeMb / 1024).toFixed(1).replace('.', ',')} ГБ` : `${info.sizeMb} МБ`;
+    if (whisperDownloading && whisperDownloading.model === model) {
+      setStatus(stateNode, 'busy', `${label}: завантаження ${whisperDownloading.pct || 0}%`);
+    } else if (whisper.downloaded.includes(model)) {
+      setStatus(stateNode, 'ok', `${label}: завантажено`);
+    } else {
+      setStatus(stateNode, 'warn', `${label}: ще не завантажено (${size})`);
+      button.hidden = Boolean(whisperDownloading);
+    }
+    if (model === 'large-v3' && whisper.vramGb && whisper.vramGb < 10) {
+      setStatus(stateNode, 'warn', `large-v3 не влізе в ${whisper.vramGb} ГБ відеопам'яті: краще turbo`);
+    }
+  }
+
+  async function loadWhisperStatus() {
+    try { whisper = await window.knowly.whisperStatus(); } catch (_) { whisper = null; }
+    renderWhisper();
+  }
+
+  function bindWhisper() {
+    window.knowly.onWhisperProgress((info) => {
+      whisperDownloading = info;
+      renderWhisper();
+    });
+    $('#whisperDownload').addEventListener('click', async () => {
+      const { model } = selectedWhisperModel();
+      if (!model) return;
+      whisperDownloading = { model, pct: 0 };
+      renderWhisper();
+      const result = await window.knowly.whisperDownload(model);
+      whisperDownloading = null;
+      if (result.ok) toast(`Модель ${result.model} завантажено`);
+      else toast(`Не вдалося завантажити: ${result.message}`, 'bad');
+      await loadWhisperStatus();
+    });
   }
 
   function buildPayload() {
@@ -966,6 +1035,7 @@
     current = { ...original };
     bindForm();
     bindActions();
+    bindWhisper();
     fillForm();
     renderShortcuts();
     renderBar();
@@ -984,6 +1054,7 @@
     renderCatalog();
     ['gemini', 'anthropic', 'openai'].forEach((p) => loadCatalog(p));
     if (data.startPage) goPage(data.startPage);
+    loadWhisperStatus(); // torch check takes a few seconds; the page does not wait
   }
 
   init().catch((error) => toast(`Помилка завантаження: ${error.message}`, 'bad'));

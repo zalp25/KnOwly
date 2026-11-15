@@ -23,6 +23,7 @@ const path = require('path');
 
 const PROBE_TIMEOUT_MS = 30000; // first `import whisper` (torch) is slow on a cold cache
 const INSTALL_TIMEOUT_MS = 300000; // pip downloads can be slow on cold cache
+const TORCH_INSTALL_TIMEOUT_MS = 1800000; // the CUDA build of torch is ~3 GB
 
 /**
  * Run a command, streaming stdout/stderr lines to `onProgress` as they
@@ -307,6 +308,22 @@ class WhisperInstaller {
       return { ok: false, command: null, message: msg, logs: msg };
     }
 
+    // Step 3a: with an NVIDIA GPU, a CUDA build of PyTorch first. Plain
+    // `pip install openai-whisper` pulls the CPU-only torch on Windows, and
+    // Whisper then runs on the CPU several times slower than it could.
+    const cudaIndex = this._detectCudaTorchIndex();
+    if (cudaIndex) {
+      log(`→ NVIDIA GPU found: installing PyTorch with CUDA (${cudaIndex}, ~3 GB)…`);
+      const torchResult = await this.runExec(vp.python, [
+        '-m', 'pip', 'install', '--upgrade', 'torch',
+        '--index-url', `https://download.pytorch.org/whl/${cudaIndex}`,
+        '--extra-index-url', 'https://pypi.org/simple',
+      ], { timeout: TORCH_INSTALL_TIMEOUT_MS, onProgress: log });
+      log(torchResult.ok
+        ? '✓ PyTorch with CUDA installed'
+        : '! PyTorch with CUDA failed to install; Whisper will run on the CPU');
+    }
+
     // Step 3: pip install into the venv
     log(`→ Installing openai-whisper into venv (this can take a few minutes)…`);
     const pipResult = await this.runExec(vp.python, ['-m', 'pip', 'install', '--upgrade', 'openai-whisper'], {
@@ -362,6 +379,27 @@ class WhisperInstaller {
       logs: pipResult.stdout,
       ffmpegDetected: ffmpeg.found,
     };
+  }
+
+  /**
+   * PyTorch wheel index matching the NVIDIA driver ("cu132", "cu130", "cu126"),
+   * or null without an NVIDIA GPU. Windows and Linux only: macOS has no CUDA.
+   */
+  _detectCudaTorchIndex() {
+    if (this.platform !== 'win32' && this.platform !== 'linux') return null;
+    try {
+      const { spawnSync } = require('child_process');
+      const r = spawnSync('nvidia-smi', [], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
+      if (r.error || r.status !== 0) return null;
+      const m = String(r.stdout || '').match(/CUDA (?:UMD )?Version:\s*(\d+)\.(\d+)/);
+      if (!m) return 'cu126';
+      const version = Number(m[1]) + Number(m[2]) / 100;
+      if (version >= 13.02) return 'cu132';
+      if (version >= 13) return 'cu130';
+      return 'cu126';
+    } catch (_) {
+      return null;
+    }
   }
 
   /**
@@ -534,10 +572,17 @@ class WhisperInstaller {
     const downloadRoot = this.modelDir;
     try { fs.mkdirSync(downloadRoot, { recursive: true }); } catch (_) { /* best effort */ }
     log(`→ Downloading ${modelName} weights to ${downloadRoot} (this may take a minute)…`);
-    const loadResult = await this.runExec(pythonCmd, [
-      '-c',
-      `import whisper; whisper.load_model(${JSON.stringify(modelName)}, download_root=${JSON.stringify(downloadRoot)}); print('model_loaded')`
-    ], {
+    // Download only (no load into RAM/VRAM). "auto" resolves like the worker.
+    const script = [
+      'import sys, whisper',
+      `name = ${JSON.stringify(modelName)}`,
+      "if name == 'auto':",
+      '    import torch',
+      "    name = 'turbo' if torch.cuda.is_available() else 'small'",
+      `whisper._download(whisper._MODELS[name], ${JSON.stringify(downloadRoot)}, False)`,
+      "print('model_loaded', name)",
+    ].join('\n');
+    const loadResult = await this.runExec(pythonCmd, ['-c', script], {
       timeout: 600000,
       onProgress: log,
     });
@@ -546,8 +591,9 @@ class WhisperInstaller {
       return { ok: false, message: loadResult.stderr || loadResult.error };
     }
 
-    const modelPath = this._getModelPath(modelName);
-    log(`✓ Model ${modelName} ready at ${modelPath}`);
+    const resolvedName = (String(loadResult.stdout || '').match(/model_loaded (\S+)/) || [])[1] || modelName;
+    const modelPath = this._getModelPath(resolvedName === 'turbo' ? 'large-v3-turbo' : resolvedName);
+    log(`✓ Model ${resolvedName} ready at ${modelPath}`);
     return { ok: true, message: `Model ${modelName} downloaded successfully`, path: modelPath };
   }
 

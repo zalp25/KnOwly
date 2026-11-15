@@ -404,6 +404,91 @@ ipcMain.handle('open:url', (_e, url) => {
   return shell.openExternal(url).then(() => ({ ok: true }));
 });
 
+// ── Whisper: GPU, downloaded models, download on demand ──────────────────
+
+const whisperModels = require('../src/core/whisper-models');
+const { execFile, spawn } = require('child_process');
+
+/** Python of the Whisper venv KnOwly uses (same order as the speech service). */
+function findWhisperPython() {
+  const env = readEnvFile(ENV_PATH);
+  const exe = process.platform === 'win32' ? path.join('Scripts', 'python.exe') : path.join('bin', 'python');
+  const local = (value) => (path.isAbsolute(value) ? value : path.resolve(PROJECT_DIR, value));
+  const candidates = [];
+  if (env.WHISPER_PYTHON) candidates.push(local(env.WHISPER_PYTHON));
+  candidates.push(path.join(MAIN_USER_DATA, '.venv-whisper', exe), path.join(PROJECT_DIR, '.venv-whisper', exe));
+  const command = String(env.WHISPER_COMMAND || '').replace(/"/g, '').trim().split(/\s+-m\s+/)[0];
+  if (command && /[\/]/.test(command)) {
+    const resolved = local(command);
+    candidates.push(/python(\.exe)?$/i.test(resolved) ? resolved : path.join(path.dirname(resolved), path.basename(exe)));
+  }
+  return candidates.find((candidate) => fs.existsSync(candidate)) || null;
+}
+
+function whisperModelDir() {
+  const configured = readEnvFile(ENV_PATH).WHISPER_MODEL_DIR || '';
+  return configured && path.isAbsolute(configured) ? configured : path.join(MAIN_USER_DATA, '.whisper-models');
+}
+
+const run = (cmd, args, timeout) => new Promise((resolve) => {
+  execFile(cmd, args, { timeout, windowsHide: true, encoding: 'utf8' }, (error, stdout) => resolve(error ? null : String(stdout || '').trim()));
+});
+
+let cudaCache = null; // torch import takes seconds; the answer does not change while open
+ipcMain.handle('whisper:status', async () => {
+  const python = findWhisperPython();
+  const modelDir = whisperModelDir();
+  const gpuOut = await run('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'], 8000);
+  const [gpuName, vram] = gpuOut ? gpuOut.split(/\r?\n/)[0].split(',').map((x) => x.trim()) : [];
+  if (python && cudaCache === null) {
+    const out = await run(python, ['-c', 'import torch; print(torch.cuda.is_available())'], 60000);
+    cudaCache = out === null ? null : /True$/.test(out);
+  }
+  const downloaded = whisperModels.MODELS
+    .filter((m) => fs.existsSync(path.join(modelDir, m.file)))
+    .map((m) => m.id);
+  return {
+    python: Boolean(python),
+    gpu: gpuName || null,
+    vramGb: vram ? Math.round(Number(vram) / 1024) : null,
+    cuda: cudaCache === true,
+    auto: whisperModels.resolveModel('auto', cudaCache === true),
+    downloaded,
+    modelDir,
+    models: whisperModels.MODELS
+  };
+});
+
+let downloadChild = null;
+ipcMain.handle('whisper:download', (event, name) => new Promise((resolve) => {
+  const python = findWhisperPython();
+  if (!python) return resolve({ ok: false, message: 'Whisper не встановлено' });
+  const model = whisperModels.resolveModel(name, cudaCache === true);
+  if (!whisperModels.modelInfo(model)) return resolve({ ok: false, message: `Невідома модель ${model}` });
+  if (downloadChild) return resolve({ ok: false, message: 'Вже завантажується' });
+  const modelDir = whisperModelDir();
+  fs.mkdirSync(modelDir, { recursive: true });
+  const script = `import whisper; whisper._download(whisper._MODELS[${JSON.stringify(model)}], ${JSON.stringify(modelDir)}, False)`;
+  downloadChild = spawn(python, ['-c', script], { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+  let tail = '';
+  let last = -1;
+  downloadChild.stderr.on('data', (chunk) => {
+    tail = (tail + chunk.toString()).slice(-2000);
+    const hits = tail.match(/(\d{1,3})%\|/g);
+    const pct = hits ? parseInt(hits[hits.length - 1], 10) : null;
+    if (pct !== null && pct !== last && !event.sender.isDestroyed()) {
+      last = pct;
+      event.sender.send('whisper:progress', { model, pct });
+    }
+  });
+  downloadChild.on('close', (code) => {
+    downloadChild = null;
+    resolve(code === 0 ? { ok: true, model } : { ok: false, message: (tail.split(/\r?\n/).filter(Boolean).pop() || `код ${code}`).slice(0, 200) });
+  });
+  downloadChild.on('error', (error) => { downloadChild = null; resolve({ ok: false, message: error.message }); });
+}));
+app.on('before-quit', () => { if (downloadChild) downloadChild.kill(); });
+
 // ── Window ────────────────────────────────────────────────────────────────
 
 function createWindow() {
@@ -458,6 +543,11 @@ function createWindow() {
         win.focus();
         await wait(2500); // let the model list load
         fs.mkdirSync(captureDir, { recursive: true });
+        // Optional page script before capturing (e.g. switch to Whisper to show its block)
+        if (process.env.KNOWLY_SETTINGS_CAPTURE_EVAL) {
+          await win.webContents.executeJavaScript(process.env.KNOWLY_SETTINGS_CAPTURE_EVAL);
+          await wait(Number(process.env.KNOWLY_SETTINGS_CAPTURE_WAIT || 0));
+        }
         const pages = (process.env.KNOWLY_SETTINGS_CAPTURE_PAGES || 'connections,model,answers,speech,requests,appearance,bar,shortcuts,knowledge,about').split(',');
         for (const page of pages) {
           await win.webContents.executeJavaScript(`document.querySelector('[data-page="${page}"]').click()`);

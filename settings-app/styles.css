@@ -761,3 +761,8 @@ input[type="text"], input[type="password"], select, textarea { background: rgba(
 ::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 
 @media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+
+/* ── Whisper status ── */
+.whisper-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.whisper-status .status { white-space: normal; }
+.whisper-status [hidden] { display: none; }

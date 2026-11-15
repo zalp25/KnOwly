@@ -54,7 +54,7 @@ class ConfigManager {
           outputFormat: 'detailed'
         },
         whisper: {
-          model: 'small',
+          model: 'auto', // turbo with an NVIDIA GPU, small on the CPU (src/core/whisper-models.js)
           // Ukrainian-first. A fixed language is far more accurate than
           // 'auto' for uk: auto-detect often mislabels Ukrainian as Russian.
           language: 'uk',
