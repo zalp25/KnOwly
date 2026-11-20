@@ -1,6 +1,5 @@
 const https = require('https');
 const net = require('net');
-const { GoogleGenAI } = require('@google/genai');
 const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
 const { promptLoader, PromptLoader } = require('../core/prompt-loader');
@@ -26,13 +25,14 @@ class PartialStreamError extends Error {
 
 class LLMService {
   constructor() {
-    this.client = null;
+    this._client = null;
+    this._apiKey = null;
     this.model = null;
     this.isInitialized = false;
     this.requestCount = 0;
     this.errorCount = 0;
     
-    this.initializeClient();
+    require('../main/startup-trace').span('llm initializeClient', () => this.initializeClient());
   }
 
   initializeClient() {
@@ -47,7 +47,9 @@ class LLMService {
     }
 
     try {
-      this.client = new GoogleGenAI({ apiKey });
+      // The Gemini SDK itself loads on first use (see the client getter).
+      this._client = null;
+      this._apiKey = apiKey;
       
       // GEMINI_MODEL in .env overrides the default from config.js
       this.model = this.getPrimaryModel();
@@ -61,6 +63,19 @@ class LLMService {
         error: error.message 
       });
     }
+  }
+
+  /**
+   * The Gemini client, created on first use. @google/genai is a large bundle
+   * (0.15-0.25 s warm, ~3.4 s with a cold disk cache) and most sessions with
+   * another provider never need it.
+   */
+  get client() {
+    if (!this._client && this._apiKey) {
+      const { GoogleGenAI } = require('@google/genai');
+      this._client = new GoogleGenAI({ apiKey: this._apiKey });
+    }
+    return this._client;
   }
 
   getGenerationConfig(overrides = {}) {
@@ -1058,7 +1073,7 @@ class LLMService {
 
     logger.debug('Executing Gemini request', {
       hasModel: !!this.model,
-      hasClient: !!this.client,
+      hasClient: !!(this._client || this._apiKey),
       requestKeys: Object.keys(geminiRequest),
       timeout,
       maxRetries,

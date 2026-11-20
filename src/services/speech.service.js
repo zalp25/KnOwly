@@ -400,19 +400,64 @@ const whisperModels = require('../core/whisper-models');
 const APP_ROOT = path.resolve(__dirname, '..', '..');
 const SystemAudioChannel = require('./system-audio-channel');
 
+const { loadAzureSpeechSdk } = require('./azure-sdk');
+
+// Both are loaded on first use, not at startup: the Azure SDK only when Azure
+// is the provider, the recorder only when the native mic path records.
 let sdk = null;
-try {
-  sdk = require('microsoft-cognitiveservices-speech-sdk');
-} catch (error) {
-  logger.warn('Azure Speech SDK unavailable', { error: error.message });
+let recorder;
+function loadRecorder() {
+  if (recorder === undefined) {
+    try {
+      recorder = require('node-record-lpcm16');
+    } catch (error) {
+      recorder = null;
+      logger.warn('Local audio recorder dependency unavailable', { error: error.message });
+    }
+  }
+  return recorder;
 }
 
-let recorder = null;
-try {
-  recorder = require('node-record-lpcm16');
-} catch (error) {
-  logger.warn('Local audio recorder dependency unavailable', { error: error.message });
+/**
+ * spawnSync's result shape ({ status, stdout, stderr, error }) without
+ * blocking the main process: the Whisper probes start Python, which takes
+ * 0.2 s warm and seconds with a cold disk cache.
+ */
+function runProbe(command, args, { timeout = 8000, env } = {}) {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      // No shell: see _probeWhisperModuleFast.
+      child = spawn(command, args, { windowsHide: true, ...(env && { env }) });
+    } catch (error) {
+      resolve({ status: null, stdout: '', stderr: '', error });
+      return;
+    }
+    let stdout = '';
+    let stderr = '';
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve({ stdout, stderr, ...result });
+    };
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch (_) { /* already gone */ }
+      finish({ status: null, error: new Error(`Probe timed out after ${timeout} ms`) });
+    }, timeout);
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('error', (error) => finish({ status: null, error }));
+    child.on('close', (status) => finish({ status, error: null }));
+  });
 }
+
+// The persistent Whisper worker (Python + torch) starts this long after the
+// client is ready, so it does not compete with the windows for the disk.
+const WORKER_START_DELAY_MS = 2000;
 
 class SpeechService extends EventEmitter {
   constructor() {
@@ -444,11 +489,22 @@ class SpeechService extends EventEmitter {
     // Desktop/system sound ("the other person"). Must exist before
     // initializeClient(), which calls _cleanup().
     this.systemChannel = new SystemAudioChannel(this);
-
-    this.initializeClient();
+    // Bumped by every initializeClient(): a slower, older Whisper probe must
+    // not overwrite the result of a newer one.
+    this._initGeneration = 0;
+    this._workerStartTimer = null;
+    this._whisperInit = null;
+    // initializeClient() is not called here: the app controller calls it
+    // once the bar is on screen (it probes Python for Whisper).
   }
 
   initializeClient() {
+    this._initGeneration += 1;
+    this._whisperInit = null;
+    if (this._workerStartTimer) {
+      clearTimeout(this._workerStartTimer);
+      this._workerStartTimer = null;
+    }
     this._cleanup();
     this.provider = 'disabled';
     this.available = false;
@@ -477,11 +533,12 @@ class SpeechService extends EventEmitter {
 
   _initializeAzureClient() {
     try {
+      sdk = loadAzureSpeechSdk();
       if (!sdk) {
         throw new Error('Azure Speech SDK dependency is not installed');
       }
 
-      if (!recorder || typeof recorder.record !== 'function') {
+      if (!loadRecorder() || typeof recorder.record !== 'function') {
         throw new Error('Local microphone recorder dependency is not installed');
       }
 
@@ -528,35 +585,56 @@ class SpeechService extends EventEmitter {
     }
   }
 
+  /**
+   * Whisper setup runs asynchronously: the mic becomes available (status
+   * event → 'speech-availability' broadcast) once the probe succeeds.
+   */
   _initializeWhisperClient() {
-    try {
-      this.whisperCommand = this._resolveWhisperCommand();
-      if (!this.whisperCommand) {
-        const reason = 'Local Whisper unavailable. Install the Whisper CLI or set WHISPER_COMMAND.';
-        logger.warn(reason);
-        this.emit('status', reason);
-        return;
-      }
+    const generation = this._initGeneration;
+    const stale = () => generation !== this._initGeneration;
+    this._whisperInit = (async () => {
+      try {
+        const command = await this._resolveWhisperCommand();
+        if (stale()) return;
+        this.whisperCommand = command;
+        if (!command) {
+          const reason = 'Local Whisper unavailable. Install the Whisper CLI or set WHISPER_COMMAND.';
+          logger.warn(reason);
+          this.emit('status', reason);
+          return;
+        }
 
-      this.available = true;
-      this._configureWhisperWorker();
-      // Start Python + torch now (~4 s) so the first recording only has to
-      // load the model; the model itself still loads on demand.
-      this.whisperWorker.start();
-      logger.info('Local Whisper service initialized successfully', {
-        command: [this.whisperCommand.command, ...this.whisperCommand.baseArgs].join(' '),
-        model: this._getWhisperModel(),
-        language: this._getWhisperLanguage()
-      });
-      this.emit('status', 'Local Whisper ready');
-    } catch (error) {
-      logger.error('Failed to initialize local Whisper client', {
-        error: error.message,
-        stack: error.stack
-      });
-      this.available = false;
-      this.emit('status', 'Local Whisper unavailable');
-    }
+        await this._configureWhisperWorker();
+        if (stale()) return;
+        this.available = true;
+        // Start Python + torch shortly (~4 s) so the first recording only has
+        // to load the model; the model itself still loads on demand.
+        this._workerStartTimer = setTimeout(() => {
+          this._workerStartTimer = null;
+          if (!stale() && this.provider === 'whisper') this.whisperWorker.start();
+        }, WORKER_START_DELAY_MS);
+        if (this._workerStartTimer.unref) this._workerStartTimer.unref();
+        logger.info('Local Whisper service initialized successfully', {
+          command: [command.command, ...command.baseArgs].join(' '),
+          model: this._getWhisperModel(),
+          language: this._getWhisperLanguage()
+        });
+        this.emit('status', 'Local Whisper ready');
+      } catch (error) {
+        if (stale()) return;
+        logger.error('Failed to initialize local Whisper client', {
+          error: error.message,
+          stack: error.stack
+        });
+        this.available = false;
+        this.emit('status', 'Local Whisper unavailable');
+      }
+    })();
+  }
+
+  /** Resolves once a pending Whisper setup has finished (immediately otherwise). */
+  whenReady() {
+    return this._whisperInit || Promise.resolve();
   }
 
   startRecording() {
@@ -1382,12 +1460,10 @@ class SpeechService extends EventEmitter {
    * it every phrase spawned a fresh Whisper CLI: Python, torch and the model
    * were loaded again each time (5-10 s per phrase).
    */
-  _pythonExecutableOf(command, pyArgs = []) {
+  async _pythonExecutableOf(command, pyArgs = []) {
     try {
-      const probe = spawnSync(command, [...pyArgs, '-c', 'import sys; print(sys.executable)'], {
-        encoding: 'utf8',
+      const probe = await runProbe(command, [...pyArgs, '-c', 'import sys; print(sys.executable)'], {
         timeout: 8000,
-        windowsHide: true,
         // Without it a Cyrillic path ("Документи") comes back in the console code page.
         env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
       });
@@ -1473,7 +1549,7 @@ class SpeechService extends EventEmitter {
     return String(process.env.WHISPER_DEVICE || 'auto').trim().toLowerCase();
   }
 
-  _getWhisperPythonPath() {
+  async _getWhisperPythonPath() {
     const configuredPython = String(process.env.WHISPER_PYTHON || '').trim();
     if (configuredPython) {
       const resolvedPython = this._resolveLocalPath(configuredPython);
@@ -1512,7 +1588,7 @@ class SpeechService extends EventEmitter {
     }
     // A bare `whisper` script on PATH: its interpreter sits next to it.
     try {
-      const where = spawnSync(process.platform === 'win32' ? 'where' : 'which', [command], { encoding: 'utf8', windowsHide: true, timeout: 4000 });
+      const where = await runProbe(process.platform === 'win32' ? 'where' : 'which', [command], { timeout: 4000 });
       const found = String(where.stdout || '').split(/\r?\n/).map((l) => l.trim()).find(Boolean);
       const sibling = found ? path.join(path.dirname(found), pythonName) : null;
       if (sibling && fs.existsSync(sibling)) return sibling;
@@ -1546,8 +1622,8 @@ class SpeechService extends EventEmitter {
     return !onGpu && cudaOk ? `${model} · ЦП` : model;
   }
 
-  _configureWhisperWorker() {
-    const pythonPath = this._getWhisperPythonPath();
+  async _configureWhisperWorker() {
+    const pythonPath = await this._getWhisperPythonPath();
     const scriptPath = this._getWhisperWorkerScriptPath();
     // Reloading turbo takes ~10 s, so keep the model for 10 minutes of silence.
     const idleUnloadMs = Math.max(10000, Number(process.env.WHISPER_GPU_IDLE_MS || 600000));
@@ -1584,7 +1660,7 @@ class SpeechService extends EventEmitter {
     return null;
   }
 
-  _resolveWhisperCommand() {
+  async _resolveWhisperCommand() {
     const configured = this._getSetting('whisperCommand') || process.env.WHISPER_COMMAND;
     const candidates = [];
 
@@ -1618,7 +1694,7 @@ class SpeechService extends EventEmitter {
         continue;
       }
 
-      const resolved = this._probeWhisperCandidate(candidate);
+      const resolved = await this._probeWhisperCandidate(candidate);
       if (resolved) {
         logger.info('Whisper command resolved', {
           command: resolved.command,
@@ -1641,7 +1717,7 @@ class SpeechService extends EventEmitter {
    * confirms the module is installed without importing it, returning in well
    * under a second. Returns the candidate on success, else null.
    */
-  _probeWhisperModuleFast(candidate) {
+  async _probeWhisperModuleFast(candidate) {
     const mIdx = candidate.baseArgs.indexOf('-m');
     if (mIdx === -1 || candidate.baseArgs[mIdx + 1] !== 'whisper') {
       return null; // not a `-m whisper` form (e.g. a whisper binary)
@@ -1654,11 +1730,7 @@ class SpeechService extends EventEmitter {
       //   C:\Users\CANDAN SINGH\...\python.exe
       // would be split at the space and the probe would wrongly fail —
       // hiding the mic for any user whose profile name contains a space.
-      const probe = spawnSync(candidate.command, [...pyArgs, '-c', script], {
-        encoding: 'utf8',
-        timeout: 8000,
-        windowsHide: true,
-      });
+      const probe = await runProbe(candidate.command, [...pyArgs, '-c', script], { timeout: 8000 });
       if (!probe.error && probe.status === 0) {
         return candidate;
       }
@@ -1672,7 +1744,7 @@ class SpeechService extends EventEmitter {
    * Probe a single candidate: exists check → fast module check → spawn --help.
    * Returns the working candidate object, or null on failure.
    */
-  _probeWhisperCandidate(candidate) {
+  async _probeWhisperCandidate(candidate) {
     const cmd = candidate.command;
     const args = [...candidate.baseArgs, '--help'];
 
@@ -1694,7 +1766,7 @@ class SpeechService extends EventEmitter {
     }
 
     // Cheap torch-free check first so the mic appears on the first run.
-    const fast = this._probeWhisperModuleFast(candidate);
+    const fast = await this._probeWhisperModuleFast(candidate);
     if (fast) {
       logger.debug('Whisper module confirmed via find_spec', { command: cmd });
       return fast;
@@ -1702,14 +1774,10 @@ class SpeechService extends EventEmitter {
 
     let probe;
     try {
-      probe = spawnSync(cmd, args, {
-        encoding: 'utf8',
-        // First `import whisper` (torch/numba) can be slow on a cold cache.
-        timeout: 30000,
-        windowsHide: true,
-        // No shell — see _probeWhisperModuleFast: shell:true on Windows splits
-        // spaced paths (e.g. "C:\Users\CANDAN SINGH\...") and breaks the probe.
-      });
+      // First `import whisper` (torch/numba) can be slow on a cold cache.
+      // No shell — see _probeWhisperModuleFast: shell:true on Windows splits
+      // spaced paths (e.g. "C:\Users\CANDAN SINGH\...") and breaks the probe.
+      probe = await runProbe(cmd, args, { timeout: 30000 });
     } catch (spawnErr) {
       logger.debug('Whisper probe spawn error', {
         command: cmd,
@@ -1830,7 +1898,7 @@ class SpeechService extends EventEmitter {
   }
 
   _startMicrophoneCapture() {
-    if (!recorder || typeof recorder.record !== 'function') {
+    if (!loadRecorder() || typeof recorder.record !== 'function') {
       this.emit('error', 'Local microphone capture dependency is missing. Run npm install to restore speech recording support.');
       return;
     }

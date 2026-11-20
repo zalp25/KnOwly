@@ -4,6 +4,6 @@
   "version": "0.2.0-alpha.10",
   "private": true,
   "description": "KnOwly Settings — standalone settings app for KnOwly",
-  "author": "Oleksandr Kyrychenko & Claude Code",
+  "author": "Oleksandr Kyrychenko",
   "main": "main.js"
 }

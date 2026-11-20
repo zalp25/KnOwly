@@ -102,12 +102,11 @@ function registerIpc(ctrl) {
   // ── Settings window, AI key, knowledge base ──
   handle('show-settings', () => {
     windowManager.showSettings();
-    const settingsWindow = windowManager.getWindow('settings');
-    if (settingsWindow) {
+    windowManager.withWindow('settings', (settingsWindow) => {
       setTimeout(() => {
         if (!settingsWindow.isDestroyed()) settingsWindow.webContents.send('load-settings', ctrl.getSettings());
       }, 100);
-    }
+    });
     return { success: true };
   });
   handle('get-settings', () => ctrl.getSettings());

@@ -21,6 +21,7 @@ const { applyDefaultIdentity, applyIdentity, DEFAULT_IDENTITY } = require('./app
 const HotkeyRegistry = require('./shortcuts');
 const { registerIpc } = require('./ipc');
 const logger = require('../core/logger').createServiceLogger('MAIN');
+const trace = require('./startup-trace');
 
 class AppController {
   constructor() {
@@ -39,9 +40,9 @@ class AppController {
     });
     this._whisperInstaller = null;
 
-    this.initPreferences();
-    this.initVoice();
-    applyDefaultIdentity();
+    trace.span('ctor: initPreferences', () => this.initPreferences());
+    trace.span('ctor: initVoice', () => this.initVoice());
+    trace.span('ctor: applyDefaultIdentity', () => applyDefaultIdentity());
     guardNavigation();
 
     app.whenReady().then(() => this.onAppReady());
@@ -51,10 +52,10 @@ class AppController {
     app.on('activate', () => this.onActivate());
     app.on('will-quit', () => this.onWillQuit());
 
-    registerIpc(this);
-    this.watchConfigFiles();
-    this.watchKnowledgeBases();
-    this.wireSpeechEvents(appAudio, path.join(app.getPath('userData'), 'bin'));
+    trace.span('ctor: registerIpc', () => registerIpc(this));
+    trace.span('ctor: watchConfigFiles', () => this.watchConfigFiles());
+    trace.span('ctor: watchKnowledgeBases', () => this.watchKnowledgeBases());
+    trace.span('ctor: wireSpeechEvents', () => this.wireSpeechEvents(appAudio, path.join(app.getPath('userData'), 'bin')));
   }
 
   // ── Lifecycle ───────────────────────────────────────────────────────────
@@ -62,25 +63,38 @@ class AppController {
   async onAppReady() {
     if (this.starting || this.isReady) return;
     this.starting = true;
+    trace.mark('onAppReady start');
     logger.info('Application starting', { version: app.getVersion(), platform: process.platform });
 
     try {
-      setupPermissions(session.defaultSession);
+      trace.span('setupPermissions', () => setupPermissions(session.defaultSession));
 
       let status = { needsOnboarding: false };
       try {
-        this.firstRun.ensureEnv();
-        status = this.firstRun.getStatus();
+        trace.span('firstRun ensureEnv + getStatus', () => {
+          this.firstRun.ensureEnv();
+          status = this.firstRun.getStatus();
+        });
         logger.info('First-run status', status);
       } catch (error) {
         logger.warn('First-run check failed', { error: error.message });
       }
       this.isFirstRun = status.needsOnboarding;
 
-      await windowManager.initializeWindows({ showMainWindow: !this.isFirstRun });
-      this.setupGlobalShortcuts();
-      this.applyTextScale();
-      this.updateAppIcon(DEFAULT_IDENTITY);
+      // Creates and shows the bar; the other windows follow in the background.
+      await trace.spanAsync('initializeWindows (bar)', () => windowManager.initializeWindows({ showMainWindow: !this.isFirstRun }));
+      // Hotkeys work right away: window actions wait for their window.
+      trace.span('setupGlobalShortcuts', () => this.setupGlobalShortcuts());
+      trace.span('updateAppIcon', () => this.updateAppIcon(DEFAULT_IDENTITY));
+      trace.mark('bar ready');
+
+      await windowManager.whenAllWindows();
+      trace.span('applyTextScale', () => this.applyTextScale());
+      // Icon and title for the windows created after the bar.
+      this.updateAppIcon(this.appIcon);
+      this.startDeferredServices();
+
+      // Requests (screenshots, AI, voice) need the chat and answer windows.
 
       this.starting = false;
       this.isReady = true;
@@ -92,6 +106,7 @@ class AppController {
         this.firstRun.markCompleted();
       }
       sessionManager.addEvent('Application started');
+      trace.mark('onAppReady done');
       logger.info('Application initialized');
       // Dev aid: KNOWLY_CAPTURE=<dir> saves README screenshots and quits.
       if (process.env.KNOWLY_CAPTURE) {
@@ -102,6 +117,18 @@ class AppController {
       logger.error('Application initialization failed', { error: error.message, stack: error.stack });
       app.quit();
     }
+  }
+
+  /**
+   * Work that used to run before the first window: now right after the bar
+   * is on screen. The mic button turns on when the speech probe finishes
+   * (status event → 'speech-availability').
+   */
+  startDeferredServices() {
+    setImmediate(() => {
+      trace.span('deferred: logger file transports', () => require('../core/logger').start());
+      trace.span('deferred: speech initializeClient', () => speechService.initializeClient());
+    });
   }
 
   async openOnboarding(status) {
@@ -170,6 +197,7 @@ class AppController {
   }
 
   onWillQuit() {
+    require('../core/logger').start(); // flush entries still buffered
     appAudio.stop();
     this.hotkeys.unregisterAll();
     speechService.shutdown();

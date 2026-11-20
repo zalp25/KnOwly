@@ -9,12 +9,8 @@
  */
 const logger = require('../core/logger').createServiceLogger('SPEECH-SYSTEM');
 
-let sdk = null;
-try {
-  sdk = require('microsoft-cognitiveservices-speech-sdk');
-} catch (_) {
-  // Azure optional; Whisper-only setups don't need it.
-}
+// Azure is optional and loaded on first use; Whisper-only setups never load it.
+const { loadAzureSpeechSdk } = require('./azure-sdk');
 
 const SOURCE = 'system';
 
@@ -81,7 +77,11 @@ class SystemAudioChannel {
 
   _startAzure() {
     const svc = this.service;
-    if (!sdk || !svc.speechConfig) {
+    if (!svc.speechConfig) {
+      return;
+    }
+    const sdk = loadAzureSpeechSdk();
+    if (!sdk) {
       return;
     }
     try {

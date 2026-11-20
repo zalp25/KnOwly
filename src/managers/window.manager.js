@@ -10,6 +10,7 @@ const path = require('path');
 const { app, BrowserWindow, screen } = require('electron');
 const logger = require('../core/logger').createServiceLogger('WINDOW');
 const config = require('../core/config');
+const trace = require('../main/startup-trace');
 
 const TOP_MARGIN = 20;
 const MAIN_MIN_WIDTH = 60;
@@ -76,6 +77,9 @@ function pinOnTop(win) {
   }
 }
 
+// Created right after the bar is shown, in this order.
+const SECONDARY_WINDOWS = ['chat', 'llmResponse', 'settings'];
+
 class WindowManager {
   constructor() {
     this.windows = new Map();
@@ -85,6 +89,7 @@ class WindowManager {
     this.isRecording = false;
     this.isInitialized = false;
     this.isInitializing = false;
+    this._secondaryWindows = null; // promise: chat, answer and settings windows created
     this.currentDisplay = null;
     this.screenWatcher = null;
     this.hiddenWindowTypes = null;
@@ -95,26 +100,32 @@ class WindowManager {
 
   // ── Creation ────────────────────────────────────────────────────────────
 
+  /**
+   * Creates and shows the bar, then starts creating the chat, answer and
+   * settings windows in the background (whenAllWindows()). Showing the bar
+   * no longer waits for those three hidden windows (~0.75 s).
+   */
   async initializeWindows({ showMainWindow = true } = {}) {
     if (this.isInitialized || this.isInitializing) {
       logger.warn('Windows already initialized or initializing');
       return;
     }
     this.isInitializing = true;
+    // The promise exists before the bar is shown, so a request made the
+    // instant the bar appears waits for its window instead of being dropped.
+    let startSecondary;
+    const gate = new Promise((resolve) => { startSecondary = resolve; });
+    this._secondaryWindows = gate.then(() => trace.spanAsync('secondary windows (chat, answer, settings)', () => this.createSecondaryWindows()));
+    // Failures are reported through whenAllWindows(); avoid an unhandled rejection here.
+    this._secondaryWindows.catch(() => {});
     try {
-      // The bar stays hidden during first-run onboarding.
       await this.createAndRegister('main');
-      await this.createAndRegister('chat');
-      await this.createAndRegister('llmResponse');
-      await this.createAndRegister('settings');
-
-      this.setupWindowEventHandlers();
       this.setupScreenTracking();
       this.setInteractive(true);
+      // The bar stays hidden during first-run onboarding.
       if (showMainWindow) await this.showMainWindow();
-
       this.isInitialized = true;
-      logger.info('All windows initialized');
+      startSecondary();
     } catch (error) {
       logger.error('Failed to initialize windows', { error: error.message });
       throw error;
@@ -123,10 +134,55 @@ class WindowManager {
     }
   }
 
+  async createSecondaryWindows() {
+    try {
+      for (const type of SECONDARY_WINDOWS) {
+        await this.createAndRegister(type);
+      }
+      logger.info('All windows initialized');
+    } catch (error) {
+      logger.error('Failed to initialize windows', { error: error.message });
+      throw error;
+    }
+  }
+
+  /** Resolves once the chat, answer and settings windows exist. */
+  whenAllWindows() {
+    return this._secondaryWindows || Promise.resolve();
+  }
+
+  /**
+   * Run fn(window) now, or as soon as that window has been created (the
+   * secondary windows appear shortly after startup). Every "open window"
+   * entry point (hotkeys, bar buttons, IPC, answers) goes through this, so a
+   * request in the first moment after launch is delayed instead of lost.
+   */
+  withWindow(type, fn) {
+    const win = this.windows.get(type);
+    if (win && !win.isDestroyed()) {
+      fn(win);
+      return;
+    }
+    if (!this._secondaryWindows || !SECONDARY_WINDOWS.includes(type)) {
+      logger.warn('Window not available', { type });
+      return;
+    }
+    this._secondaryWindows.then(() => {
+      const created = this.windows.get(type);
+      if (created && !created.isDestroyed()) fn(created);
+    }).catch(() => {});
+  }
+
   async createAndRegister(type) {
     if (this.windows.has(type)) return this.windows.get(type);
     const window = await this.createWindow(type);
     this.windows.set(type, window);
+    if (type !== 'onboarding') {
+      this.setupWindowEventHandlers(window, type);
+      // The page learns the click-through state (setInteractive() only
+      // reached the windows that existed at the time).
+      window.webContents.send('interaction-mode-changed', this.isInteractive);
+    }
     return window;
   }
 
@@ -162,7 +218,15 @@ class WindowManager {
       }
     };
 
-    const window = new BrowserWindow(options);
+    const window = trace.span(`window ${type}: new BrowserWindow`, () => new BrowserWindow(options));
+    if (trace.enabled) {
+      window.once('ready-to-show', () => trace.mark(`window ${type}: ready-to-show`));
+      if (type === 'main') {
+        window.once('show', () => trace.mark('window main: shown'));
+        window.once('show', () => trace.tracePaint(window, 'main', logger));
+      }
+    }
+
 
     if (process.platform === 'win32') {
       // Electron's default 'floating' level on Windows keeps the window
@@ -177,7 +241,7 @@ class WindowManager {
     // cursor and swallow clicks); this remembers whether to turn it back on.
     window._knowlyResizable = !!options.resizable;
 
-    await window.loadFile(path.join(app.getAppPath(), windowConfig.file));
+    await trace.spanAsync(`window ${type}: loadFile (did-finish-load)`, () => window.loadFile(path.join(app.getAppPath(), windowConfig.file)));
 
     this.positionWindow(window, type);
     this.applyStealthMeasures(window);
@@ -252,12 +316,12 @@ class WindowManager {
     }, ON_TOP_INTERVAL_MS);
   }
 
-  setupWindowEventHandlers() {
-    this.windows.forEach((window, type) => {
-      window.on('closed', () => this.windows.delete(type));
-      window.on('focus', () => { this.activeWindow = type; });
-      window.on('minimize', (event) => event.preventDefault());
+  setupWindowEventHandlers(window, type) {
+    window.on('closed', () => {
+      if (this.windows.get(type) === window) this.windows.delete(type);
     });
+    window.on('focus', () => { this.activeWindow = type; });
+    window.on('minimize', (event) => event.preventDefault());
   }
 
   // ── Showing / hiding ────────────────────────────────────────────────────
@@ -266,7 +330,6 @@ class WindowManager {
     const mainWindow = this.windows.get('main');
     if (!mainWindow) return;
     pinOnTop(mainWindow);
-    await new Promise((resolve) => setTimeout(resolve, 100));
     this.showOnCurrentDesktop(mainWindow);
     this.isVisible = true;
     // The renderer refreshes speech availability when it sees this.
@@ -312,13 +375,14 @@ class WindowManager {
       this.hideChatWindow();
       return;
     }
-    const target = this.windows.get(windowType);
-    if (!target) {
+    if (!WINDOW_CONFIGS[windowType]) {
       logger.warn('Attempted to switch to unknown window type', { windowType });
       return;
     }
-    this.showOnCurrentDesktop(target);
-    this.activeWindow = windowType;
+    this.withWindow(windowType, (target) => {
+      this.showOnCurrentDesktop(target);
+      this.activeWindow = windowType;
+    });
   }
 
   showAllWindows() {
@@ -358,8 +422,7 @@ class WindowManager {
   }
 
   showChatWindow() {
-    const chat = this.windows.get('chat');
-    if (chat && !chat.isDestroyed()) this.showOnCurrentDesktop(chat);
+    this.withWindow('chat', (chat) => this.showOnCurrentDesktop(chat));
   }
 
   hideChatWindow() {
@@ -368,22 +431,20 @@ class WindowManager {
   }
 
   showLLMResponse(content, metadata = {}) {
-    const llmWindow = this.windows.get('llmResponse');
-    if (!llmWindow || llmWindow.isDestroyed()) {
-      logger.error('Answer window not available');
-      return;
-    }
-    llmWindow.webContents.send('display-llm-response', { content, metadata, timestamp: new Date().toISOString() });
-    this.showOnCurrentDesktop(llmWindow);
-    if (this.bindWindows) this.positionBoundWindows();
+    const timestamp = new Date().toISOString();
+    this.withWindow('llmResponse', (llmWindow) => {
+      llmWindow.webContents.send('display-llm-response', { content, metadata, timestamp });
+      this.showOnCurrentDesktop(llmWindow);
+      if (this.bindWindows) this.positionBoundWindows();
+    });
   }
 
   showLLMLoading() {
-    const llmWindow = this.windows.get('llmResponse');
-    if (!llmWindow || llmWindow.isDestroyed()) return;
-    llmWindow.webContents.send('show-loading');
-    this.showOnCurrentDesktop(llmWindow);
-    if (this.bindWindows) this.positionBoundWindows();
+    this.withWindow('llmResponse', (llmWindow) => {
+      llmWindow.webContents.send('show-loading');
+      this.showOnCurrentDesktop(llmWindow);
+      if (this.bindWindows) this.positionBoundWindows();
+    });
   }
 
   hideLLMResponse() {
@@ -392,13 +453,13 @@ class WindowManager {
   }
 
   showSettings() {
-    const settingsWindow = this.windows.get('settings');
-    if (!settingsWindow || settingsWindow.isDestroyed()) return;
-    this.showOnCurrentDesktop(settingsWindow);
-    this.centerWindow(settingsWindow);
-    setTimeout(() => {
-      if (!settingsWindow.isDestroyed()) settingsWindow.webContents.send('settings-window-shown');
-    }, 50);
+    this.withWindow('settings', (settingsWindow) => {
+      this.showOnCurrentDesktop(settingsWindow);
+      this.centerWindow(settingsWindow);
+      setTimeout(() => {
+        if (!settingsWindow.isDestroyed()) settingsWindow.webContents.send('settings-window-shown');
+      }, 50);
+    });
   }
 
   hideSettings() {

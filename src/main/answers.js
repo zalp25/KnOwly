@@ -393,9 +393,10 @@ module.exports = {
   },
 
   showChatWindow() {
-    const chat = windowManager.getWindow('chat');
-    if (!chat || chat.isDestroyed()) return;
-    if (!chat.isVisible()) windowManager.switchToWindow('chat');
-    chat.focus();
+    // Waits for the chat window if it is still being created at startup.
+    windowManager.withWindow('chat', (chat) => {
+      if (!chat.isVisible()) windowManager.switchToWindow('chat');
+      chat.focus();
+    });
   }
 };

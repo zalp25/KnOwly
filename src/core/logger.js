@@ -1,17 +1,57 @@
-const winston = require('winston');
-const DailyRotateFile = require('winston-daily-rotate-file');
 const path = require('path');
 const os = require('os');
+
+// winston + daily rotation cost ~0.15 s to load, so they are set up after
+// the bar is on screen (start()). Until then entries are buffered with their
+// own timestamps and replayed in order; errors also go to stderr right away.
+const START_FALLBACK_MS = 5000;
+const BUFFER_LIMIT = 2000;
+
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+function formatTime(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+}
 
 class Logger {
   constructor() {
     this.logDir = path.join(os.homedir(), '.KnOwly', 'logs');
+    this.logger = null;
+    this.buffer = [];
+    const timer = setTimeout(() => this.start(), START_FALLBACK_MS);
+    if (timer.unref) timer.unref();
+  }
+
+  /** Load winston and flush what was logged so far. Safe to call twice. */
+  start() {
+    if (this.logger) return;
     this.setupLogger();
+    const pending = this.buffer;
+    this.buffer = null;
+    pending.forEach(({ level, message, meta }) => this.logger.log(level, message, meta));
+  }
+
+  write(level, message, meta) {
+    if (this.logger) {
+      this.logger.log(level, message, meta);
+      return;
+    }
+    const entry = { level, message, meta: { ...meta, timestamp: formatTime(new Date()) } };
+    if (this.buffer.length < BUFFER_LIMIT) this.buffer.push(entry);
+    if (level === 'error') process.stderr.write(`${entry.meta.timestamp} ERROR [${meta.service || ''}] ${message}
+`);
   }
 
   setupLogger() {
+    const winston = require('winston');
+    const DailyRotateFile = require('winston-daily-rotate-file');
+    // Like winston.format.timestamp, but keeps the time of a buffered entry.
+    const keepTimestamp = winston.format((info) => {
+      if (!info.timestamp) info.timestamp = formatTime(new Date());
+      return info;
+    });
     const logFormat = winston.format.combine(
-      winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss.SSS' }),
+      keepTimestamp(),
       winston.format.errors({ stack: true }),
       winston.format.printf(({ timestamp, level, message, stack, service, ...meta }) => {
         const metaStr = Object.keys(meta).length ? JSON.stringify(meta, null, 2) : '';
@@ -63,10 +103,10 @@ class Logger {
 
   createServiceLogger(serviceName) {
     return {
-      debug: (message, meta = {}) => this.logger.debug(message, { service: serviceName, ...meta }),
-      info: (message, meta = {}) => this.logger.info(message, { service: serviceName, ...meta }),
-      warn: (message, meta = {}) => this.logger.warn(message, { service: serviceName, ...meta }),
-      error: (message, meta = {}) => this.logger.error(message, { service: serviceName, ...meta }),
+      debug: (message, meta = {}) => this.write('debug', message, { service: serviceName, ...meta }),
+      info: (message, meta = {}) => this.write('info', message, { service: serviceName, ...meta }),
+      warn: (message, meta = {}) => this.write('warn', message, { service: serviceName, ...meta }),
+      error: (message, meta = {}) => this.write('error', message, { service: serviceName, ...meta }),
       logPerformance: (operation, startTime, metadata = {}) => this.logPerformance(operation, startTime, { service: serviceName, ...metadata })
     };
   }
@@ -82,7 +122,7 @@ class Logger {
 
   logPerformance(operation, startTime, metadata = {}) {
     const duration = Date.now() - startTime;
-    this.logger.info(`Performance: ${operation} completed`, {
+    this.write('info', `Performance: ${operation} completed`, {
       service: 'PERFORMANCE',
       duration: `${duration}ms`,
       ...metadata

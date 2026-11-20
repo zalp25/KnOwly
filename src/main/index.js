@@ -4,13 +4,16 @@
  * Order matters: ./env loads .env into process.env before any service
  * module reads it, and Chromium switches must be set before "ready".
  */
+const trace = require('./startup-trace');
+trace.mark('main script start');
 const { app } = require('electron');
-require('./env');
+app.once('ready', () => trace.mark('app ready'));
+trace.span('require env (.env, settings)', () => require('./env'));
 const { applyChromiumSwitches } = require('./chromium');
 
 applyChromiumSwitches(app);
 
-const logger = require('../core/logger').createServiceLogger('MAIN');
+const logger = trace.span('require logger (winston)', () => require('../core/logger')).createServiceLogger('MAIN');
 
 // The speech path spawns external processes (Whisper, sox/arecord). A missing
 // binary makes node-record-lpcm16 emit an unhandled 'error' that would quit
@@ -26,7 +29,7 @@ process.on('unhandledRejection', (reason) => {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  const AppController = require('./app-controller');
-  const controller = new AppController();
+  const AppController = trace.span('require app-controller (all services)', () => require('./app-controller'));
+  const controller = trace.span('AppController constructor', () => new AppController());
   app.on('second-instance', () => controller.handleSecondInstance());
 }
