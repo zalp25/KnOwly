@@ -925,8 +925,20 @@
         return window.KnowlyMath.renderMarkdown(text);
       }
 
+      // Thinking panel: at most one, and an answer that arrives before the
+      // delayed panel appears cancels it (no panel left behind).
+      let thinkingTimer = null;
+      function scheduleThinkingIndicator(delayMs) {
+        clearTimeout(thinkingTimer);
+        thinkingTimer = setTimeout(() => {
+          thinkingTimer = null;
+          showThinkingIndicator();
+        }, delayMs);
+      }
+
       // Show thinking indicator
       function showThinkingIndicator() {
+        hideThinkingIndicator();
         const thinkingDiv = document.createElement('div');
         thinkingDiv.className = 'message assistant thinking';
         thinkingDiv.id = 'thinking-indicator';
@@ -948,10 +960,9 @@
 
       // Hide thinking indicator
       function hideThinkingIndicator() {
-        const thinkingIndicator = document.getElementById('thinking-indicator');
-        if (thinkingIndicator) {
-          thinkingIndicator.remove();
-        }
+        clearTimeout(thinkingTimer);
+        thinkingTimer = null;
+        document.querySelectorAll('#thinking-indicator').forEach((el) => el.remove());
       }
 
       // Minimalist Listening Animation Functions
@@ -1028,6 +1039,9 @@
         addMessage('Stopped Listening', 'system');
       }
 
+      // Main sends this only for a voice request it is really sending (never
+      // for text inserted into the input box), so the thinking panel always
+      // has an answer coming that removes it.
       function handleTranscription(text) {
         if (text && typeof text === 'string' && text.trim().length > 0) {
           // Hide listening animation first
@@ -1036,12 +1050,8 @@
           // Show transcribed text with slight delay for smooth transition
           setTimeout(() => {
             addMessage(text.trim(), 'transcription');
-            
-            // Show thinking indicator after transcription
-            setTimeout(() => {
-              showThinkingIndicator();
-            }, 300);
           }, 200);
+          scheduleThinkingIndicator(500);
         } else {
           console.warn('Invalid or empty transcription text - ignoring:', text);
         }

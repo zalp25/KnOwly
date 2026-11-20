@@ -264,6 +264,12 @@ module.exports = {
 
     try {
       logger.info('Answering voice request', { skill: this.activeSkill, textLength: cleanText.length });
+      // The chat shows the question (and its thinking panel) only here, when
+      // a request is really made: never for text that went into the input box.
+      this.sendToResponseTargets('transcription-received', {
+        text: cleanText.replace(/^\[([^\]]+)\]:\s*/gm, '$1: '),
+        source: 'voice'
+      });
       const programmingLanguage = this.getProgrammingLanguage();
       messageId = this.nextMessageId('tr');
       this.sendToResponseTargets('transcription-llm-response-start', { messageId, skill: this.activeSkill });

@@ -1,7 +1,7 @@
 // Chat additions (KnOwly): screenshot attachments, voice text inserted into the
 // input, the "voice request pending" bar and a single send path.
 // Loaded after chat.html's inline script, so it uses its globals
-// (messageInput, addMessage, showThinkingIndicator, autoGrow, whysperAPI).
+// (messageInput, addMessage, scheduleThinkingIndicator, autoGrow, whysperAPI).
 (function () {
   const api = window.electronAPI;
   const attachmentsEl = document.getElementById('attachments');
@@ -48,7 +48,7 @@
     messageInput.value = '';
     if (typeof autoGrow === 'function') autoGrow(messageInput);
     addMessage(images.length ? `[скріншот ×${images.length}]  ${text}`.trim() : text, 'user');
-    setTimeout(() => { if (typeof showThinkingIndicator === 'function') showThinkingIndicator(); }, 300);
+    if (typeof scheduleThinkingIndicator === 'function') scheduleThinkingIndicator(300);
     try {
       if (images.length && api.sendChatWithImages) {
         await api.sendChatWithImages({ text, images });

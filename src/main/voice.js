@@ -51,7 +51,10 @@ module.exports = {
     const labeled = `[${label}]: ${fragment}`;
 
     sessionManager.addUserInput(labeled, 'speech');
-    this.sendToResponseTargets('transcription-received', { text: `${label}: ${fragment}`, source: speaker });
+    // Nothing goes into the chat yet: whether this becomes a chat message
+    // (with a request) or text in the input box is decided only when the
+    // utterance is dispatched (dispatchCoalescedUtterance). Until then the
+    // "voice pending" bar shows it.
 
     // Same speaker → join the line; a new speaker starts a new labelled line.
     if (!this._utteranceBuffer) {
@@ -77,9 +80,13 @@ module.exports = {
   },
 
   /**
-   * Send the buffered utterance. While a previous request is still running
-   * the buffer is left alone; that request picks it up when it finishes, so
-   * requests for one person talking never overlap.
+   * The one place where voice delivery is decided, for every provider (Azure,
+   * Whisper; mic and system sound all arrive via handleTranscriptionFragment):
+   *   "input" → the text only goes into the chat input box;
+   *   "auto"  → processTranscriptionWithLLM() shows it as a chat message with
+   *             the thinking panel and sends the request.
+   * While a previous request is still running the buffer is left alone; that
+   * request picks it up when it finishes, so requests never overlap.
    */
   async dispatchCoalescedUtterance(forceSend = false) {
     if (this._utteranceDispatchInFlight) return;
