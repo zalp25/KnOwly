@@ -462,6 +462,15 @@ class MainWindowUI {
                 }
             });
 
+            // AI and screenshot errors: shown on the bar (the chat and the
+            // answer window show them in their own way).
+            if (window.electronAPI.onLlmError) {
+                window.electronAPI.onLlmError((_event, data) => this.handleLLMError(data, 'Помилка ШІ'));
+            }
+            if (window.electronAPI.onOcrError) {
+                window.electronAPI.onOcrError((_event, data) => this.handleLLMError(data, 'Не вдалося зробити знімок'));
+            }
+
             window.electronAPI.onSpeechAvailability((event, data) => {
                 this.speechAvailable = !!(data && data.available);
                 this.applyMicVisibility();
@@ -503,34 +512,6 @@ class MainWindowUI {
             });
         }
         
-        // Also listen via the api interface for backup
-        if (window.api) {
-            
-            window.api.receive('interaction-mode-changed', (interactive) => {
-                logger.debug('Interaction mode changed via api:', interactive);
-                this.handleInteractionModeChanged(interactive);
-            });
-            
-            window.api.receive('skill-updated', (data) => {
-                logger.info('Skill updated event received from main process:', data);
-                if (data && data.skill) {
-                    this.handleSkillChanged(data);
-                } else if (typeof data === 'string') {
-                    // Handle case where skill is passed directly as string
-                    this.handleSkillChanged({ skill: data });
-                } else {
-                    logger.warn('Skill updated event received but no skill data found:', data);
-                }
-            });
-            
-            // Listen for skill updates from settings window  
-            window.api.receive('update-skill', (skill) => {
-                logger.info('Direct skill update received from settings:', skill);
-                this.handleSkillChanged({ skill: skill });
-            });
-        } else {
-            logger.error('window.api not available - event listeners not set up!');
-        }
         
         // Keyboard shortcuts
         this.setupKeyboardShortcuts();
@@ -551,11 +532,21 @@ class MainWindowUI {
         });
     }
 
-    handleLLMError(data) {
-        logger.error('LLM error received', {
-            component: 'MainWindowUI',
-            error: data.error
-        });
+    handleLLMError(data, title = 'Помилка ШІ') {
+        const error = String((data && data.error) || 'невідома помилка');
+        logger.error('LLM error received', { component: 'MainWindowUI', error });
+        const text = `${title}: ${error}`;
+        // Inline bar toast (quick-settings.js), kept longer than a normal one.
+        if (typeof window.knowlyBarToast === 'function') window.knowlyBarToast(text, { ms: 7000, error: true });
+        if (this.statusDot) {
+            this.statusDot.classList.add('error');
+            this.statusDot.setAttribute('data-tip', text);
+            clearTimeout(this._errorDotTimer);
+            this._errorDotTimer = setTimeout(() => {
+                this.statusDot.classList.remove('error');
+                this.statusDot.removeAttribute('data-tip');
+            }, 7000);
+        }
     }
 
     setupKeyboardShortcuts() {

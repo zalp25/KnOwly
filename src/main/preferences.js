@@ -78,7 +78,7 @@ module.exports = {
     const current = Math.max(0, skills.indexOf(this.activeSkill));
     const next = skills[(current + direction + skills.length) % skills.length];
     const resolved = this.setActiveSkill(next);
-    windowManager.broadcastToAllWindows('skill-updated', { skill: resolved });
+    windowManager.broadcastToAllWindows('skill-changed', { skill: resolved });
   },
 
   /**
@@ -141,7 +141,7 @@ module.exports = {
       }
       if (settings.activeSkill) {
         const resolved = this.setActiveSkill(settings.activeSkill);
-        windowManager.broadcastToAllWindows('skill-updated', { skill: resolved });
+        windowManager.broadcastToAllWindows('skill-changed', { skill: resolved });
       }
       const icon = settings.selectedIcon || settings.appIcon;
       if (icon) this.updateAppIcon(icon);

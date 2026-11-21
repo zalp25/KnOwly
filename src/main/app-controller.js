@@ -136,7 +136,6 @@ class AppController {
   async openOnboarding(status) {
     try {
       await windowManager.showOnboarding();
-      windowManager.broadcastToAllWindows('first-run', status);
     } catch (error) {
       logger.warn('Could not open onboarding; showing settings instead', { error: error.message });
       windowManager.showSettings();
@@ -277,7 +276,7 @@ class AppController {
     promptLoader.on('skills-changed', (skills) => {
       if (!skills.some((s) => s.id === this.activeSkill)) {
         const resolved = this.setActiveSkill(promptLoader.getDefaultSkill());
-        windowManager.broadcastToAllWindows('skill-updated', { skill: resolved });
+        windowManager.broadcastToAllWindows('skill-changed', { skill: resolved });
       }
       logger.info('Knowledge bases changed', { skills: skills.map((s) => s.id) });
       windowManager.broadcastToAllWindows('skills-changed', { skills, activeSkill: this.activeSkill });

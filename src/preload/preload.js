@@ -96,8 +96,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onSpeechError: listen('speech-error'),
   onSpeechAvailability: listen('speech-availability'),
   onSessionCleared: listen('session-cleared'),
-  onLlmResponse: listen('llm-response'),
+  // Streamed answer: start → chunk(s) { messageId, delta } → final
+  // transcription-llm-response (full text, same messageId).
+  onLlmResponseStart: listen('transcription-llm-response-start'),
+  onLlmResponseChunk: listen('transcription-llm-response-chunk'),
   onTranscriptionLlmResponse: listen('transcription-llm-response'),
+  onLlmError: listen('llm-error'),
+  onOcrError: listen('ocr-error'),
   onDisplayLlmResponse: listen('display-llm-response'),
   onShowLoading: listen('show-loading'),
   onSkillChanged: listen('skill-changed'),
@@ -115,9 +120,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   }
 });
 
-// Legacy bridge used by the built-in settings window and the bar's skill menu.
-const LEGACY_SEND = new Set(['close-settings', 'quit-app', 'save-settings', 'update-skill']);
-const LEGACY_RECEIVE = new Set(['load-settings', 'interaction-mode-changed', 'skill-updated', 'update-skill']);
+// Legacy bridge used by the built-in settings window.
+const LEGACY_SEND = new Set(['close-settings', 'quit-app']);
+const LEGACY_RECEIVE = new Set(['load-settings']);
 
 contextBridge.exposeInMainWorld('api', {
   send: (channel, data) => {

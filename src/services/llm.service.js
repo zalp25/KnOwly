@@ -254,6 +254,7 @@ class LLMService {
       });
 
       if (config.get('llm.gemini.fallbackEnabled')) {
+        this.throwIfAuthError(error);
         return this.generateFallbackResponse('[image]', activeSkill);
       }
       throw error;
@@ -324,6 +325,7 @@ class LLMService {
       };
     } catch (error) {
       if (error instanceof PartialStreamError) throw error.cause || error;
+      this.throwIfAuthError(error);
       logger.warn('Streaming image analysis failed, falling back to non-streaming', {
         error: error.message,
         requestId: this.requestCount
@@ -442,6 +444,7 @@ class LLMService {
       });
 
       if (config.get('llm.gemini.fallbackEnabled')) {
+        this.throwIfAuthError(error);
         return this.generateFallbackResponse(text, activeSkill);
       }
 
@@ -492,6 +495,7 @@ class LLMService {
       };
     } catch (error) {
       if (error instanceof PartialStreamError) throw error.cause || error;
+      this.throwIfAuthError(error);
       logger.warn('Streaming text failed, falling back to non-streaming', {
         error: error.message,
         requestId: this.requestCount
@@ -582,6 +586,7 @@ class LLMService {
       });
 
       if (config.get('llm.gemini.fallbackEnabled')) {
+        this.throwIfAuthError(error);
         return this.generateIntelligentFallbackResponse(text, activeSkill);
       }
       
@@ -1252,6 +1257,7 @@ class LLMService {
       };
     } catch (error) {
       if (error instanceof PartialStreamError) throw error.cause || error;
+      this.throwIfAuthError(error);
       logger.warn('Streaming transcription failed, falling back to non-streaming', {
         error: error.message,
         requestId: this.requestCount
@@ -1534,8 +1540,14 @@ class LLMService {
     }
     
     // API key errors
-    if (errorMessage.includes('unauthorized') || 
+    if (errorMessage.includes('unauthorized') ||
         errorMessage.includes('invalid api key') ||
+        errorMessage.includes('invalid x-api-key') ||
+        errorMessage.includes('authentication_error') ||
+        errorMessage.includes('api key not valid') ||
+        errorMessage.includes('incorrect api key') ||
+        /\b40[13]\b/.test(errorMessage) ||
+        errorMessage.includes('невірний api-ключ') ||
         errorMessage.includes('forbidden')) {
       return {
         type: 'AUTH_ERROR',
@@ -1616,6 +1628,24 @@ class LLMService {
 
       socket.connect(port, host);
     });
+  }
+
+  /**
+   * A rejected API key is not worth a retry or a canned "AI unavailable"
+   * answer: the user has to fix the key. Throws an error with a clear
+   * message (err.isAuthError = true) so the windows show it as an error.
+   */
+  throwIfAuthError(error) {
+    if (!error || error.isAuthError) {
+      if (error) throw error;
+      return;
+    }
+    if (this.analyzeError(error).type !== 'AUTH_ERROR') return;
+    const provider = providers.PROVIDERS[providers.activeProvider()];
+    const authError = new Error(`API-ключ не прийнято (${provider}). Перевірте ключ у KnOwly Settings → Підключення.`);
+    authError.isAuthError = true;
+    authError.cause = error;
+    throw authError;
   }
 
   generateFallbackResponse(text, activeSkill) {

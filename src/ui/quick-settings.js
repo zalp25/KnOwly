@@ -271,17 +271,20 @@
 
   // Toasts on the bar: short inline text, the bar window is too small for a floating toast
   let toastTimer = null;
-  if (api.onToast) {
-    api.onToast((_e, data) => {
-      const el = $('barToast');
-      if (!el || !data || !data.text) return;
-      el.textContent = data.text;
-      el.classList.add('show');
-      resize();
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.classList.remove('show'); resize(); }, 2200);
-    });
+  function barToast(text, { ms = 2200, error = false } = {}) {
+    const el = $('barToast');
+    if (!el || !text) return;
+    el.textContent = text;
+    el.classList.toggle('error', !!error);
+    // Long errors are cut on the bar; the tooltip shows the whole text.
+    if (error) el.setAttribute('data-tip', text); else el.removeAttribute('data-tip');
+    el.classList.add('show');
+    resize();
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.classList.remove('show', 'error'); resize(); }, ms);
   }
+  window.knowlyBarToast = barToast;
+  if (api.onToast) api.onToast((_e, data) => barToast(data && data.text));
 
   refresh();
   setInterval(refresh, 15000);

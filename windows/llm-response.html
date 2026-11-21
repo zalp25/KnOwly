@@ -420,6 +420,7 @@
             border-color: rgba(76,175,80,0.95); 
             transform: scale(0.98);
         }
+        .llm-error-text { color: #f87171; font-weight: 600; margin: 0; }
     </style>
     <link href="../src/styles/glass.css" rel="stylesheet" />
 </head>
@@ -517,6 +518,7 @@
                 // Set up show-loading event listener
                 window.electronAPI.onShowLoading(() => {
                     console.log('[LLM-RESPONSE] show-loading received');
+                    requestActive = true;
                     showLoadingState();
                 });
                 
@@ -556,11 +558,83 @@
                     }
                 });
                 
+                // Streamed answer: render the text as it arrives; the final
+                // display-llm-response then lays it out (split view for code).
+                if (window.electronAPI.onLlmResponseStart) {
+                    window.electronAPI.onLlmResponseStart((_e, data) => {
+                        streamId = data && data.messageId ? data.messageId : null;
+                        streamText = '';
+                        streamSizeStep = 0;
+                        requestActive = true;
+                        clearTimeout(streamTimer);
+                        streamTimer = null;
+                    });
+                }
+                if (window.electronAPI.onLlmResponseChunk) {
+                    window.electronAPI.onLlmResponseChunk((_e, data) => {
+                        if (!data || !streamId || data.messageId !== streamId || typeof data.delta !== 'string') return;
+                        streamText += data.delta;
+                        if (!streamTimer) streamTimer = setTimeout(renderStream, streamSizeStep ? 100 : 0);
+                    });
+                }
+                const showError = (title) => (_e, data) => {
+                    if (!requestActive) return; // not this window's request: keep the answer on screen
+                    requestActive = false;
+                    streamId = null;
+                    clearTimeout(streamTimer);
+                    streamTimer = null;
+                    hideLoadingState();
+                    const reason = data && data.error ? String(data.error) : 'невідома помилка';
+                    showErrorState(`${title}: ${reason}`);
+                };
+                if (window.electronAPI.onLlmError) window.electronAPI.onLlmError(showError('Помилка ШІ'));
+                if (window.electronAPI.onOcrError) window.electronAPI.onOcrError(showError('Не вдалося зробити знімок'));
+
                 console.log('[LLM-RESPONSE] IPC listeners set up successfully');
             } else {
                 console.error('[LLM-RESPONSE] electronAPI not available!');
             }
         } // end initLLMResponseWindow
+
+        // ── Streaming ──
+        let streamId = null;
+        let streamText = '';
+        let streamTimer = null;
+        let streamSizeStep = 0;    // 0 = not sized yet, 1 = sized, 2 = sized for long text
+        let requestActive = false; // loading or streaming: errors replace the content only then
+
+        function renderStream() {
+            streamTimer = null;
+            if (!streamId || !streamText) return;
+            hideLoadingState();
+            const responseElement = document.getElementById('response-content');
+            if (responseElement) responseElement.classList.remove('hidden');
+            document.getElementById('split-layout').classList.add('hidden');
+            document.getElementById('full-content').classList.remove('hidden');
+            const full = document.getElementById('full-markdown');
+            full.innerHTML = renderMarkdown(streamText);
+            full.scrollTop = full.scrollHeight;
+            // Size the window on the first chunk, and once more for long text.
+            const step = streamText.split('\n').length > 30 ? 2 : 1;
+            if (step > streamSizeStep) {
+                streamSizeStep = step;
+                window.electronAPI.resizeLlmWindowForContent(calculateContentMetrics(streamText, extractCodeBlocks(streamText)))
+                    .catch(() => {});
+            }
+        }
+
+        function showErrorState(text) {
+            const responseElement = document.getElementById('response-content');
+            if (responseElement) responseElement.classList.remove('hidden');
+            document.getElementById('split-layout').classList.add('hidden');
+            document.getElementById('full-content').classList.remove('hidden');
+            const full = document.getElementById('full-markdown');
+            full.innerHTML = '';
+            const p = document.createElement('p');
+            p.className = 'llm-error-text';
+            p.textContent = text;
+            full.appendChild(p);
+        }
 
         function showLoadingState() {
             const loadingElement = document.getElementById('loading');
@@ -621,6 +695,11 @@
         }
 
         function displayResponse(data) {
+            // Final answer: late chunks of this stream are ignored from now on.
+            streamId = null;
+            requestActive = false;
+            clearTimeout(streamTimer);
+            streamTimer = null;
             // Show content
             const responseElement = document.getElementById('response-content');
             

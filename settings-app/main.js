@@ -317,8 +317,6 @@ ipcMain.handle('state:save', (_e, payload) => {
     return { ok: false, message: error.message };
   }
 });
-ipcMain.handle('gemini:models', (_e, key) => listGeminiModels(String(key || '').trim()));
-ipcMain.handle('gemini:probe', (_e, key, model) => probeGeminiModel(String(key || '').trim(), String(model || '')));
 ipcMain.handle('azure:test', (_e, key, region) => testAzure(String(key || '').trim(), String(region || '').trim()));
 ipcMain.handle('models:list', (_e, provider, key, baseUrl) => {
   const k = String(key || '').trim();

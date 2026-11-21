@@ -131,13 +131,8 @@ function registerIpc(ctrl) {
   handle('get-gemini-status', () => llmService.getStats());
   handle('test-gemini-connection', () => llmService.testConnection());
 
-  // Legacy settings window (send-style channels, see preload `api`).
+  // Send-style channels (preload `api` / electronAPI.quit).
   on('close-settings', () => windowManager.hideSettings());
-  on('save-settings', (_e, settings) => ctrl.saveSettings(settings && typeof settings === 'object' ? settings : {}));
-  on('update-skill', (_e, skill) => {
-    const resolved = ctrl.setActiveSkill(skill);
-    windowManager.broadcastToAllWindows('skill-updated', { skill: resolved });
-  });
   on('quit-app', () => ctrl.quit());
 
   // ── First-run onboarding ──

@@ -162,6 +162,13 @@
       .message.user {
         background: rgba(255, 152, 0, 0.1);
       }
+      .message.assistant.streaming .message-text::after {
+        content: '▍';
+        margin-left: 2px;
+        opacity: 0.6;
+        animation: knowly-caret 1s steps(1) infinite;
+      }
+      @keyframes knowly-caret { 50% { opacity: 0; } }
       .message.assistant {
         background: rgba(156, 39, 176, 0.1);
         border-left: 3px solid #9c27b0;
@@ -862,16 +869,6 @@
         });
       }
       
-      // Also capture generic LLM responses (from OCR/screenshot flows)
-      if (whysperAPI && whysperAPI.onLlmResponse) {
-        whysperAPI.onLlmResponse((event, data) => {
-          try { hideThinkingIndicator(); } catch (_) {}
-          if (data && data.response) {
-            renderAssistantResponse(data.response);
-          }
-        });
-      }
-
       // Clear on session-cleared from main
       if (whysperAPI && whysperAPI.onSessionCleared) {
         whysperAPI.onSessionCleared(() => {
@@ -1157,12 +1154,14 @@
           saveHistory();
         }
       }
-      function renderAssistantResponse(response) {
+      // force: an answer with its own messageId (it replaces its streamed
+      // bubble, so it must never be dropped as a duplicate).
+      function renderAssistantResponse(response, { force = false } = {}) {
         if (!response || typeof response !== 'string') return;
         // Deduplication: avoid processing the same response twice
         const normalized = response.trim();
         const h = hashString(normalized);
-        if (recentResponseHashes.has(h)) return;
+        if (recentResponseHashes.has(h) && !force) return;
         recentResponseHashes.add(h);
         if (recentResponseHashes.size > RECENT_HASH_LIMIT) {
           const first = recentResponseHashes.values().next().value;
@@ -1261,13 +1260,87 @@
           addMessage('Session memory has been cleared', 'system');
         });
 
-        // Replace transcription LLM handler to store text + snippets
+        // Streamed answers: a temporary bubble grows with every chunk; the
+        // final answer (same messageId) replaces it with the stored message
+        // and code snippets. Not persisted until it is final.
+        const streams = new Map(); // messageId -> { text, div, textDiv, timer }
+        const STREAM_RENDER_MS = 80;
+
+        function nearBottom() {
+          return chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 60;
+        }
+
+        function renderStream(entry) {
+          entry.timer = null;
+          if (!entry.div) {
+            hideThinkingIndicator();
+            entry.div = document.createElement('div');
+            entry.div.className = 'message assistant streaming';
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'message-time';
+            timeDiv.textContent = new Date().toLocaleTimeString();
+            entry.textDiv = document.createElement('div');
+            entry.textDiv.className = 'message-text';
+            entry.div.appendChild(timeDiv);
+            entry.div.appendChild(entry.textDiv);
+            chatMessages.appendChild(entry.div);
+          }
+          const stick = nearBottom();
+          entry.textDiv.innerHTML = formatMarkdown(entry.text);
+          if (stick) chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function dropStream(messageId) {
+          const entry = streams.get(messageId);
+          if (!entry) return null;
+          clearTimeout(entry.timer);
+          streams.delete(messageId);
+          return entry;
+        }
+
+        if (whysperAPI.onLlmResponseStart) {
+          whysperAPI.onLlmResponseStart((event, data) => {
+            if (data && data.messageId) streams.set(data.messageId, { text: '', div: null, textDiv: null, timer: null });
+          });
+        }
+
+        if (whysperAPI.onLlmResponseChunk) {
+          whysperAPI.onLlmResponseChunk((event, data) => {
+            if (!data || !data.messageId || typeof data.delta !== 'string' || !data.delta) return;
+            let entry = streams.get(data.messageId);
+            if (!entry) {
+              entry = { text: '', div: null, textDiv: null, timer: null };
+              streams.set(data.messageId, entry);
+            }
+            entry.text += data.delta;
+            // Re-render the Markdown at most every STREAM_RENDER_MS.
+            if (!entry.timer) entry.timer = setTimeout(() => renderStream(entry), entry.div ? STREAM_RENDER_MS : 0);
+          });
+        }
+
         whysperAPI.onTranscriptionLlmResponse((event, data) => {
           if (data && data.response) {
             try { hideThinkingIndicator(); } catch (_) {}
-            renderAssistantResponse(data.response);
+            const entry = data.messageId ? dropStream(data.messageId) : null;
+            if (entry && entry.div) entry.div.remove();
+            renderAssistantResponse(data.response, { force: !!data.messageId });
           }
         });
+
+        // AI / screenshot errors: end the thinking panel and any streamed
+        // bubble (its partial text stays visible) and say what went wrong.
+        function showRequestError(title, data) {
+          try { hideThinkingIndicator(); } catch (_) {}
+          const ids = data && data.messageId ? [data.messageId] : [...streams.keys()];
+          ids.forEach((id) => {
+            const entry = dropStream(id);
+            if (entry && entry.div) entry.div.classList.remove('streaming');
+          });
+          const reason = data && data.error ? String(data.error) : 'невідома помилка';
+          addMessage(`${title}: ${reason}`, 'error', true);
+        }
+        if (whysperAPI.onLlmError) whysperAPI.onLlmError((event, data) => showRequestError('Помилка ШІ', data));
+        if (whysperAPI.onOcrError) whysperAPI.onOcrError((event, data) => showRequestError('Не вдалося зробити знімок', data));
       }
 
       // UI Event Listeners

@@ -177,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (codingLanguageSelect) settings.codingLanguage = codingLanguageSelect.value;
         if (activeSkillSelect) settings.activeSkill = activeSkillSelect.value;
         
-        window.api.send('save-settings', settings);
+        window.electronAPI.saveSettings(settings);
     };
 
     const updateSpeechFieldStates = () => {
@@ -258,7 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
         activeSkillSelect.addEventListener('change', (e) => {
             saveSettings();
             // Also update the main window
-            window.api.send('update-skill', e.target.value);
+            window.electronAPI.updateActiveSkill(e.target.value);
         });
     }
 
@@ -303,7 +303,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 iconElement.classList.add('selected');
                 
                 // Save the selection - this should trigger the app icon change
-                window.api.send('save-settings', { selectedIcon: icon.key });
+                window.electronAPI.saveSettings({ selectedIcon: icon.key });
                 
                 // Show visual feedback
                 iconElement.style.transform = 'scale(0.95)';

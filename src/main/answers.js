@@ -37,18 +37,20 @@ module.exports = {
 
   /** Text question from the chat; sessionHistory = sessionManager.getOptimizedHistory(). */
   async processWithLLM(text, sessionHistory) {
+    let messageId = null; // the chat ends this streamed bubble on error
     try {
       sessionManager.addUserInput(text, 'llm_input');
       const programmingLanguage = this.getProgrammingLanguage();
-      const messageId = this.nextMessageId('chat');
-      windowManager.broadcastToAllWindows('transcription-llm-response-start', { messageId, skill: this.activeSkill });
+      messageId = this.nextMessageId('chat');
       // Asked in the chat: the answer is always there; the answer window
       // only when "Де показувати відповіді" includes it.
-      if (this.shouldShowOverlay()) windowManager.showLLMLoading();
+      const overlay = this.shouldShowOverlay();
+      this.sendStream('transcription-llm-response-start', { messageId, skill: this.activeSkill }, { overlay });
+      if (overlay) windowManager.showLLMLoading();
 
       const planned = await this.planQuestion(text);
       const llmResult = await this.answerPlanned('text', text, planned, sessionHistory.recent, programmingLanguage,
-        (delta) => windowManager.broadcastToAllWindows('transcription-llm-response-chunk', { messageId, delta }));
+        (delta) => this.sendStream('transcription-llm-response-chunk', { messageId, delta }, { overlay }));
       llmResult.metadata = { ...llmResult.metadata, messageId };
 
       logger.info('Chat answer ready', {
@@ -65,7 +67,7 @@ module.exports = {
       };
       sessionManager.addModelResponse(llmResult.response, meta);
       this.broadcastAnswer(llmResult);
-      if (this.shouldShowOverlay()) windowManager.showLLMResponse(llmResult.response, meta);
+      if (overlay) windowManager.showLLMResponse(llmResult.response, meta);
     } catch (error) {
       logger.error('LLM processing failed', { error: error.message, skill: this.activeSkill });
       windowManager.hideLLMResponse();
@@ -75,7 +77,7 @@ module.exports = {
         action: 'llm_error',
         metadata: { error: error.message, skill: this.activeSkill }
       });
-      this.broadcastLLMError(error.message);
+      this.broadcastLLMError(error.message, messageId);
     }
   },
 
@@ -114,13 +116,14 @@ module.exports = {
 
     sessionManager.addUserInput(typed ? `[скріншот] ${typed}` : '[скріншот]', 'chat');
     const messageId = this.nextMessageId('img');
-    windowManager.broadcastToAllWindows('transcription-llm-response-start', { messageId, skill: this.activeSkill });
+    // Screenshots sent from the chat are answered in the chat only.
+    this.sendStream('transcription-llm-response-start', { messageId, skill: this.activeSkill }, { overlay: false });
     try {
       const [first, ...rest] = decoded;
       const llmResult = await llmService.processImageWithSkillStream(
         first.buffer, first.mimeType, this.activeSkill,
         sessionManager.getOptimizedHistory().recent, this.getProgrammingLanguage(),
-        (delta) => windowManager.broadcastToAllWindows('transcription-llm-response-chunk', { messageId, delta }),
+        (delta) => this.sendStream('transcription-llm-response-chunk', { messageId, delta }, { overlay: false }),
         { userText: typed, extraImages: rest }
       );
       llmResult.metadata = { ...llmResult.metadata, messageId };
@@ -128,7 +131,7 @@ module.exports = {
       this.broadcastAnswer(llmResult);
     } catch (error) {
       logger.error('Chat with screenshot failed', { error: error.message });
-      this.broadcastLLMError(error.message);
+      this.broadcastLLMError(error.message, messageId);
     }
     return { success: true };
   },
@@ -197,7 +200,8 @@ module.exports = {
     } catch (error) {
       logger.error('Screenshot answer failed', { error: error.message, duration: Date.now() - startTime });
       windowManager.hideLLMResponse();
-      this.broadcastScreenshotError(error.message);
+      if (error.isAuthError) this.broadcastLLMError(error.message);
+      else this.broadcastScreenshotError(error.message);
       sessionManager.addConversationEvent({
         role: 'system',
         content: `Screenshot failed: ${error.message}`,
@@ -297,6 +301,11 @@ module.exports = {
       });
     } catch (error) {
       logger.error('Voice answer failed', { error: error.message, skill: this.activeSkill });
+      // A rejected key: say so instead of a canned "AI unavailable" answer.
+      if (error.isAuthError) {
+        this.broadcastLLMError(error.message, messageId);
+        return;
+      }
       try {
         const fallback = llmService.generateIntelligentFallbackResponse(cleanText, this.activeSkill);
         if (messageId) fallback.metadata = { ...fallback.metadata, messageId };
@@ -309,7 +318,7 @@ module.exports = {
           action: 'transcription_llm_error',
           metadata: { error: error.message, skill: this.activeSkill }
         });
-        this.broadcastLLMError(error.message);
+        this.broadcastLLMError(error.message, messageId);
       }
     }
   },
@@ -350,8 +359,16 @@ module.exports = {
 
   sendToResponseTargets(channel, data) {
     const target = this.getResponseTarget();
-    if (target === 'chat' || target === 'both') this.sendToChatWindow(channel, data);
-    if (target === 'overlay' || target === 'both') {
+    this.sendStream(channel, data, { chat: target !== 'overlay', overlay: target !== 'chat' });
+  },
+
+  /**
+   * Streaming events (start / chunk) go only to the windows that show this
+   * answer, so a chat-only answer never overwrites the answer window.
+   */
+  sendStream(channel, data, { chat = true, overlay = false } = {}) {
+    if (chat) this.sendToChatWindow(channel, data);
+    if (overlay) {
       const responseWindow = windowManager.getWindow('llmResponse');
       if (responseWindow && !responseWindow.isDestroyed()) responseWindow.webContents.send(channel, data);
     }
@@ -375,14 +392,17 @@ module.exports = {
     windowManager.broadcastToAllWindows('transcription-llm-response', this.answerPayload(llmResult));
   },
 
-  broadcastLLMError(message) {
-    windowManager.broadcastToAllWindows('llm-error', { error: message, timestamp: new Date().toISOString() });
-    this.toast(`Помилка ШІ: ${message}`);
+  /**
+   * Errors are shown by the windows themselves: the bar (main-window.js
+   * handleLLMError), the chat (error message, ends the streamed bubble) and
+   * the answer window (replaces its loading state).
+   */
+  broadcastLLMError(message, messageId = null) {
+    windowManager.broadcastToAllWindows('llm-error', { error: message, messageId, timestamp: new Date().toISOString() });
   },
 
   broadcastScreenshotError(message) {
     windowManager.broadcastToAllWindows('ocr-error', { error: message, timestamp: new Date().toISOString() });
-    this.toast(`Не вдалося зробити знімок: ${message}`);
   },
 
   toast(text) {
