@@ -469,6 +469,26 @@ input[type="range"] { accent-color: var(--accent); }
 .search input { padding-left: 30px; }
 .fav-count { margin-left: auto; color: var(--text-3); font-size: var(--fs-sm); }
 
+/* «Витрати» */
+.usage-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
+.usage-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--r-md); background: var(--well); box-shadow: inset 0 0 0 0.5px var(--separator); }
+.usage-stat span { color: var(--text-2); font-size: var(--fs-sm); }
+.usage-stat b { font-size: var(--fs-xl); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.usage-stat small { color: var(--text-3); font-size: var(--fs-xs); min-height: 1.2em; }
+.usage-chart { display: flex; align-items: flex-end; gap: 3px; height: 72px; margin-top: var(--sp-3); }
+.usage-chart:empty { display: none; }
+.usage-chart .bar { flex: 1; min-width: 3px; border-radius: 3px 3px 0 0; background: var(--accent); opacity: 0.85; }
+.usage-chart .bar.zero { background: var(--separator); opacity: 1; }
+.usage-list .model-row { cursor: default; }
+.usage-list .model-row:hover { background: transparent; }
+.usage-list .num { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
+.usage-list .cost { min-width: 64px; text-align: right; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.usage-price { display: flex; align-items: center; gap: 6px; }
+.usage-price input { width: 72px; height: var(--ctl-h); padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.usage-price .unit { color: var(--text-3); font-size: var(--fs-xs); }
+.usage-price .pill { color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
+@media (max-width: 720px) { .usage-stats { grid-template-columns: 1fr; } }
+
 .model-list { max-height: 400px; overflow-y: auto; border-radius: var(--r-md); box-shadow: inset 0 0 0 0.5px var(--separator); }
 .model-row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 7px 12px; cursor: pointer; transition: background var(--dur-fast) var(--ease); }
 .model-row + .model-row { box-shadow: inset 0 0.5px 0 var(--separator); }

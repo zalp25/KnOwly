@@ -9,6 +9,8 @@ bin/
 *.log
 __pycache__/
 knowly-settings.json
+usage.json
+usage.json.tmp
 *.tmp
 
 # The user's own notes (knowledge bases) stay local; the folder itself is kept

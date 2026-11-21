@@ -1049,6 +1049,7 @@
       if (button.dataset.page === 'model' && catalogs[catalogProvider] === null) loadCatalog(catalogProvider);
       if (button.dataset.page === 'speech') loadApps();
       if (button.dataset.page === 'knowledge') renderKnowledge();
+      if (button.dataset.page === 'usage') renderUsage();
       if (button.dataset.page === 'shortcuts') renderShortcuts();
       if (button.dataset.page === 'bar') renderBar();
     }));
@@ -1263,6 +1264,144 @@
       if (event.key === 'Escape' && editing) closeEditor();
     });
   }
+
+  // ── «Витрати» ──────────────────────────────────────────────
+  const PROVIDER_NAMES = {
+    gemini: 'Gemini', anthropic: 'Claude', openai: 'OpenAI', openrouter: 'OpenRouter', deepseek: 'DeepSeek', groq: 'Groq',
+    soniox: 'Soniox', elevenlabs: 'ElevenLabs', speechmatics: 'Speechmatics', azure: 'Azure'
+  };
+  let usageData = null;
+  let usageDays = 1;
+  const fmtUsd = (v) => (v == null ? '—' : v === 0 ? '$0' : v < 0.01 ? '<$0.01' : '$' + v.toFixed(v < 10 ? 2 : 0));
+  const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + ' млн' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + ' тис.' : String(n || 0));
+  const usageEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function usageDayList(n) {
+    const out = [];
+    const d = new Date(usageData.today + 'T12:00:00');
+    for (let i = 0; i < n; i++) {
+      const p = (x) => String(x).padStart(2, '0');
+      out.unshift(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+      d.setDate(d.getDate() - 1);
+    }
+    return out;
+  }
+  async function renderUsage(fresh = true) {
+    if (fresh || !usageData) {
+      try { usageData = await window.knowly.usageGet(); } catch (_) { return; }
+    }
+    const all = Object.keys(usageData.days).sort();
+    const days = usageDays ? usageDayList(usageDays) : all;
+    const rows = {};
+    const perDay = days.map((day) => {
+      let cost = 0;
+      for (const [key, r] of Object.entries(usageData.days[day] || {})) {
+        const t = rows[key] || (rows[key] = { n: 0, in: 0, out: 0, cacheRead: 0, cacheWrite: 0, sec: 0, cost: 0, unknown: false });
+        for (const f of ['n', 'in', 'out', 'cacheRead', 'cacheWrite', 'sec']) t[f] += r[f] || 0;
+        if (r.cost == null) t.unknown = true; else { t.cost += r.cost; cost += r.cost; }
+      }
+      return cost;
+    });
+    const list = Object.entries(rows).sort((a, b) => b[1].cost - a[1].cost || b[1].n - a[1].n);
+    const llm = list.filter(([k]) => k.startsWith('llm|'));
+    const stt = list.filter(([k]) => k.startsWith('stt|'));
+    const sum = (arr, f) => arr.reduce((s, [, r]) => s + (r[f] || 0), 0);
+    const total = sum(list, 'cost');
+    $('#usageCost').textContent = fmtUsd(total);
+    $('#usageCostNote').textContent = list.some(([, r]) => r.unknown) ? 'без моделей з невідомою ціною' : '';
+    $('#usageRequests').textContent = fmtNum(sum(llm, 'n'));
+    $('#usageTokens').textContent = llm.length ? `токенів: ${fmtNum(sum(llm, 'in') + sum(llm, 'cacheRead') + sum(llm, 'cacheWrite'))} вхід · ${fmtNum(sum(llm, 'out'))} вихід` : '';
+    $('#usageAudio').textContent = `${Math.round(sum(stt, 'sec') / 60)} хв`;
+    $('#usageAudioCost').textContent = stt.length ? fmtUsd(sum(stt, 'cost')) : '';
+
+    // Daily bars (period ≥ 7 days)
+    const chart = $('#usageChart');
+    chart.textContent = '';
+    const bars = perDay.slice(-60);
+    const max = Math.max(...bars, 0);
+    if (days.length >= 7 && max > 0) {
+      bars.forEach((v, i) => {
+        const bar = usageEl('div', v > 0 ? 'bar' : 'bar zero');
+        bar.style.height = v > 0 ? Math.max(4, (v / max) * 100) + '%' : '2px';
+        bar.title = `${days.slice(-60)[i]}: ${fmtUsd(v)}`;
+        chart.append(bar);
+      });
+    }
+
+    const name = (key) => { const [, p, m] = key.split('|'); return { model: m, provider: PROVIDER_NAMES[p] || p }; };
+    const listEl = $('#usageList');
+    listEl.textContent = '';
+    if (!list.length) listEl.append(usageEl('div', 'empty', 'За цей період нічого не використано.'));
+    for (const [key, r] of list) {
+      const { model, provider } = name(key);
+      const row = usageEl('div', 'model-row');
+      const text = usageEl('div', 'model-text');
+      text.append(usageEl('div', 'model-id', model), usageEl('div', 'model-name', provider));
+      const meta = usageEl('div', 'model-meta');
+      meta.append(usageEl('span', 'num', key.startsWith('stt|')
+        ? `${Math.round(r.sec / 60)} хв · сесій: ${r.n}`
+        : `${r.n} запит. · ${fmtNum(r.in + r.cacheRead + r.cacheWrite)} → ${fmtNum(r.out)}`));
+      meta.append(usageEl('span', 'cost', r.unknown && !r.cost ? '?' : fmtUsd(r.cost)));
+      row.append(text, meta);
+      listEl.append(row);
+    }
+
+    // Prices of every model ever used
+    const pricesEl = $('#usagePrices');
+    pricesEl.textContent = '';
+    const keys = Object.keys(usageData.prices).sort();
+    if (!keys.length) pricesEl.append(usageEl('div', 'empty', 'Ціни з\'являться після перших запитів.'));
+    for (const key of keys) {
+      const price = usageData.prices[key] || {};
+      const { model, provider } = name(key);
+      const row = usageEl('div', 'model-row');
+      const text = usageEl('div', 'model-text');
+      text.append(usageEl('div', 'model-id', model), usageEl('div', 'model-name', provider));
+      const meta = usageEl('div', 'model-meta usage-price');
+      if (price.custom) meta.append(usageEl('span', 'pill', 'своя'));
+      else if (price.estimate) meta.append(usageEl('span', 'pill', 'орієнтовно'));
+      else if (!usageData.prices[key] || (price.in == null && price.hour == null)) meta.append(usageEl('span', 'pill', 'невідома'));
+      const fields = key.startsWith('stt|') ? [['hour', '$/год']] : [['in', 'вхід'], ['out', 'вихід']];
+      const inputs = fields.map(([f, unit]) => {
+        const input = usageEl('input');
+        input.type = 'number'; input.min = '0'; input.step = 'any';
+        input.value = price[f] != null ? String(price[f]) : '';
+        input.placeholder = '—';
+        input.title = unit;
+        meta.append(input, usageEl('span', 'unit', unit));
+        return [f, input];
+      });
+      const save = async () => {
+        const next = {};
+        for (const [f, input] of inputs) if (input.value !== '') next[f] = Number(input.value);
+        if (price.cacheRead != null && next.in === price.in) next.cacheRead = price.cacheRead;
+        usageData = await window.knowly.usageSetPrice(key, next);
+        renderUsage(false);
+      };
+      inputs.forEach(([, input]) => input.addEventListener('change', save));
+      if (price.custom) {
+        const reset = usageEl('button', 'icon-btn');
+        reset.title = 'Повернути стандартну ціну';
+        reset.innerHTML = '<i class="fa-solid fa-rotate-left"></i>';
+        reset.addEventListener('click', async () => { usageData = await window.knowly.usageSetPrice(key, null); renderUsage(false); });
+        meta.append(reset);
+      }
+      row.append(text, meta);
+      pricesEl.append(row);
+    }
+  }
+  $$('#usagePeriod button').forEach((b) => b.addEventListener('click', () => {
+    $$('#usagePeriod button').forEach((x) => x.classList.toggle('active', x === b));
+    usageDays = Number(b.dataset.days);
+    renderUsage(false);
+  }));
+  $('#usageRefresh').addEventListener('click', () => renderUsage());
+  $('#usageClear').addEventListener('click', async () => {
+    if (!confirm('Очистити всю статистику витрат? Ваші ціни залишаться.')) return;
+    usageData = await window.knowly.usageClear();
+    renderUsage(false);
+  });
+  // KnOwly writes usage every few seconds: refresh while the page is open
+  setInterval(() => { if ($('#page-usage').classList.contains('active') && !document.hidden) renderUsage(); }, 15000);
 
   function goPage(page) {
     const button = document.querySelector(`.nav-item[data-page="${page}"]`);

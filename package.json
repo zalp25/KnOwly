@@ -1,6 +1,6 @@
 {
   "name": "Knowly",
-  "version": "0.3.1-alpha.9",
+  "version": "0.3.1-alpha.10",
   "description": "KnOwly — AI study assistant (fork of OpenCluely)",
   "main": "src/main/index.js",
   "scripts": {
@@ -64,6 +64,7 @@
       "!**/*.pyc",
       "!eng.traineddata",
       "!knowly-settings.json",
+      "!usage.json",
       "!.knowly-firstrun-completed",
       "!**/.env",
       "!**/.env.*",

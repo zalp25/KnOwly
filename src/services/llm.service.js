@@ -5,6 +5,7 @@ const config = require('../core/config');
 const { promptLoader, PromptLoader } = require('../core/prompt-loader');
 const { responseLanguageDirective, SPEAKER_SOURCES_DIRECTIVE, TRANSCRIPTION_ERRORS_DIRECTIVE } = require('../core/language');
 const providers = require('./providers');
+const Usage = require('../core/usage');
 const { buildAnswerStyleDirective, answerStyleReminder, REMINDER_MARK } = require('../core/answer-style');
 const knowledgeSelect = require('../core/knowledge-select');
 const sessionManager = require('../managers/session.manager');
@@ -1077,6 +1078,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
       const config = { ...request.generationConfig, systemInstruction: request.systemInstruction };
       if (!this._supportsThinkingBudget(this.model)) delete config.thinkingConfig;
       const response = await this.client.models.generateContent({ model: this.model, contents: request.contents, config });
+      Usage.recordGemini(this.model, response.usageMetadata);
       return this.extractTextFromCandidates(response) || response.text || '';
     })();
     let timer = null;
@@ -1147,6 +1149,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
             throw new Error('Empty response from Gemini API');
           }
 
+          Usage.recordGemini(modelName, result.usageMetadata);
           const { text, finishReason } = this.extractTextFromCandidates(result);
 
           if (finishReason === 'MAX_TOKENS') {
@@ -1498,6 +1501,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
 
         let fullText = '';
         let buffer = '';
+        let usageMeta = null; // the last chunk carries the totals
 
         res.setEncoding('utf8');
         res.on('data', (chunk) => {
@@ -1515,6 +1519,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
             }
             try {
               const json = JSON.parse(payload);
+              if (json.usageMetadata) usageMeta = json.usageMetadata;
               const piece = this._extractChunkText(json);
               if (piece) {
                 fullText += piece;
@@ -1529,7 +1534,10 @@ The transcript contains speech recognition errors: see «Speech recognition erro
           }
         });
 
-        res.on('end', () => resolve(fullText.trim()));
+        res.on('end', () => {
+          Usage.recordGemini(modelName, usageMeta);
+          resolve(fullText.trim());
+        });
         res.on('error', (error) => reject(new Error(`Streaming response error: ${error.message}`)));
       });
 
@@ -1963,6 +1971,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
               firstCandidateKeys: response.candidates?.[0] ? Object.keys(response.candidates[0]) : []
             });
 
+            Usage.recordGemini(modelName, response.usageMetadata);
             const { text, finishReason } = this.extractTextFromCandidates(response);
 
             if (finishReason === 'MAX_TOKENS') {

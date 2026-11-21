@@ -39,6 +39,8 @@ const OPENAI_PRESETS = {
 };
 
 const env = (name, fallback = '') => String(process.env[name] || fallback).trim();
+const usage = require('../core/usage');
+const USAGE_HOSTS = /^https:\/\/(api\.openai\.com|openrouter\.ai|api\.deepseek\.com|api\.groq\.com)\//;
 
 function activeProvider() {
   const p = env('LLM_PROVIDER', 'gemini').toLowerCase();
@@ -207,6 +209,7 @@ async function streamAnthropic(geminiRequest, onDelta, opts = {}) {
       if (onDelta) onDelta(delta);
     });
     const final = await stream.finalMessage();
+    usage.recordAnthropic(final.model || model, final.usage);
     if (final.stop_reason === 'refusal') {
       const note = '\n\n_Модель відмовилась відповідати на це питання._';
       full += note;
@@ -274,6 +277,8 @@ async function streamOpenAI(geminiRequest, onDelta, opts = {}) {
       model: activeModel('openai'),
       messages,
       stream: true,
+      // Token usage in the last chunk (only services known to accept it)
+      ...(USAGE_HOSTS.test(url) ? { stream_options: { include_usage: true } } : {}),
       ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {})
     })
   });
@@ -297,7 +302,9 @@ async function streamOpenAI(geminiRequest, onDelta, opts = {}) {
       const data = line.slice(5).trim();
       if (data === '[DONE]') return full;
       try {
-        const d = JSON.parse(data).choices?.[0]?.delta || {};
+        const json = JSON.parse(data);
+        if (json.usage) usage.recordOpenAI(openaiPresetName() || 'openai-compatible', json.model || activeModel('openai'), json.usage);
+        const d = json.choices?.[0]?.delta || {};
         if (d.reasoning_content || d.reasoning) markThinking('start');
         const delta = d.content;
         if (delta && streamStats.thinkStart && !streamStats.thinkingMs) markThinking('end');

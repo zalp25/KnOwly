@@ -208,6 +208,7 @@ class AppController {
   }
 
   onWillQuit() {
+    require('../core/usage').flushSync();
     require('../core/logger').start(); // flush entries still buffered
     appAudio.stop();
     this.hotkeys.unregisterAll();

@@ -273,7 +273,11 @@ async function testAzure(key, region) {
 
 function loadState() {
   const env = readEnvFile(ENV_PATH);
-  const prefs = readUserSettings(USER_SETTINGS_PATH);
+  let prefs = readUserSettings(USER_SETTINGS_PATH);
+  if (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_SETTINGS_CAPTURE_LOOK) {
+    // Dev aid: the captured look (and language) also reaches the page state
+    try { prefs = { ...prefs, ...JSON.parse(process.env.KNOWLY_SETTINGS_CAPTURE_LOOK) }; } catch (_) { /* ignore */ }
+  }
   const loader = new PromptLoader(KNOWLEDGE_DIR);
   return {
     env: Object.fromEntries(ENV_KEYS.map((key) => [key, env[key] ?? ''])),
@@ -361,6 +365,30 @@ ipcMain.handle('models:probe', (_e, provider, key, model, baseUrl) => {
 });
 ipcMain.handle('apps:list', () => require('../src/services/app-audio.service').listApps());
 ipcMain.handle('kb:list', () => listKnowledge());
+
+// «Витрати»: usage.json is written by KnOwly; each row gets its price and cost here
+const Usage = require('../src/core/usage');
+const Pricing = require('../src/core/pricing');
+const USAGE_PATH = path.join(path.dirname(ENV_PATH), 'usage.json');
+function usageView(data = Usage.read(USAGE_PATH)) {
+  const prices = {};
+  for (const rows of Object.values(data.days)) {
+    for (const [key, row] of Object.entries(rows)) {
+      if (!prices[key]) prices[key] = Pricing.priceFor(key, data.prices);
+      row.cost = Pricing.costOf(key, row, data.prices);
+    }
+  }
+  return { days: data.days, prices, today: Usage.dayKey() };
+}
+ipcMain.handle('usage:get', () => usageView());
+ipcMain.handle('usage:set-price', (_e, key, price) => {
+  if (typeof key !== 'string' || !/^(llm|stt)\|/.test(key)) return usageView();
+  const clean = price && typeof price === 'object'
+    ? Object.fromEntries(Object.entries(price).filter(([k, v]) => ['in', 'out', 'cacheRead', 'hour'].includes(k) && Number.isFinite(v) && v >= 0))
+    : null;
+  return usageView(Usage.setPrice(USAGE_PATH, key, clean && Object.keys(clean).length ? clean : null));
+});
+ipcMain.handle('usage:clear', () => { Usage.clear(USAGE_PATH); return usageView(); });
 ipcMain.handle('kb:create', (_e, name) => {
   try { return createKnowledge(name); } catch (error) { return { ok: false, message: error.message }; }
 });

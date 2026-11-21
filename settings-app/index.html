@@ -26,6 +26,7 @@
       <button class="nav-item" data-page="speech"><span class="tile t-red"><i class="fa-solid fa-microphone-lines"></i></span><span>Слухання</span></button>
       <button class="nav-item" data-page="requests"><span class="tile t-teal"><i class="fa-solid fa-paper-plane"></i></span><span>Голос і скріншоти</span></button>
       <button class="nav-item" data-page="knowledge"><span class="tile t-yellow"><i class="fa-solid fa-book"></i></span><span>Бази знань</span></button>
+      <button class="nav-item" data-page="usage"><span class="tile t-green"><i class="fa-solid fa-coins"></i></span><span>Витрати</span></button>
       <div class="nav-group">Програма</div>
       <button class="nav-item" data-page="appearance"><span class="tile t-pink"><i class="fa-solid fa-droplet"></i></span><span>Вигляд</span></button>
       <button class="nav-item" data-page="bar"><span class="tile t-gray"><i class="fa-solid fa-grip"></i></span><span>Панель</span></button>
@@ -578,6 +579,45 @@
       </section>
 
       <!-- ── Про програму ────────────────────────────────────────── -->
+      <section class="page" id="page-usage">
+        <h1>Витрати</h1>
+        <p class="lead">Скільки токенів і хвилин розпізнавання використав KnOwly і приблизна вартість за цінами провайдерів. Рахується на цьому комп'ютері; точну суму показує рахунок провайдера.</p>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="tabs" id="usagePeriod">
+              <button data-days="1" class="active">Сьогодні</button>
+              <button data-days="7">7 днів</button>
+              <button data-days="30">30 днів</button>
+              <button data-days="0">Усе</button>
+            </div>
+            <div class="head-actions">
+              <button class="btn ghost small" id="usageRefresh" title="Оновити"><i class="fa-solid fa-rotate"></i></button>
+            </div>
+          </div>
+          <div class="usage-stats">
+            <div class="usage-stat"><span>Витрачено</span><b id="usageCost">$0</b><small id="usageCostNote"></small></div>
+            <div class="usage-stat"><span>Запитів до ШІ</span><b id="usageRequests">0</b><small id="usageTokens"></small></div>
+            <div class="usage-stat"><span>Хмарне розпізнавання</span><b id="usageAudio">0 хв</b><small id="usageAudioCost"></small></div>
+          </div>
+          <div class="usage-chart" id="usageChart" aria-hidden="true"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">За моделями</h2>
+          <div class="model-list usage-list" id="usageList"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Ціни</h2>
+          <div class="model-list usage-list" id="usagePrices"></div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Ціни в доларах: за 1 млн токенів (вхід / вихід) або за годину звуку. «орієнтовно» — ціни немає на сторінці провайдера; виправте, якщо знаєте точну. Локальні моделі безкоштовні.</span></p>
+          <div class="input-row" style="margin-top:14px; justify-content:flex-end">
+            <button class="btn ghost small danger" id="usageClear"><i class="fa-regular fa-trash-can"></i>Очистити статистику</button>
+          </div>
+        </div>
+      </section>
+
       <section class="page" id="page-about">
         <div class="about">
           <img class="about-logo-img" data-logo src="../assets/icons/logo-mark.png" alt="KnOwly">

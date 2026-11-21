@@ -36,6 +36,8 @@ function resolveMainEnvPath() {
 const ENV_PATH = resolveMainEnvPath();
 require('dotenv').config({ path: ENV_PATH });
 const USER_SETTINGS_PATH = userSettingsPathFor(ENV_PATH);
+// API usage for «Витрати» (KnOwly Settings) lives next to .env
+require('../core/usage').configure(require('path').join(require('path').dirname(ENV_PATH), 'usage.json'));
 
 /**
  * Write key=value pairs to .env (atomic) and apply them to process.env right

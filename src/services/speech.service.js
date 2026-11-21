@@ -679,7 +679,10 @@ class SpeechService extends EventEmitter {
       this._streamText[source] = '';
       this._wireStream(stream, source);
       stream.start().then(
-        () => logger.info('Speech stream started', { provider: this.provider, source }),
+        () => {
+          stream._usageStart = Date.now(); // billed audio time (usage.json)
+          logger.info('Speech stream started', { provider: this.provider, source });
+        },
         (error) => {
           logger.error('Speech stream failed to start', { provider: this.provider, source, error: error.message });
           this.emit('error', error.message);
@@ -734,8 +737,19 @@ class SpeechService extends EventEmitter {
     this._flushStreamText(source);
     const stream = this.streams[source];
     delete this.streams[source];
+    this._recordStreamUsage(stream);
     stream.stop().catch(() => {});
     if (this.isRecording && !Object.keys(this.streams).length) this.stopRecording();
+  }
+
+  /** Seconds a cloud stream was open: what the provider bills. */
+  _recordStreamUsage(stream) {
+    if (!stream || !stream._usageStart) return;
+    const seconds = (Date.now() - stream._usageStart) / 1000;
+    stream._usageStart = 0;
+    const c = require('./stt/catalog').CATALOG[this.provider];
+    const model = c ? (process.env[c.modelEnv] || c.defaultModel) : 'realtime';
+    require('../core/usage').recordSpeech(this.provider, model, seconds);
   }
 
   async _stopStreaming() {
@@ -746,6 +760,7 @@ class SpeechService extends EventEmitter {
       this.recording = null;
     }
     await Promise.all(Object.entries(streams).map(async ([source, stream]) => {
+      this._recordStreamUsage(stream);
       try { await stream.stop(); } catch (error) {
         logger.warn('Speech stream stop failed', { source, error: error.message });
       }
