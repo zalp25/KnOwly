@@ -36,7 +36,8 @@
     if (!toastEl) {
       toastEl = document.createElement('div');
       toastEl.className = 'knowly-toast';
-      document.body.appendChild(toastEl);
+      // A page may give toasts a place of their own (chat: under the input)
+      (document.getElementById('toastHost') || document.body).appendChild(toastEl);
     }
     toastEl.textContent = text;
     toastEl.classList.add('show');

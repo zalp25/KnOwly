@@ -451,7 +451,7 @@ class WindowManager {
     }).workArea;
     const width = Math.ceil(size.width);
     const height = Math.ceil(size.height);
-    const GAP = 6;
+    const GAP = 8;
     let x = anchor.x + anchor.width / 2 - width / 2;
     let y = anchor.y + anchor.height + GAP;
     if (y + height > area.y + area.height) y = anchor.y - height - GAP; // no room below: above
