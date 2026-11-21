@@ -895,7 +895,8 @@ class MainWindowUI {
             wanted.forEach((id) => {
                 const option = document.createElement('option');
                 option.value = id;
-                option.textContent = id;
+                // "None" is the built-in option «no notes», not a file
+                option.textContent = id.toLowerCase() === 'none' ? 'Без конспекту' : id;
                 select.appendChild(option);
             });
         }

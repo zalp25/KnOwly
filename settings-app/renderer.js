@@ -547,6 +547,20 @@
     knowledge = await window.knowly.listKnowledge();
     const list = $('#kbList');
     list.textContent = '';
+    // Built-in «no notes» option (the old knowledge/None.md file is not needed)
+    const noneSelected = String(current['pref:activeSkill'] || '').toLowerCase() === 'none';
+    list.appendChild(el('div', {
+      class: `model-row${noneSelected ? ' selected' : ''}`,
+      title: 'Клік — база під час запуску',
+      onclick: () => { setValue('pref:activeSkill', 'None'); renderKnowledge(); }
+    }, [
+      el('span', { class: 'radio' }),
+      el('div', { class: 'model-text' }, [
+        el('div', { class: 'model-id', text: 'Без конспекту' }),
+        el('div', { class: 'model-name', text: 'до запитів нічого не додається' })
+      ])
+    ]));
+    knowledge = knowledge.filter((kb) => kb.id.toLowerCase() !== 'none');
     if (!knowledge.length) list.appendChild(el('div', { class: 'empty', text: 'Поки немає жодної бази. Створіть нову або перетягніть сюди .md / .txt.' }));
     knowledge.forEach((kb) => {
       const size = kb.size < 1024 ? `${kb.size} Б` : `${(kb.size / 1024).toFixed(1)} КБ`;

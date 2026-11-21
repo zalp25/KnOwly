@@ -10,3 +10,7 @@ bin/
 __pycache__/
 knowly-settings.json
 *.tmp
+
+# The user's own notes (knowledge bases) stay local; the folder itself is kept
+knowledge/*
+!knowledge/.gitkeep

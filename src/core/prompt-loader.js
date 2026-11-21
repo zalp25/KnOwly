@@ -7,7 +7,7 @@ const { selectKnowledge } = require('./knowledge-select');
  * Knowledge bases ("skills") are plain Markdown files in ./knowledge.
  *
  *   knowledge/DSA.md   -> skill "DSA"   (file content = system prompt)
- *   knowledge/None.md  -> skill "None"  (empty = plain request to the AI)
+ *   skill "None" is built in (no file): a plain request to the AI, shown as «Без конспекту»
  *
  * Nothing about any particular skill lives in code: the skill id and the name
  * shown in the UI are simply the file name without ".md". Adding a knowledge
