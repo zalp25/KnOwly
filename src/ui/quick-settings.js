@@ -152,6 +152,7 @@
         }
         if (document.activeElement !== sel) sel.value = cloud.current;
       }
+      showCloudModelNote(cloud && sp.provider !== 'whisper');
     }
     seg('qsListenMode', sp.listenMode);
     $('qsAppRow').style.display = sp.appAudioSupported && sp.listenMode !== 'mic' ? '' : 'none';
@@ -209,6 +210,15 @@
   $('qsTest').addEventListener('click', () => { api.testAiConnection().then(refresh).catch(refresh); });
 
   $('qsSpeechProvider').addEventListener('change', (e) => set({ speechProvider: e.target.value }));
+  // Full description of the chosen cloud model (the list cuts it off)
+  function showCloudModelNote(visible) {
+    const note = $('qsCloudModelNote');
+    if (!note) return;
+    const opt = $('qsCloudModel').selectedOptions[0];
+    note.textContent = visible && opt ? opt.textContent : '';
+    note.style.display = note.textContent ? '' : 'none';
+  }
+  if ($('qsCloudModel')) $('qsCloudModel').addEventListener('change', () => showCloudModelNote(true));
   $('qsWhisperModel').addEventListener('change', (e) => set({ whisperModel: e.target.value }));
   if ($('qsCloudModel')) $('qsCloudModel').addEventListener('change', (e) => set({ sttModel: e.target.value }));
   const segClick = (id, fn) => $(id).querySelectorAll('button').forEach((b) => b.addEventListener('click', () => fn(b.dataset.v)));

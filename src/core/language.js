@@ -66,7 +66,8 @@ function whisperInitialPrompt(language) {
  * spelled in Latin script instead of being transliterated.
  */
 const TECH_TERMS = [
-  'Python', 'JavaScript', 'TypeScript', 'Java', 'C++', 'C#', 'Go', 'Rust', 'Kotlin', 'SQL',
+  'Python', 'JavaScript', 'TypeScript', 'Java', 'C++', 'C#', 'Go', 'Rust', 'Kotlin', 'SQL', 'NoSQL',
+  'PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'database', 'query', 'index', 'transaction',
   'React', 'Node.js', 'Docker', 'Kubernetes', 'Git', 'GitHub', 'Linux', 'API', 'REST', 'JSON',
   'HTTP', 'frontend', 'backend', 'framework', 'deploy', 'commit', 'pull request', 'merge',
   'binary search', 'two pointers', 'sliding window', 'hash map', 'linked list', 'stack', 'queue',
@@ -118,10 +119,13 @@ const TRANSCRIPTION_ERRORS_DIRECTIVE = `## Speech recognition errors (important)
 The question was produced by automatic speech recognition and is often garbled. Expect:
 - misheard and similar-sounding words; terms, formulas and symbols spelled by ear, often in Cyrillic ("хеш меп" = hash map, "пі вел'ю" = p-value, "ес зал" = S_зал);
 - split, merged or missing words, wrong numbers and units, no punctuation, sentences cut in the middle;
-- a few words from another speaker, speaker echo or background noise mixed in.
+- a few words from another speaker, speaker echo or background noise mixed in;
+- false technical terms: the recognizer is biased towards a fixed vocabulary (stack, heap, merge, DFS, BFS, hash map…), so an unclear word is often replaced by one of these even when the speaker meant something else;
+- English acronyms read letter by letter with Ukrainian or Russian pronunciation ("ес-кю-ель" / "еск'юель" = SQL, "ноу ес-кю-ель" = NoSQL, "ей-пі-ай" = API, "джейсон" = JSON).
 Treat the text as a noisy hint of what was asked. Before answering, silently:
 - find the words that do not fit the meaning of the question;
 - match them against the terms, formulas and symbols of the knowledge base (if any), the earlier conversation and the topic, and pick the most likely intended meaning;
+- prefer the reading that makes a natural, common question ("difference between SQL and NoSQL" over "difference between heap and no merge"), judging by sound similarity, not by the literal words;
 - answer the corrected question.
 Do not quote or discuss recognition errors. Only if your correction changes what is asked (another term or quantity), start with one short line "Understood as: …" written in the answer language. If two readings are equally likely, answer the more likely one and name the other in one sentence.`;
 
