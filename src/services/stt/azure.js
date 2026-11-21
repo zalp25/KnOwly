@@ -26,7 +26,7 @@ class AzureStream extends SttStream {
     speechConfig.setProperty(sdk.PropertyId.SpeechServiceConnection_EndSilenceTimeoutMs, '2000');
     speechConfig.setProperty(sdk.PropertyId.Speech_SegmentationSilenceTimeoutMs, String(this.settings.segmentationSilenceMs || 800));
 
-    const locales = [...new Set((this.settings.languages || ['uk']).map((l) => LOCALES[l] || l).filter(Boolean))].slice(0, 4);
+    const locales = [...new Set((this.settings.languages || ['en']).map((l) => LOCALES[l] || l).filter(Boolean))].slice(0, 4);
     this.pushStream = sdk.AudioInputStream.createPushStream();
     this.audioConfig = sdk.AudioConfig.fromStreamInput(this.pushStream);
     if (locales.length > 1) {
@@ -35,7 +35,7 @@ class AzureStream extends SttStream {
       const auto = sdk.AutoDetectSourceLanguageConfig.fromLanguages(locales);
       this.recognizer = sdk.SpeechRecognizer.FromConfig(speechConfig, auto, this.audioConfig);
     } else {
-      speechConfig.speechRecognitionLanguage = locales[0] || 'uk-UA';
+      speechConfig.speechRecognitionLanguage = locales[0] || 'en-US';
       this.recognizer = new sdk.SpeechRecognizer(speechConfig, this.audioConfig);
     }
     const terms = this.settings.terms || [];

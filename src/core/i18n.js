@@ -19,7 +19,9 @@
   let lang = 'uk';
 
   const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
-  const normalizeLang = (l) => (LANGS[l] ? l : 'uk');
+  // New users get English; Ukrainian stays the source text of the code
+  const DEFAULT_LANG = 'en';
+  const normalizeLang = (l) => (LANGS[l] ? l : DEFAULT_LANG);
 
   function register(entries) {
     for (const [uk, tr] of Object.entries(entries || {})) {
@@ -71,7 +73,7 @@
   function setLanguage(l) { lang = normalizeLang(l); return lang; }
   function getLanguage() { return lang; }
 
-  const api = { LANGS, register, translate, t, setLanguage, getLanguage, normalizeLang };
+  const api = { LANGS, DEFAULT_LANG, register, translate, t, setLanguage, getLanguage, normalizeLang };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.KnowlyI18n = api;
 })(typeof window !== 'undefined' ? window : null);

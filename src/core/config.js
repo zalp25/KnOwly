@@ -48,16 +48,17 @@ class ConfigManager {
         // Override with CAPTURE_SYSTEM_AUDIO=false.
         captureSystemAudio: true,
         azure: {
-          language: 'uk-UA',
+          language: 'en-US',
           enableDictation: true,
           enableAudioLogging: false,
           outputFormat: 'detailed'
         },
         whisper: {
           model: 'auto', // turbo with an NVIDIA GPU, small on the CPU (src/core/whisper-models.js)
-          // Ukrainian-first. A fixed language is far more accurate than
-          // 'auto' for uk: auto-detect often mislabels Ukrainian as Russian.
-          language: 'uk',
+          // A fixed language is far more accurate than 'auto' (auto-detect
+          // often mislabels Ukrainian as Russian). New users: English;
+          // KnOwly Settings → Слухання → Мова changes it.
+          language: 'en',
           // Biases decoding towards Ukrainian spelling + English tech terms.
           // Override with WHISPER_INITIAL_PROMPT; set it to "none" to disable.
           initialPrompt: require('./language').WHISPER_INITIAL_PROMPT,

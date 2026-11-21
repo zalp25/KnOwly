@@ -23,7 +23,7 @@ class SonioxStream extends WebSocketSttStream {
   _headers() { return { Authorization: `Bearer ${this.settings.key}` }; }
 
   _onOpen() {
-    const { model, languages = ['uk', 'en', 'ru'], terms = [] } = this.settings;
+    const { model, languages = ['en', 'uk', 'ru'], terms = [] } = this.settings;
     const config = {
       model: model || 'stt-rt-v6',
       audio_format: 'pcm_s16le',

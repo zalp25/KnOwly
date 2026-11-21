@@ -3,7 +3,7 @@
  * Provider modules (and their SDK / `ws`) load only when a stream is created.
  *
  * Shared settings (.env):
- *   SPEECH_LANGUAGES  languages spoken, most frequent first (default "uk,en,ru"):
+ *   SPEECH_LANGUAGES  languages spoken, most frequent first (default "en,uk,ru"):
  *                     used as hints / auto-detect candidates for code-switching
  *   SPEECH_VOCAB      extra terms, comma separated, on top of language.js TECH_TERMS
  */
@@ -66,7 +66,7 @@ function label(provider) {
 
 /** Languages (ISO 639-1, primary first) and vocabulary shared by all providers. */
 function commonSettings(env = process.env) {
-  const languages = list(env.SPEECH_LANGUAGES, ['uk', 'en', 'ru']).map((l) => l.toLowerCase().slice(0, 5));
+  const languages = list(env.SPEECH_LANGUAGES, ['en', 'uk', 'ru']).map((l) => l.toLowerCase().slice(0, 5));
   const extra = list(env.SPEECH_VOCAB, []);
   const terms = [...new Set([...extra, ...TECH_TERMS])];
   return { languages, terms };

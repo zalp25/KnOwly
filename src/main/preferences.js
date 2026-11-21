@@ -116,11 +116,11 @@ module.exports = {
       azureRegion: process.env.AZURE_SPEECH_REGION || '',
       whisperCommand: process.env.WHISPER_COMMAND || '',
       whisperModel: process.env.WHISPER_MODEL || 'auto',
-      whisperLanguage: process.env.WHISPER_LANGUAGE || 'uk',
+      whisperLanguage: process.env.WHISPER_LANGUAGE || 'en',
       whisperDevice: process.env.WHISPER_DEVICE || 'auto',
       whisperCaptureMode: process.env.WHISPER_CAPTURE_MODE ||
         (process.env.WHISPER_MANUAL_CAPTURE === 'true' ? 'manual' : 'vad'),
-      whisperResponseTarget: process.env.WHISPER_RESPONSE_TARGET || 'both',
+      whisperResponseTarget: process.env.WHISPER_RESPONSE_TARGET || 'chat',
       whisperSegmentMs: process.env.WHISPER_SEGMENT_MS || '4000',
       geminiKey: process.env.GEMINI_API_KEY || '',
 

@@ -31,11 +31,11 @@ class SpeechmaticsStream extends WebSocketSttStream {
   _headers() { return { Authorization: `Bearer ${this.settings.key}` }; }
 
   _onOpen() {
-    const { model = 'enhanced', languages = ['uk', 'en', 'ru'], terms = [] } = this.settings;
+    const { model = 'enhanced', languages = ['en', 'uk', 'ru'], terms = [] } = this.settings;
     const multi = MULTI_MODELS.has(model);
     const transcriptionConfig = {
       model,
-      language: multi ? 'multi' : (languages[0] || 'uk'),
+      language: multi ? 'multi' : (languages[0] || 'en'),
       enable_partials: true,
       max_delay: 1.0, // lowest stable latency for finals (range 0.7–4)
       additional_vocab: terms.slice(0, 1000).map((content) => ({ content }))

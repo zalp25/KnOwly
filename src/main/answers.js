@@ -395,7 +395,7 @@ module.exports = {
    * "overlay" is the answer window under the bar. The env name is historical.
    */
   getResponseTarget() {
-    const configured = String(process.env.WHISPER_RESPONSE_TARGET || 'both').trim().toLowerCase();
+    const configured = String(process.env.WHISPER_RESPONSE_TARGET || 'chat').trim().toLowerCase();
     return VOICE_TARGETS.includes(configured) ? configured : 'both';
   },
 
