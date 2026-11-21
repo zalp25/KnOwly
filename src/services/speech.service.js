@@ -723,7 +723,7 @@ class SpeechService extends EventEmitter {
   }
 
   _flushStreamText(source) {
-    const text = String((this._streamText && this._streamText[source]) || '').trim();
+    const text = require('../core/language').cleanTranscript((this._streamText && this._streamText[source]) || '');
     if (this._streamText) this._streamText[source] = '';
     if (text) this.emit('transcription', text, { source });
   }
@@ -1978,7 +1978,8 @@ class SpeechService extends EventEmitter {
 
     try {
       const transcript = await this._transcribeWhisperBuffer(audioBuffer);
-      const clean = transcript ? transcript.trim() : '';
+      // Prompt echoes, loops and doubled sentences out (core/language.js)
+      const clean = transcript ? require('../core/language').cleanTranscript(transcript) : '';
       if (clean && !this._isHallucinatedTranscript(clean)) {
         this.emit('transcription', clean, { source: 'mic' });
       } else if (clean) {

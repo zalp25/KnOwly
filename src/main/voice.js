@@ -44,6 +44,11 @@ module.exports = {
   handleTranscriptionFragment(text, source = 'mic') {
     const fragment = (text || '').trim();
     if (!fragment) return;
+    // The same words twice in a row (a recognizer repeat, or the microphone
+    // hearing the speakers) are one utterance, not two.
+    const norm = fragment.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    if (this._utteranceBuffer && norm && norm === this._utteranceLastNorm) return;
+    this._utteranceLastNorm = norm;
 
     // System sound = the other person, mic = the user.
     const speaker = source === 'system' ? 'system' : 'mic';
