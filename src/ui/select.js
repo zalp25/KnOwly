@@ -76,6 +76,15 @@
     });
     new MutationObserver(sync).observe(select, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'selected', 'label'] });
 
+    /** Keeps an item visible inside the menu (scrollIntoView would also scroll the page). */
+    function reveal(el) {
+      if (!el) return;
+      const top = el.offsetTop;
+      const bottom = top + el.offsetHeight;
+      if (top < menu.scrollTop) menu.scrollTop = top - 4;
+      else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight + 4;
+    }
+
     function renderItems() {
       menu.textContent = '';
       Array.from(select.options).forEach((opt, i) => {
@@ -122,7 +131,7 @@
       button.setAttribute('aria-expanded', 'true');
       place();
       const sel = menu.querySelector('.is-selected');
-      if (sel) sel.scrollIntoView({ block: 'nearest' });
+      reveal(sel);
       root.dispatchEvent(new Event('knowly-menu-changed'));
     }
 
@@ -159,7 +168,7 @@
       active = i;
       renderItems();
       const el = menu.querySelector('.is-active');
-      if (el) el.scrollIntoView({ block: 'nearest' });
+      reveal(el);
     }
 
     button.addEventListener('click', (e) => {
@@ -202,7 +211,7 @@
           if ((select.options[i].textContent || '').trim().toLowerCase().startsWith(k)) { active = i; renderItems(); break; }
         }
         const el = menu.querySelector('.is-active');
-        if (el) el.scrollIntoView({ block: 'nearest' });
+        reveal(el);
       }
     });
 

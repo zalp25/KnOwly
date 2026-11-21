@@ -74,15 +74,19 @@ async function runCapture({ windowManager, logger, dir, ctrl }) {
     let extra = {};
     try { extra = JSON.parse(process.env.KNOWLY_CAPTURE_LOOK || '{}'); } catch (_) { /* ignore */ }
     const look = JSON.stringify(normalizeAppearance(extra));
+    // KNOWLY_CAPTURE_OPACITY=0.94: README pictures read better than with a very see-through setting
+    const opacity = Number(process.env.KNOWLY_CAPTURE_OPACITY);
     for (const win of [main, chat, answer]) {
       await js(win, `window.knowlyGlass && window.knowlyGlass.applyAppearance(${look})`);
+      if (opacity) await js(win, `window.knowlyGlass && window.knowlyGlass.applyOpacity(${opacity})`);
     }
     // The chat restores the saved conversation; show only the demo (the saved one is untouched)
     await js(chat, "document.getElementById('chatMessages').innerHTML = ''");
 
     // Neutral demo knowledge base on the bar (display only, not selected)
     await js(main, `(() => { const s = document.getElementById('skillSelect');
-      if (s && [...s.options].some((o) => o.value === 'DSA')) s.value = 'DSA'; })()`);
+      const pick = ['DSA', 'Programming'].find((id) => s && [...s.options].some((o) => o.value === id));
+      if (pick) s.value = pick; })()`);
 
     const quick = async (tab, name) => {
       await js(main, `(() => { const pop = document.getElementById('quickPopover') || document.querySelector('.qs-popover');

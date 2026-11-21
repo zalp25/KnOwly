@@ -77,16 +77,17 @@
       .message.user {
         margin-left: 15%;
         padding: 8px 12px;
-        border-radius: var(--r-lg) var(--r-lg) var(--r-xs) var(--r-lg);
+        border-radius: var(--r-lg);
         background: var(--accent-soft);
         box-shadow: inset 0 0 0 0.5px var(--accent-line);
       }
+      .message.user .message-time, .message.transcription .message-time { margin-bottom: 2px; }
       .message.user .message-time { text-align: right; }
       /* Speech heard by the microphone / system audio */
       .message.transcription {
         margin-right: 15%;
         padding: 8px 12px;
-        border-radius: var(--r-lg) var(--r-lg) var(--r-lg) var(--r-xs);
+        border-radius: var(--r-lg);
         background: var(--group);
         box-shadow: inset 0 0 0 0.5px var(--separator);
       }
@@ -427,7 +428,7 @@
 
         const timeDiv = document.createElement('div');
         timeDiv.className = 'message-time';
-        timeDiv.textContent = new Date().toLocaleTimeString();
+        timeDiv.textContent = chatTime();
 
         const textDiv = document.createElement('div');
         textDiv.className = 'message-text';
@@ -477,7 +478,7 @@
 
         const timeDiv = document.createElement('div');
         timeDiv.className = 'message-time';
-        timeDiv.textContent = new Date().toLocaleTimeString();
+        timeDiv.textContent = chatTime();
 
         const textDiv = document.createElement('div');
         textDiv.className = 'message-text thinking-dots';
@@ -652,7 +653,7 @@
         messageDiv.className = 'message assistant';
         const timeDiv = document.createElement('div');
         timeDiv.className = 'message-time';
-        timeDiv.textContent = new Date().toLocaleTimeString();
+        timeDiv.textContent = chatTime();
         const textDiv = document.createElement('div');
         textDiv.className = 'message-text';
 
@@ -712,6 +713,11 @@
         // Add each code snippet separately
         blocks.forEach(b => addCodeSnippet(b.language, b.code));
         addAnswerActions(response);
+      }
+
+      // Message time: 24-hour «13:50», no seconds, the same in every interface language
+      function chatTime() {
+        return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       }
 
       // Answer metrics (src/ui/answer-metrics.js) on the actions row of the last answer
@@ -830,7 +836,7 @@
             entry.div.className = 'message assistant streaming';
             const timeDiv = document.createElement('div');
             timeDiv.className = 'message-time';
-            timeDiv.textContent = new Date().toLocaleTimeString();
+            timeDiv.textContent = chatTime();
             entry.textDiv = document.createElement('div');
             entry.textDiv.className = 'message-text';
             entry.div.appendChild(timeDiv);

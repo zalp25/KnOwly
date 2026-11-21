@@ -64,7 +64,7 @@ html[data-theme="light"] .kselect-field .kselect-button { background: #fff; }
 
 /* The menu */
 .kselect-menu {
-  position: fixed;
+  position: fixed; /* offsetTop of items is relative to the menu */
   z-index: 10000;
   display: none;
   box-sizing: border-box;
