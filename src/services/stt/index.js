@@ -12,7 +12,8 @@ const { CATALOG } = require('./catalog');
 
 const STREAMS = {
   soniox: () => require('./soniox').SonioxStream,
-  elevenlabs: () => require('./elevenlabs').ElevenLabsStream
+  elevenlabs: () => require('./elevenlabs').ElevenLabsStream,
+  speechmatics: () => require('./speechmatics').SpeechmaticsStream
 };
 
 const PROVIDERS = {

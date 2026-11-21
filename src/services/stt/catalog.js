@@ -99,6 +99,32 @@ const CATALOG = {
     test(key, model) {
       return require('./elevenlabs').probe(key, model);
     }
+  },
+
+  // docs.speechmatics.com: wss://{eu|us|au}.rt.speechmatics.com/v2, Bearer auth;
+  // key check = temporary realtime key: POST https://mp.speechmatics.com/v1/jwts?type=rt.
+  speechmatics: {
+    label: 'Speechmatics',
+    keyEnv: 'SPEECHMATICS_API_KEY',
+    modelEnv: 'SPEECHMATICS_MODEL',
+    defaultModel: 'enhanced',
+    models: [
+      { id: 'enhanced', name: 'Enhanced · найточніша, українська + словник термінів' },
+      { id: 'standard', name: 'Standard · дешевша' },
+      { id: 'melia-1', name: 'Melia 1 · кілька мов сама (multi)' },
+      { id: 'oak-1', name: 'Oak 1 · кілька мов сама (multi)' }
+    ],
+    extraEnv: [{
+      env: 'SPEECHMATICS_REGION', setting: 'region', default: 'eu', label: 'Регіон',
+      options: [{ id: 'eu', name: 'Європа (eu)' }, { id: 'us', name: 'США (us)' }, { id: 'au', name: 'Австралія (au)' }]
+    }],
+    keyUrl: 'https://portal.speechmatics.com/settings/api-keys/',
+    pricing: 'Реальний час: Enhanced $0,80/год, Standard $0,45/год, Melia 1 $0,40/год. При реєстрації $100 кредитів на 12 місяців без картки; на безкоштовному — до 2 одночасних сесій.',
+    hint: 'Enhanced і Standard розпізнають одну мову (перша з «Мов розмови»), англійські терміни йдуть через словник. Melia 1 / Oak 1 самі перемикаються між мовами. Автовизначення мови в реальному часі Speechmatics не підтримує.',
+    async test(key) {
+      const res = await httpJson({ url: 'https://mp.speechmatics.com/v1/jwts?type=rt', method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: { ttl: 60 } });
+      return checkResult(res, { label: 'Speechmatics' });
+    }
   }
 };
 
