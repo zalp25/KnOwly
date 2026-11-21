@@ -231,10 +231,7 @@
     const scale = Number(current['pref:textScale']) || 1;
     $('#textScaleValue').textContent = `${Math.round(scale * 100)}%`;
     $('#textPreview').style.fontSize = `${(13.5 * scale).toFixed(1)}px`;
-    const accent = window.KnowlyAppearance.normalizeAppearance({ accent: current['pref:accent'] }).accentColors;
-    // The picked accent recolours this app as well (live, before saving).
-    document.documentElement.style.setProperty('--accent', accent.dark);
-    document.documentElement.style.setProperty('--accent-2', accent.dark);
+    applyLook();
 
     renderFavCount();
   }
@@ -870,6 +867,78 @@
   // ── Appearance ──────────────────────────────────────────────────────
 
   const Look = window.KnowlyAppearance;
+  const LOOK_PREFS = ['accent', 'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'textScale'];
+
+  /** The look being edited (unsaved values included). */
+  function currentLookPrefs() {
+    const prefs = {};
+    LOOK_PREFS.forEach((key) => {
+      const value = current[`pref:${key}`];
+      if (value !== undefined) prefs[key] = key === 'reducedMotion' ? value === 'true' : value;
+    });
+    return prefs;
+  }
+
+  // This window previews «Вигляд» live: tokens on <html>, window chrome in main.
+  let chromeKey = '';
+  function applyLook() {
+    const prefs = currentLookPrefs();
+    const look = Look.normalizeAppearance(prefs);
+    Look.applyToRoot(look, document.documentElement, { nativeMaterial: false });
+    const key = `${look.theme}|${look.material}`;
+    if (key !== chromeKey && window.knowly.setLook) {
+      chromeKey = key;
+      window.knowly.setLook(prefs).catch(() => {});
+    }
+  }
+  try {
+    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyLook());
+  } catch (_) { /* old engine */ }
+
+  // ── Page heads and sidebar search ───────────────────────────────────
+
+  /** Each page opens with its sidebar tile, title and lead (no duplicated markup). */
+  function buildPageHeads() {
+    $$('.nav-item[data-page]').forEach((button) => {
+      const page = document.getElementById(`page-${button.dataset.page}`);
+      const title = page && page.querySelector(':scope > h1');
+      if (!title) return;
+      const lead = page.querySelector(':scope > .lead');
+      const text = el('div', { class: 'page-head-text' }, [title, lead]);
+      page.prepend(el('div', { class: 'page-head' }, [button.querySelector('.tile').cloneNode(true), text]));
+    });
+  }
+
+  /** Filters the sidebar by page names and by everything written on the pages. */
+  function bindNavSearch() {
+    const input = $('#navSearch');
+    const items = $$('.nav-item[data-page]').map((button) => {
+      const page = document.getElementById(`page-${button.dataset.page}`);
+      return { button, text: `${button.textContent} ${page ? page.textContent : ''}`.toLowerCase().replace(/s+/g, ' ') };
+    });
+    const filter = () => {
+      const q = input.value.trim().toLowerCase();
+      let shown = 0;
+      items.forEach(({ button, text }) => {
+        const hit = !q || text.includes(q);
+        button.hidden = !hit;
+        if (hit) shown += 1;
+      });
+      $$('.nav-group').forEach((g) => { g.hidden = !!q; });
+      $('#navEmpty').hidden = shown > 0;
+    };
+    input.addEventListener('input', filter);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        const first = items.find(({ button }) => !button.hidden);
+        if (first) first.button.click();
+      }
+      if (event.key === 'Escape') { input.value = ''; filter(); }
+    });
+    document.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyF' && !editing) { event.preventDefault(); input.focus(); input.select(); }
+    });
+  }
   function renderAccent() {
     const host = $('#accentSwatches');
     host.textContent = '';
@@ -877,7 +946,7 @@
       host.appendChild(el('button', {
         class: `swatch${current['pref:accent'] === key ? ' active' : ''}`,
         title: a.name,
-        style: `--a:${a.dark};--b:${a.dark}`,
+        style: `--a:${document.documentElement.dataset.theme === 'light' ? a.light : a.dark}`,
         onclick: () => { setValue('pref:accent', key); renderAccent(); }
       }, [el('span', { class: 'swatch-dot' }), a.name]));
     });
@@ -911,6 +980,7 @@
       recordingId = null;
       $$('.nav-item').forEach((b) => b.classList.toggle('active', b === button));
       $$('.page').forEach((page) => page.classList.toggle('active', page.id === `page-${button.dataset.page}`));
+      $('#toolbarTitle').textContent = button.lastElementChild.textContent;
       $('.content').scrollTop = 0;
       if (button.dataset.page === 'model' && catalogs[catalogProvider] === null) loadCatalog(catalogProvider);
       if (button.dataset.page === 'speech') loadApps();
@@ -1130,6 +1200,8 @@
     original = effective(data);
     current = { ...original };
     buildCloudStt();
+    buildPageHeads();
+    bindNavSearch();
     bindForm();
     bindActions();
     bindCloudStt();

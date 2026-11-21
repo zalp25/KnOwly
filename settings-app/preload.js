@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('knowly', {
   importKnowledge: (files) => ipcRenderer.invoke('kb:import', files),
   pickKnowledgeFiles: () => ipcRenderer.invoke('kb:pick'),
   probeShortcut: (accelerator) => ipcRenderer.invoke('shortcut:probe', accelerator),
+  setLook: (prefs) => ipcRenderer.invoke('window:look', prefs),
   onGoPage: (callback) => ipcRenderer.on('go-page', (_e, page) => callback(page)),
   openPath: (kind) => ipcRenderer.invoke('open:path', kind),
   openUrl: (url) => ipcRenderer.invoke('open:url', url),

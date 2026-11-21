@@ -5,36 +5,37 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
   <title>KnOwly Settings</title>
   <link rel="stylesheet" href="../assets/vendor/fontawesome/all.min.css">
+  <link rel="stylesheet" href="../src/styles/tokens.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="titlebar">
-    <div class="brand">
-      <img class="logo-img" src="../assets/icons/logo-mark.png" alt="">
-      <span class="brand-name">Kn<b>O</b>wly</span>
-      <span class="brand-sub">Settings</span>
-    </div>
-  </header>
-
   <div class="layout">
     <nav class="sidebar" aria-label="Розділи">
+      <div class="brand">
+        <img class="logo-img" src="../assets/icons/logo-mark.png" alt="">
+        <span class="brand-name">Kn<b>O</b>wly</span>
+      </div>
+      <label class="side-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="navSearch" placeholder="Пошук" spellcheck="false" autocomplete="off"></label>
+      <div class="nav-empty" id="navEmpty" hidden>Нічого не знайдено</div>
       <div class="nav-group">ШІ</div>
-      <button class="nav-item active" data-page="connections"><i class="fa-solid fa-plug"></i><span>Підключення</span></button>
-      <button class="nav-item" data-page="model"><i class="fa-solid fa-star"></i><span>Моделі ШІ</span></button>
-      <button class="nav-item" data-page="answers"><i class="fa-solid fa-graduation-cap"></i><span>Відповіді</span></button>
+      <button class="nav-item active" data-page="connections"><span class="tile t-blue"><i class="fa-solid fa-plug"></i></span><span>Підключення</span></button>
+      <button class="nav-item" data-page="model"><span class="tile t-indigo"><i class="fa-solid fa-star"></i></span><span>Моделі ШІ</span></button>
+      <button class="nav-item" data-page="answers"><span class="tile t-orange"><i class="fa-solid fa-graduation-cap"></i></span><span>Відповіді</span></button>
       <div class="nav-group">Робота</div>
-      <button class="nav-item" data-page="speech"><i class="fa-solid fa-microphone-lines"></i><span>Слухання</span></button>
-      <button class="nav-item" data-page="requests"><i class="fa-solid fa-paper-plane"></i><span>Голос і скріншоти</span></button>
-      <button class="nav-item" data-page="knowledge"><i class="fa-solid fa-book"></i><span>Бази знань</span></button>
+      <button class="nav-item" data-page="speech"><span class="tile t-red"><i class="fa-solid fa-microphone-lines"></i></span><span>Слухання</span></button>
+      <button class="nav-item" data-page="requests"><span class="tile t-teal"><i class="fa-solid fa-paper-plane"></i></span><span>Голос і скріншоти</span></button>
+      <button class="nav-item" data-page="knowledge"><span class="tile t-yellow"><i class="fa-solid fa-book"></i></span><span>Бази знань</span></button>
       <div class="nav-group">Програма</div>
-      <button class="nav-item" data-page="appearance"><i class="fa-solid fa-droplet"></i><span>Вигляд</span></button>
-      <button class="nav-item" data-page="bar"><i class="fa-solid fa-grip"></i><span>Панель</span></button>
-      <button class="nav-item" data-page="shortcuts"><i class="fa-solid fa-keyboard"></i><span>Гарячі клавіші</span></button>
+      <button class="nav-item" data-page="appearance"><span class="tile t-pink"><i class="fa-solid fa-droplet"></i></span><span>Вигляд</span></button>
+      <button class="nav-item" data-page="bar"><span class="tile t-gray"><i class="fa-solid fa-grip"></i></span><span>Панель</span></button>
+      <button class="nav-item" data-page="shortcuts"><span class="tile t-gray"><i class="fa-solid fa-keyboard"></i></span><span>Гарячі клавіші</span></button>
 
       <div class="sidebar-spacer"></div>
-      <button class="nav-item" data-page="about"><i class="fa-solid fa-circle-info"></i><span>Про програму</span></button>
+      <button class="nav-item" data-page="about"><span class="tile t-gray"><i class="fa-solid fa-circle-info"></i></span><span>Про програму</span></button>
     </nav>
 
+    <div class="main">
+    <header class="toolbar"><h1 class="toolbar-title" id="toolbarTitle">Підключення</h1></header>
     <main class="content">
       <!-- ── Підключення ─────────────────────────────────────────── -->
       <section class="page active" id="page-connections">
@@ -498,6 +499,7 @@
         </div>
       </section>
     </main>
+    </div>
   </div>
 
   <!-- Unsaved-changes bar -->

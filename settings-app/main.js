@@ -11,7 +11,7 @@
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
-const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut, nativeTheme } = require('electron');
 
 const PROJECT_DIR = path.join(__dirname, '..');
 const { MAIN_APP_DIR_NAME, resolveEnvPath, userSettingsPathFor } = require('../src/core/paths');
@@ -19,6 +19,7 @@ const { readEnvFile, writeEnvUpdates } = require('../src/core/env-file');
 const { readUserSettings, writeUserSettings } = require('../src/core/user-settings');
 const { PromptLoader } = require('../src/core/prompt-loader');
 const config = require('../src/core/config');
+const { normalizeAppearance } = require('../src/core/appearance');
 
 app.setName('KnOwly Settings');
 
@@ -511,7 +512,32 @@ app.on('before-quit', () => { if (downloadChild) downloadChild.kill(); });
 
 // ── Window ────────────────────────────────────────────────────────────────
 
+const TOOLBAR_HEIGHT = 52; // settings-app/styles.css .toolbar
+
+/** Window chrome for a look: theme source, background, caption buttons. */
+function chromeFor(look) {
+  nativeTheme.themeSource = look.theme; // 'dark' | 'light' | 'system'
+  const dark = nativeTheme.shouldUseDarkColors;
+  return {
+    backgroundColor: dark ? '#1e1e20' : '#f6f6f8',
+    // Transparent: the page's toolbar shows through behind the caption buttons
+    titleBarOverlay: { color: '#00000000', symbolColor: dark ? '#e5e5ea' : '#3a3a3c', height: TOOLBAR_HEIGHT }
+  };
+}
+
+// The page previews «Вигляд» changes live (before saving).
+ipcMain.handle('window:look', (event, prefs) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed()) return null;
+  const look = normalizeAppearance(prefs);
+  const chrome = chromeFor(look);
+  try { win.setTitleBarOverlay(chrome.titleBarOverlay); } catch (_) { /* not Windows */ }
+  win.setBackgroundColor(chrome.backgroundColor);
+  return { dark: nativeTheme.shouldUseDarkColors };
+});
+
 function createWindow() {
+  const chrome = chromeFor(normalizeAppearance(readUserSettings(USER_SETTINGS_PATH)));
   const win = new BrowserWindow({
     width: 1060,
     height: 720,
@@ -520,9 +546,9 @@ function createWindow() {
     show: false,
     title: 'KnOwly Settings',
     icon: path.join(__dirname, '..', 'assets', 'icons', 'settings-app.png'),
-    backgroundColor: '#0d0f14',
+    backgroundColor: chrome.backgroundColor,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0d0f14', symbolColor: '#c9cfdb', height: 44 },
+    titleBarOverlay: chrome.titleBarOverlay,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
