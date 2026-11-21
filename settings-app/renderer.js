@@ -231,10 +231,10 @@
     const scale = Number(current['pref:textScale']) || 1;
     $('#textScaleValue').textContent = `${Math.round(scale * 100)}%`;
     $('#textPreview').style.fontSize = `${(13.5 * scale).toFixed(1)}px`;
-    const accent = window.KnowlyAppearance.ACCENTS[current['pref:accent']] || window.KnowlyAppearance.ACCENTS.violet;
+    const accent = window.KnowlyAppearance.normalizeAppearance({ accent: current['pref:accent'] }).accentColors;
     // The picked accent recolours this app as well (live, before saving).
-    document.documentElement.style.setProperty('--accent', accent.colors[0]);
-    document.documentElement.style.setProperty('--accent-2', accent.colors[1]);
+    document.documentElement.style.setProperty('--accent', accent.dark);
+    document.documentElement.style.setProperty('--accent-2', accent.dark);
 
     renderFavCount();
   }
@@ -877,7 +877,7 @@
       host.appendChild(el('button', {
         class: `swatch${current['pref:accent'] === key ? ' active' : ''}`,
         title: a.name,
-        style: `--a:${a.colors[0]};--b:${a.colors[1]}`,
+        style: `--a:${a.dark};--b:${a.dark}`,
         onclick: () => { setValue('pref:accent', key); renderAccent(); }
       }, [el('span', { class: 'swatch-dot' }), a.name]));
     });

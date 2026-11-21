@@ -12,8 +12,8 @@
   --glass-bg-soft: rgba(var(--glass-rgb), calc(var(--glass-alpha) * 0.55));
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 40%);
-  --accent: #7c8cff;
-  --accent-2: #b07cff;
+  /* --accent comes from tokens.css / glass.js (KnOwly Settings → Вигляд) */
+  --accent-2: var(--accent);
   --accent-grad: linear-gradient(135deg, var(--accent), var(--accent-2));
   --ok: #34d399;
   --warn: #fbbf24;

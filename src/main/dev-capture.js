@@ -68,9 +68,12 @@ async function runCapture({ windowManager, logger, dir }) {
     windowManager.setInteractive(true);
     await wait(3500); // quick state, model list and worker status settle
 
-    // Brand accent (violet) whatever the user picked, on screen only
-    const { ACCENTS } = require('../core/appearance');
-    const look = JSON.stringify({ accentColors: ACCENTS.violet.colors });
+    // Default look whatever the user picked, on screen only.
+    // KNOWLY_CAPTURE_LOOK='{"theme":"light"}' captures another look (design review).
+    const { normalizeAppearance } = require('../core/appearance');
+    let extra = {};
+    try { extra = JSON.parse(process.env.KNOWLY_CAPTURE_LOOK || '{}'); } catch (_) { /* ignore */ }
+    const look = JSON.stringify(normalizeAppearance(extra));
     for (const win of [main, chat, answer]) {
       await js(win, `window.knowlyGlass && window.knowlyGlass.applyAppearance(${look})`);
     }

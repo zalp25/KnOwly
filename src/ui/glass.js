@@ -1,19 +1,31 @@
-// Shared by every overlay window: glass opacity (UI_OPACITY) and short toasts.
+// Shared by every overlay window: look (tokens on <html>), surface opacity
+// (UI_OPACITY) and short toasts. Needs core/appearance.js loaded first.
 (function () {
   const api = window.electronAPI;
   const root = document.documentElement;
+  const Look = window.KnowlyAppearance;
 
   function applyOpacity(value) {
     const v = Number(value);
     if (Number.isFinite(v)) root.style.setProperty('--glass-alpha', String(Math.min(1, Math.max(0.2, v))));
   }
 
-  // Accent colour (KnOwly Settings → Вигляд): quick state carries appearance.accentColors
+  // KnOwly Settings → Вигляд. `look` = normalizeAppearance() + nativeActive
+  // (main applied a Windows backdrop to the windows that support it). Pages
+  // that can carry a backdrop (chat, answer) are marked data-material-host.
+  let lastLook = null;
   function applyAppearance(look) {
-    if (!look || !Array.isArray(look.accentColors)) return;
-    root.style.setProperty('--accent', look.accentColors[0]);
-    root.style.setProperty('--accent-2', look.accentColors[1]);
+    if (!look || !Look) return;
+    lastLook = look;
+    const native = !!look.nativeActive && root.hasAttribute('data-material-host');
+    Look.applyToRoot(look, root, { nativeMaterial: native });
   }
+  // «Як у системі»: follow Windows switching between light and dark
+  try {
+    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+      if (lastLook && lastLook.theme === 'system') applyAppearance(lastLook);
+    });
+  } catch (_) { /* old engine */ }
 
   let toastEl = null;
   let toastTimer = null;
@@ -31,6 +43,7 @@
   }
 
   window.knowlyGlass = { applyOpacity, applyAppearance, toast };
+  if (Look) applyAppearance(Look.normalizeAppearance({})); // defaults until main answers
   if (!api) return;
 
   if (api.getQuickState) {
