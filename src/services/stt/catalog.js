@@ -1,0 +1,96 @@
+/**
+ * Cloud speech providers as data: .env keys, models, where to get a key,
+ * price notes, plus a cheap key check and a model list over REST. Shared by
+ * the stream registry (index.js) and KnOwly Settings (settings-app/main.js,
+ * which passes the plain data to its page). No network module loads until
+ * a check actually runs.
+ *
+ * Endpoints, auth and prices were checked against the providers' docs
+ * (2026-11-21); see each entry.
+ */
+
+/** GET/POST JSON over https; never throws. → { status, json, text, error, ms } */
+function httpJson({ url, method = 'GET', headers = {}, body = null, timeoutMs = 12000 }) {
+  const https = require('https');
+  const started = Date.now();
+  return new Promise((resolve) => {
+    let req;
+    try {
+      const payload = body == null ? null : (typeof body === 'string' ? body : JSON.stringify(body));
+      req = https.request(url, {
+        method,
+        headers: { Accept: 'application/json', ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } : {}), ...headers },
+        timeout: timeoutMs
+      }, (res) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (d) => { if (text.length < 200000) text += d; });
+        res.on('end', () => {
+          let json = null;
+          try { json = JSON.parse(text); } catch (_) { /* not JSON */ }
+          resolve({ status: res.statusCode, json, text, ms: Date.now() - started });
+        });
+      });
+      req.on('timeout', () => req.destroy(new Error('timeout')));
+      req.on('error', (error) => resolve({ status: 0, error: error.message, ms: Date.now() - started }));
+      if (payload) req.write(payload);
+      req.end();
+    } catch (error) {
+      resolve({ status: 0, error: error.message, ms: Date.now() - started });
+    }
+  });
+}
+
+/** Ukrainian result for "Перевірити". */
+function checkResult(res, { okMessage, label }) {
+  if (res.status >= 200 && res.status < 300) return { ok: true, ms: res.ms, message: okMessage || `Працює · ${res.ms} мс` };
+  if (res.status === 401 || res.status === 403) return { ok: false, status: res.status, message: `${label}: ключ не прийнято (${res.status})` };
+  if (res.error) return { ok: false, message: `${label}: немає з'єднання (${res.error})` };
+  const detail = (res.json && (res.json.error_message || res.json.message || res.json.detail && (res.json.detail.message || res.json.detail))) || res.text || '';
+  return { ok: false, status: res.status, message: `${label}: помилка ${res.status} ${String(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 160)}`.trim() };
+}
+
+const CATALOG = {
+  // docs.soniox.com: wss://stt-rt.soniox.com/transcribe-websocket, Bearer auth,
+  // GET https://api.soniox.com/v1/models (transcription_mode real_time | async).
+  soniox: {
+    label: 'Soniox',
+    keyEnv: 'SONIOX_API_KEY',
+    modelEnv: 'SONIOX_MODEL',
+    defaultModel: 'stt-rt-v6',
+    models: [{ id: 'stt-rt-v6', name: 'stt-rt-v6 · поточна модель реального часу' }],
+    dynamicModels: true,
+    keyUrl: 'https://console.soniox.com',
+    pricing: 'Близько $0,12 за годину звуку (stt-rt-v6). Безкоштовних кредитів у документації не вказано.',
+    hint: 'Розпізнає мішану мову (українська, англійські терміни, російська) з автоматичним визначенням мови; словник термінів передається як контекст.',
+    async test(key) {
+      const res = await httpJson({ url: 'https://api.soniox.com/v1/models', headers: { Authorization: `Bearer ${key}` } });
+      const n = res.json && Array.isArray(res.json.models) ? res.json.models.filter((m) => m.transcription_mode === 'real_time').length : 0;
+      return checkResult(res, { label: 'Soniox', okMessage: `Працює · ${res.ms} мс${n ? ` · моделей реального часу: ${n}` : ''}` });
+    },
+    async listModels(key) {
+      const res = await httpJson({ url: 'https://api.soniox.com/v1/models', headers: { Authorization: `Bearer ${key}` } });
+      if (!(res.json && Array.isArray(res.json.models))) return { ok: false, ...checkResult(res, { label: 'Soniox' }) };
+      const models = res.json.models
+        .filter((m) => m.transcription_mode === 'real_time')
+        .map((m) => ({ id: m.id, name: m.aliased_model_id ? `${m.id} → ${m.aliased_model_id}` : (m.name && m.name !== m.id ? `${m.id} · ${m.name}` : m.id) }));
+      return { ok: true, models };
+    }
+  }
+};
+
+/** Plain data for the settings page (no functions). */
+function publicCatalog() {
+  return Object.fromEntries(Object.entries(CATALOG).map(([id, p]) => [id, {
+    id, label: p.label, keyEnv: p.keyEnv, modelEnv: p.modelEnv, defaultModel: p.defaultModel,
+    models: p.models, dynamicModels: !!p.dynamicModels, keyUrl: p.keyUrl, pricing: p.pricing, hint: p.hint,
+    extraEnv: p.extraEnv || []
+  }]));
+}
+
+/** .env keys KnOwly Settings may read/write for the cloud providers. */
+function envKeys() {
+  return Object.values(CATALOG).flatMap((p) => [p.keyEnv, p.modelEnv, ...(p.extraEnv || []).map((e) => e.env)]);
+}
+
+module.exports = { CATALOG, publicCatalog, envKeys, httpJson };

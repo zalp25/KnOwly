@@ -702,12 +702,14 @@ class SpeechService extends EventEmitter {
       if (!b) return a;
       return /^[\s,.!?;:)»]/.test(b) || /\s$/.test(a) ? a + b : `${a} ${b}`;
     };
+    // Token streams (Soniox) split words across messages: concatenate as is.
+    const add = stream.rawTokens ? (a, b) => (a || '') + (b || '') : join;
     stream.on('partial', (text) => {
-      const shown = join(this._streamText[source] || '', text).trim();
+      const shown = add(this._streamText[source] || '', text).trim();
       if (shown) this.emit('interim-transcription', shown, { source });
     });
     stream.on('final', (text) => {
-      this._streamText[source] = join(this._streamText[source] || '', text);
+      this._streamText[source] = add(this._streamText[source] || '', text);
     });
     stream.on('turn', () => this._flushStreamText(source));
     stream.on('reconnecting', (attempt) => {

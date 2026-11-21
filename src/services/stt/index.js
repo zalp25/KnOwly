@@ -8,6 +8,11 @@
  *   SPEECH_VOCAB      extra terms, comma separated, on top of language.js TECH_TERMS
  */
 const { TECH_TERMS } = require('../../core/language');
+const { CATALOG } = require('./catalog');
+
+const STREAMS = {
+  soniox: () => require('./soniox').SonioxStream
+};
 
 const PROVIDERS = {
   azure: {
@@ -18,6 +23,22 @@ const PROVIDERS = {
     hasCredentials: (env) => !!(clean(env.AZURE_SPEECH_KEY) && clean(env.AZURE_SPEECH_REGION))
   }
 };
+
+// Cloud providers described in catalog.js: key + model (+ extra) from .env.
+for (const [id, c] of Object.entries(CATALOG)) {
+  if (!STREAMS[id]) continue;
+  PROVIDERS[id] = {
+    label: c.label,
+    load: STREAMS[id],
+    keyEnv: c.keyEnv,
+    settings: (env) => ({
+      key: clean(env[c.keyEnv]),
+      model: clean(env[c.modelEnv]) || c.defaultModel,
+      ...Object.fromEntries((c.extraEnv || []).map((e) => [e.setting, clean(env[e.env]) || e.default]))
+    }),
+    hasCredentials: (env) => !!clean(env[c.keyEnv])
+  };
+}
 
 function clean(value) {
   return String(value || '').trim();

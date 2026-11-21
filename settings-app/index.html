@@ -257,9 +257,18 @@
 
         <div class="card">
           <h2 class="card-title">Розпізнавання</h2>
-          <div class="segmented" data-env="SPEECH_PROVIDER">
-            <button data-value="azure"><i class="fa-solid fa-cloud"></i>Azure<small>хмара, швидко</small></button>
+          <div class="segmented wrap" data-env="SPEECH_PROVIDER" id="speechProviders">
             <button data-value="whisper"><i class="fa-solid fa-laptop"></i>Whisper<small>локально, безкоштовно</small></button>
+            <button data-value="azure"><i class="fa-solid fa-cloud"></i>Azure<small>хмара, ключ на «Підключення»</small></button>
+          </div>
+          <div id="cloudSttFields"></div>
+          <div id="streamFields" class="grid-2" style="margin-top:16px">
+            <label class="field"><span>Мови розмови</span>
+              <input type="text" data-env="SPEECH_LANGUAGES" spellcheck="false" placeholder="uk,en,ru">
+              <small class="field-note">Коди через кому, найчастіша перша. Мова визначається автоматично серед них.</small></label>
+            <label class="field"><span>Свої терміни</span>
+              <input type="text" data-env="SPEECH_VOCAB" spellcheck="false" placeholder="Kubernetes, LeetCode, ІАД">
+              <small class="field-note">Через кому. Додаються до вбудованого словника (Python, Docker, binary search…).</small></label>
           </div>
           <div id="whisperFields">
           <div class="grid-2" style="margin-top:16px">
@@ -297,7 +306,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="captureModeCard">
           <h2 class="card-title">Як записувати</h2>
           <div class="segmented" data-env="WHISPER_CAPTURE_MODE">
             <button data-value="vad"><i class="fa-solid fa-wave-square"></i>Автоматично<small>фраза закінчується на паузі</small></button>

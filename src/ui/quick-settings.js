@@ -78,7 +78,8 @@
     const speechText = sp.recording ? 'Слухаю' : sp.available ? 'Готово' : 'Недоступно';
     setDot($('speechChipDot'), speechState);
     const whisperShown = sp.whisperModelInUse || (sp.whisperModel === 'auto' ? 'авто' : sp.whisperModel);
-    $('speechChipText').textContent = sp.provider === 'azure' ? 'Azure' : `Whisper · ${whisperShown}`;
+    const engine = (sp.providers || []).find((p) => p.id === sp.provider);
+    $('speechChipText').textContent = sp.provider === 'whisper' ? `Whisper · ${whisperShown}` : (engine ? engine.label : sp.provider);
     const listenText = { mic: 'Лише мікрофон', system: 'Лише системний звук', both: 'Мікрофон + системний звук' }[sp.listenMode] || '';
     const appText = sp.audioApp && sp.listenMode !== 'mic' ? ` (програма: ${sp.audioApp})` : '';
     $('speechChip').title = `Розпізнавання: ${speechText}\nСлухаю: ${listenText}${appText}`;
@@ -111,7 +112,19 @@
     // Listening tab
     setDot($('qsSpeechDot'), speechState);
     $('qsSpeechText').textContent = speechText;
-    $('qsSpeechProvider').value = sp.provider;
+    const select = $('qsSpeechProvider');
+    const signature = JSON.stringify(sp.providers || []);
+    if (sp.providers && select.dataset.sig !== signature) {
+      select.dataset.sig = signature;
+      select.textContent = '';
+      sp.providers.forEach((p) => {
+        const option = document.createElement('option');
+        option.value = p.id;
+        option.textContent = p.ready ? p.label : `${p.label} · немає ключа`;
+        select.appendChild(option);
+      });
+    }
+    select.value = sp.provider;
     $('qsWhisperModel').value = sp.whisperModel;
     if ($('qsWhisperModel').value !== sp.whisperModel) {
       $('qsWhisperModel').insertAdjacentHTML('afterbegin', `<option value="${esc(sp.whisperModel)}">${esc(sp.whisperModel)}</option>`);

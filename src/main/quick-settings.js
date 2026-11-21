@@ -8,6 +8,7 @@ const { Menu, BrowserWindow } = require('electron');
 const llmService = require('../services/llm.service');
 const speechService = require('../services/speech.service');
 const providers = require('../services/providers');
+const stt = require('../services/stt');
 const appAudio = require('../services/app-audio.service');
 const windowManager = require('../managers/window.manager');
 const BarItems = require('../core/bar-items');
@@ -53,6 +54,14 @@ module.exports = {
       : { state: 'error', text: 'Помилка', detail: this._aiCheck.error };
   },
 
+  /** Speech engines for the quick-settings list: Whisper + the streaming registry. */
+  speechProviders() {
+    return [
+      { id: 'whisper', label: 'Whisper (локально)', ready: true },
+      ...Object.entries(stt.PROVIDERS).map(([id, p]) => ({ id, label: p.label, ready: stt.hasCredentials(id) }))
+    ];
+  },
+
   getQuickState() {
     const provider = providers.activeProvider();
     const keyEnv = providers.keyEnvFor(provider);
@@ -73,6 +82,7 @@ module.exports = {
       aiStatus: this.aiStatus(provider),
       speech: {
         provider: speechService.provider || process.env.SPEECH_PROVIDER || 'whisper',
+        providers: this.speechProviders(),
         available: this.speechAvailable,
         recording: !!speechService.isRecording,
         whisperModel: process.env.WHISPER_MODEL || 'auto',
@@ -136,7 +146,7 @@ module.exports = {
         aiChanged = true;
       }
     }
-    if (['whisper', 'azure'].includes(patch.speechProvider)) updates.SPEECH_PROVIDER = patch.speechProvider;
+    if (this.speechProviders().some((p) => p.id === patch.speechProvider)) updates.SPEECH_PROVIDER = patch.speechProvider;
     if (typeof patch.whisperModel === 'string' && /^[\w.-]{1,40}$/.test(patch.whisperModel)) updates.WHISPER_MODEL = patch.whisperModel;
     if (['mic', 'system', 'both'].includes(patch.listenMode)) {
       updates.SYSTEM_AUDIO_MODE = patch.listenMode;
@@ -161,7 +171,7 @@ module.exports = {
         try { llmService.initializeClient(); } catch (_) { /* surfaced via the status dot */ }
       }
     }
-    const speechKeys = Object.keys(updates).filter((k) => /^(SPEECH_PROVIDER|WHISPER_)/.test(k));
+    const speechKeys = Object.keys(updates).filter((k) => /^(SPEECH_|WHISPER_)/.test(k));
     if (speechKeys.length) this.reinitSpeechWhenIdle(speechKeys);
     if (updates.UI_OPACITY) {
       windowManager.broadcastToAllWindows('appearance-changed', { opacity: this.uiOpacity() });

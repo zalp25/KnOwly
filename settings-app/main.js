@@ -30,6 +30,8 @@ const KNOWLEDGE_DIR = path.join(PROJECT_DIR, 'knowledge');
 const LOGS_DIR = path.join(require('os').homedir(), '.KnOwly', 'logs');
 
 // Only these .env keys are read/written by this app.
+// Cloud speech providers (keys, models, checks): src/services/stt/catalog.js
+const sttCatalog = require('../src/services/stt/catalog');
 const ENV_KEYS = [
   'LLM_PROVIDER',
   'GEMINI_API_KEY', 'GEMINI_MODEL',
@@ -40,7 +42,9 @@ const ENV_KEYS = [
   'WHISPER_CAPTURE_MODE', 'WHISPER_RESPONSE_TARGET',
   'VOICE_SEND_MODE', 'VOICE_PAUSE_MS', 'SCREENSHOT_SEND_MODE', 'VOICE_WITH_SHOTS', 'UI_OPACITY',
   'ANSWER_STYLE', 'ANSWER_DIFFICULTY', 'ANSWER_MODE', 'ANSWER_LENGTH', 'SPECIALIZATION',
-  'KNOWLEDGE_MODE', 'AUTO_SCREENSHOT', 'CONTEXT_HISTORY', 'HISTORY_TRIM', 'PROMPT_CACHE'
+  'KNOWLEDGE_MODE', 'AUTO_SCREENSHOT', 'CONTEXT_HISTORY', 'HISTORY_TRIM', 'PROMPT_CACHE',
+  'SPEECH_LANGUAGES', 'SPEECH_VOCAB',
+  ...sttCatalog.envKeys()
 ];
 const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode'];
 const providers = require('../src/services/providers');
@@ -282,6 +286,7 @@ function loadState() {
       geminiDefaults: providers.GEMINI_MODELS
     },
     shortcuts: Shortcuts.ACTIONS,
+    sttCatalog: sttCatalog.publicCatalog(),
     startPage: START_PAGE,
     paths: { env: ENV_PATH, settings: USER_SETTINGS_PATH, knowledge: KNOWLEDGE_DIR, logs: LOGS_DIR },
     platform: process.platform,
@@ -318,6 +323,21 @@ ipcMain.handle('state:save', (_e, payload) => {
   }
 });
 ipcMain.handle('azure:test', (_e, key, region) => testAzure(String(key || '').trim(), String(region || '').trim()));
+ipcMain.handle('stt:test', async (_e, provider, key) => {
+  const p = sttCatalog.CATALOG[provider];
+  const k = String(key || '').trim();
+  if (!p) return { ok: false, message: 'Невідомий провайдер' };
+  if (!k) return { ok: false, message: 'Вкажіть ключ' };
+  try { return await p.test(k); } catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle('stt:models', async (_e, provider, key) => {
+  const p = sttCatalog.CATALOG[provider];
+  if (!p) return { ok: false, message: 'Невідомий провайдер' };
+  if (!p.listModels) return { ok: true, models: p.models };
+  const k = String(key || '').trim();
+  if (!k) return { ok: false, message: 'Вкажіть ключ' };
+  try { return await p.listModels(k); } catch (error) { return { ok: false, message: error.message }; }
+});
 ipcMain.handle('models:list', (_e, provider, key, baseUrl) => {
   const k = String(key || '').trim();
   if (provider === 'anthropic') return listAnthropicModels(k);
@@ -396,7 +416,8 @@ ipcMain.handle('open:url', (_e, url) => {
   const allowed = [
     'https://aistudio.google.com/apikey', 'https://portal.azure.com/',
     'https://console.anthropic.com/settings/keys', 'https://platform.openai.com/api-keys',
-    'https://openrouter.ai/keys', 'https://platform.deepseek.com/api_keys', 'https://console.groq.com/keys'
+    'https://openrouter.ai/keys', 'https://platform.deepseek.com/api_keys', 'https://console.groq.com/keys',
+    ...Object.values(sttCatalog.CATALOG).map((p) => p.keyUrl)
   ];
   if (!allowed.includes(url)) return { ok: false };
   return shell.openExternal(url).then(() => ({ ok: true }));
