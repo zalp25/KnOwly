@@ -137,12 +137,38 @@ module.exports = {
     // are sent together on "transcription-complete".
     if (speechService.isManualCaptureMode()) return;
 
+    if (!this._utteranceStartedAt) this._utteranceStartedAt = Date.now();
+    this._lastInterim = {};
+    this.armUtteranceTimer();
+  },
+
+  /** Start (or restart) the pause countdown for the buffered utterance. */
+  armUtteranceTimer() {
+    this.clearUtteranceTimer();
     const pauseMs = this.voicePauseMs();
     this._utteranceTimer = setTimeout(() => {
       this._utteranceTimer = null;
       this.dispatchCoalescedUtterance();
     }, pauseMs);
     this.sendToChatWindow('voice-pending', { text: this._utteranceBuffer, pauseMs, mode: this.voiceSendMode() });
+  },
+
+  /**
+   * Partial text from a streaming recognizer = the person is still talking.
+   * The pause is counted from the last finished phrase, so without this a
+   * long second phrase let the timer fire mid-sentence and send only the
+   * first part. New partial text restarts the countdown (unchanged partials,
+   * which some services repeat in silence, do not), up to MAX_HOLD_MS (3 min).
+   */
+  holdUtteranceForSpeech(text, source = 'mic') {
+    if (!this._utteranceTimer || !this._utteranceBuffer) return;
+    const t = String(text || '').trim();
+    this._lastInterim = this._lastInterim || {};
+    if (!t || this._lastInterim[source] === t) return;
+    this._lastInterim[source] = t;
+    const MAX_HOLD_MS = 180000; // long dictation or reading stays one request
+    if (this._utteranceStartedAt && Date.now() - this._utteranceStartedAt > MAX_HOLD_MS) return;
+    this.armUtteranceTimer();
   },
 
   /**
@@ -163,6 +189,8 @@ module.exports = {
     this._pendingTranscriptIds = [];
     this._utteranceBuffer = '';
     this._utteranceLastSource = null;
+    this._utteranceStartedAt = 0;
+    this._lastInterim = {};
     this.sendToChatWindow('voice-pending', { text: '' });
 
     // "Into the chat input": the user edits / adds to it and sends it themselves.
@@ -191,7 +219,9 @@ module.exports = {
       logger.error('Failed to process transcription', { error: error.message });
     } finally {
       this._utteranceDispatchInFlight = false;
-      if (this._utteranceBuffer.trim()) this.dispatchCoalescedUtterance();
+      // Speech that came during the answer waits for its own pause too
+      // (it used to be sent at once, cutting a phrase that was still going on)
+      if (this._utteranceBuffer.trim() && !this._utteranceTimer) this.armUtteranceTimer();
     }
   },
 
@@ -286,6 +316,8 @@ module.exports = {
     });
 
     speechService.on('interim-transcription', (text, meta) => {
+      // Still speaking: do not send the buffered part yet
+      this.holdUtteranceForSpeech(text, (meta && meta.source) || 'mic');
       const label = SOURCE_LABELS[(meta && meta.source) || 'mic'] || SOURCE_LABELS.mic;
       windowManager.broadcastToAllWindows('interim-transcription', { text: `${label}: ${text}` });
     });
