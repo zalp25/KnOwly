@@ -259,15 +259,26 @@
           ? el('select', { 'data-env': e.env }, e.options.map((o) => el('option', { value: o.id, text: o.name })))
           : el('input', { type: 'text', 'data-env': e.env, spellcheck: 'false', placeholder: e.default || '' })
       ]));
+      // Its API key lives on «Підключення», next to the other services
+      const connections = $('#page-connections');
+      connections.appendChild(el('div', { class: 'card', id: `conn-stt-${p.id}` }, [
+        el('div', { class: 'card-head' }, [
+          el('div', { class: 'card-icon stt' }, [icon('fa-solid fa-tower-broadcast')]),
+          el('div', {}, [el('h2', { text: p.label }), el('p', { text: 'Потокове розпізнавання мовлення в хмарі.' })]),
+          el('span', { class: 'status', 'data-stt-status': p.id })
+        ]),
+        el('div', { class: 'input-row' }, [
+          el('div', { class: 'secret' }, [
+            el('input', { type: 'password', 'data-env': p.keyEnv, id: keyId, spellcheck: 'false', autocomplete: 'off', placeholder: `ключ ${p.label}` }),
+            el('button', { class: 'icon-btn reveal', 'data-target': keyId, title: 'Показати / сховати' }, [icon('fa-regular fa-eye')])
+          ]),
+          el('button', { class: 'btn', 'data-stt-test': p.id }, [icon('fa-solid fa-bolt'), 'Перевірити'])
+        ]),
+        el('p', { class: 'hint' }, [icon('fa-solid fa-tag'), p.pricing]),
+        el('button', { class: 'link', 'data-url': p.keyUrl }, [icon('fa-solid fa-arrow-up-right-from-square'), 'Отримати ключ'])
+      ]));
       host.appendChild(el('div', { class: 'stt-provider', 'data-stt': p.id, hidden: '' }, [
         el('div', { class: 'grid-2' }, [
-          el('label', { class: 'field' }, [
-            el('span', { text: `Ключ API ${p.label}` }),
-            el('div', { class: 'secret' }, [
-              el('input', { type: 'password', 'data-env': p.keyEnv, id: keyId, spellcheck: 'false', autocomplete: 'off' }),
-              el('button', { class: 'icon-btn reveal', 'data-target': keyId, title: 'Показати / сховати' }, [icon('fa-regular fa-eye')])
-            ])
-          ]),
           el('label', { class: 'field' }, [
             el('span', { text: 'Модель' }),
             el('div', { class: 'input-row' }, [
@@ -278,10 +289,9 @@
           ...extra
         ]),
         el('p', { class: 'hint' }, [icon('fa-solid fa-circle-info'), p.hint]),
-        el('p', { class: 'hint' }, [icon('fa-solid fa-tag'), p.pricing]),
         el('div', { class: 'row-end' }, [
-          el('span', { class: 'status', id: `status-stt-${p.id}` }),
-          el('button', { class: 'link', 'data-url': p.keyUrl }, [icon('fa-solid fa-arrow-up-right-from-square'), 'Отримати ключ']),
+          el('span', { class: 'status', 'data-stt-status': p.id }),
+          el('button', { class: 'link', 'data-go': 'connections', 'data-anchor': `conn-stt-${p.id}` }, [icon('fa-solid fa-key'), `Ключ ${p.label}: «Підключення»`]),
           el('button', { class: 'btn', 'data-stt-test': p.id }, [icon('fa-solid fa-bolt'), 'Перевірити'])
         ])
       ]));
@@ -291,14 +301,14 @@
   function bindCloudStt() {
     $$('[data-stt-test]').forEach((button) => button.addEventListener('click', (event) => withBusy(event.currentTarget, async () => {
       const p = data.sttCatalog[button.dataset.sttTest];
-      const status = $(`#status-stt-${p.id}`);
-      setStatus(status, 'busy', 'Перевірка…');
+      const statuses = $$(`[data-stt-status="${p.id}"]`);
+      statuses.forEach((s) => setStatus(s, 'busy', 'Перевірка…'));
       const result = await window.knowly.sttTest(p.id, current[p.keyEnv], current[p.modelEnv]);
-      setStatus(status, result.ok ? 'ok' : 'bad', result.message, result.message);
+      statuses.forEach((s) => setStatus(s, result.ok ? 'ok' : 'bad', result.message, result.message));
     })));
     $$('[data-stt-models]').forEach((button) => button.addEventListener('click', (event) => withBusy(event.currentTarget, async () => {
       const p = data.sttCatalog[button.dataset.sttModels];
-      const status = $(`#status-stt-${p.id}`);
+      const status = $(`.stt-provider[data-stt="${p.id}"] [data-stt-status]`);
       setStatus(status, 'busy', 'Завантаження моделей…');
       const result = await window.knowly.sttModels(p.id, current[p.keyEnv]);
       if (!result.ok) { setStatus(status, 'bad', result.message, result.message); return; }
@@ -1013,6 +1023,11 @@
     if (window.knowly.onGoPage) window.knowly.onGoPage(goPage);
 
     $$('[data-url]').forEach((b) => b.addEventListener('click', () => window.knowly.openUrl(b.dataset.url)));
+    $$('[data-go]').forEach((b) => b.addEventListener('click', () => {
+      goPage(b.dataset.go);
+      const target = b.dataset.anchor && document.getElementById(b.dataset.anchor);
+      if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    }));
     $$('[data-open]').forEach((b) => b.addEventListener('click', () => window.knowly.openPath(b.dataset.open)));
     $('#openKnowledge').addEventListener('click', () => window.knowly.openPath('knowledge'));
     $('#openaiKeyHint').addEventListener('click', (e) => { if (e.currentTarget.dataset.url) window.knowly.openUrl(e.currentTarget.dataset.url); });

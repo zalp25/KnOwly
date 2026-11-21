@@ -205,6 +205,7 @@ h2 { margin: 0; font: var(--fw-strong) var(--fs-md) var(--font); }
 }
 .card-icon img { width: 22px; height: 22px; display: block; }
 .card-icon.azure { color: #2f9bf0; }
+.card-icon.stt { color: var(--accent); }
 
 /* Rows inside a group: separated by hairlines */
 .toggle-row, .range-row, .path-row, .shortcut-row { position: relative; }
