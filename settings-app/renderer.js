@@ -926,6 +926,13 @@
   try {
     window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyLook());
   } catch (_) { /* old engine */ }
+  if (window.knowly.onMaterial) window.knowly.onMaterial((info) => { nativeOn = !!(info && info.native); chromeKey = ''; applyLook(); });
+  // Restored from maximized: a fresh window gets the backdrop back; unsaved edits come along
+  if (window.knowly.onReopenRequest) window.knowly.onReopenRequest(() => {
+    const active = $('.nav-item.active');
+    const draft = Object.fromEntries(changedKeys().map((key) => [key, current[key]]));
+    window.knowly.reopen(active ? active.dataset.page : 'connections', draft);
+  });
 
   // ── Page heads and sidebar search ───────────────────────────────────
 
@@ -1241,7 +1248,7 @@
     data = await window.knowly.load();
     data.envKeys = Object.keys(data.env);
     original = effective(data);
-    current = { ...original };
+    current = { ...original, ...(data.draft || {}) };
     buildCloudStt();
     window.KnowlySelect.autoEnhance(document); // styled dropdowns (src/ui/select.js)
     buildPageHeads();
@@ -1251,6 +1258,7 @@
     bindCloudStt();
     bindWhisper();
     fillForm();
+    if (data.draft) updateSavebar(); // a reopened window keeps the unsaved edits
     renderShortcuts();
     renderBar();
     renderAccent();

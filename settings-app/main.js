@@ -62,6 +62,7 @@ const pageArg = (argv) => {
 };
 const START_PAGE = pageArg(process.argv);
 let startPage = START_PAGE; // window:reopen keeps the page that was open
+let pendingDraft = null; // unsaved edits carried into a reopened window
 
 // ── HTTP helper ───────────────────────────────────────────────────────────
 
@@ -292,6 +293,7 @@ function loadState() {
     shortcuts: Shortcuts.ACTIONS,
     sttCatalog: sttCatalog.publicCatalog(),
     startPage,
+    draft: takeDraft(),
     paths: { env: ENV_PATH, settings: USER_SETTINGS_PATH, knowledge: KNOWLEDGE_DIR, logs: LOGS_DIR },
     platform: process.platform,
     backdropSupported: supportsSystemBackdrop(), // Acrylic / Mica need Windows 11 22H2+
@@ -546,10 +548,18 @@ ipcMain.handle('window:look', (event, prefs) => {
   return { native: !!win.knowlyBackdrop, reopen: backdropFor(look) !== win.knowlyBackdrop, supported: supportsSystemBackdrop() };
 });
 
-// A saved material change: a new window with the new backdrop replaces this one.
-ipcMain.handle('window:reopen', (event, page) => {
+function takeDraft() {
+  const draft = pendingDraft;
+  pendingDraft = null;
+  return draft;
+}
+
+// A new window replaces this one: after a saved material change, or after
+// a maximized window is restored (see createWindow). Unsaved edits come along.
+ipcMain.handle('window:reopen', (event, page, draft) => {
   const old = BrowserWindow.fromWebContents(event.sender);
   if (typeof page === 'string' && /^[a-z-]+$/.test(page)) startPage = page;
+  pendingDraft = draft && typeof draft === 'object' ? draft : null;
   const win = createWindow({ bounds: old && !old.isDestroyed() ? old.getBounds() : null });
   win.once('show', () => { if (old && !old.isDestroyed()) old.destroy(); });
   return true;
@@ -584,6 +594,20 @@ function createWindow({ bounds } = {}) {
   });
   win.removeMenu();
   win.knowlyBackdrop = backdrop; // fixed for this window's life
+  if (backdrop) {
+    // Electron 29 / Windows: a maximized window loses its backdrop for good
+    // (black, then square corners after restore). Maximized: plain solid
+    // background; restored: the page asks for a fresh window (window:reopen).
+    win.on('maximize', () => {
+      win.knowlyBackdropLost = true;
+      try { win.setBackgroundMaterial('none'); } catch (_) { /* older Windows */ }
+      win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#1e1e20' : '#f6f6f8');
+      win.webContents.send('window:material', { native: false });
+    });
+    win.on('unmaximize', () => {
+      if (win.knowlyBackdropLost) win.webContents.send('window:reopen-request');
+    });
+  }
   // On some Windows setups 'ready-to-show' never fires for a hidden window
   // (the window stayed invisible while only the console was open). Show on
   // whichever comes first, with a timer as a last resort.
