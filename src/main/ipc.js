@@ -146,24 +146,6 @@ function registerIpc(ctrl) {
   on('close-settings', () => windowManager.hideSettings());
   on('quit-app', () => ctrl.quit());
 
-  // ── First-run onboarding ──
-  handle('get-first-run-status', () => ctrl.firstRunStatus());
-  handle('complete-first-run', () => ctrl.completeFirstRun());
-  handle('close-onboarding', () => {
-    windowManager.closeOnboarding();
-    return { success: true };
-  });
-  handle('detect-whisper', () => ctrl.whisperInstaller().detect()
-    .catch((error) => ({ found: false, command: null, version: null, error: error.message })));
-  handle('install-whisper', (event) => ctrl.whisperInstaller()
-    .install({ onProgress: (line) => safeSend(event.sender, 'install-progress', line) })
-    .catch((error) => ({ ok: false, command: null, message: error.message, logs: '' })));
-  handle('download-whisper-model', (event, modelName) => {
-    const model = typeof modelName === 'string' && /^[\w.-]{1,40}$/.test(modelName) ? modelName : 'auto';
-    return ctrl.whisperInstaller()
-      .downloadModel(model, { onProgress: (line) => safeSend(event.sender, 'install-progress', line) })
-      .catch((error) => ({ ok: false, message: error.message, path: null }));
-  });
 }
 
 function safeSend(webContents, channel, data) {

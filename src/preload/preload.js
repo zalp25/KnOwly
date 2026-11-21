@@ -15,7 +15,7 @@ const listen = (channel) => (callback) => {
 };
 
 // Channels pages may subscribe to by name (electronAPI.receive / removeAllListeners).
-const RECEIVE_CHANNELS = new Set(['settings-window-shown', 'install-progress']);
+const RECEIVE_CHANNELS = new Set(['settings-window-shown']);
 
 contextBridge.exposeInMainWorld('electronAPI', {
   // Answers
@@ -65,21 +65,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setGeminiApiKey: invoke('set-gemini-api-key'),
   getGeminiStatus: invoke('get-gemini-status'),
   testGeminiConnection: invoke('test-gemini-connection'),
-
-  // First-run onboarding
-  getFirstRunStatus: invoke('get-first-run-status'),
-  completeFirstRun: invoke('complete-first-run'),
-  closeOnboarding: invoke('close-onboarding'),
-  detectWhisper: invoke('detect-whisper'),
-  installWhisper: invoke('install-whisper'),
-  downloadWhisperModel: invoke('download-whisper-model'),
-  onInstallProgress: (callback) => {
-    const wrapped = (_event, line) => {
-      try { callback(line); } catch (e) { console.error('onInstallProgress error:', e); }
-    };
-    ipcRenderer.on('install-progress', wrapped);
-    return () => ipcRenderer.removeListener('install-progress', wrapped);
-  },
 
   // Events from the main process
   onQuickStateChanged: listen('quick-state-changed'),

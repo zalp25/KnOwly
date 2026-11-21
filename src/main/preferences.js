@@ -1,6 +1,6 @@
 /**
  * Knowledge base, programming language and the settings that the built-in
- * settings window / onboarding wizard edit; live reload of changes made in
+ * settings window edits; live reload of changes made in
  * the separate KnOwly Settings app. Mixed into AppController.
  */
 const fs = require('fs');
@@ -99,7 +99,7 @@ module.exports = {
     sessionManager.addConversationEvent({ role: 'model', content: 'Зрозумів.', action: 'language_setting_ack', metadata: {} });
   },
 
-  // ── Built-in settings window + onboarding ───────────────────────────────
+  // ── Built-in settings window ───────────────────────────────
 
   /** Every value the built-in settings UI can edit, from process.env. */
   getSettings() {
@@ -165,7 +165,7 @@ module.exports = {
       const prevWhisperCommand = process.env.WHISPER_COMMAND || '';
       const persistedKeys = persistEnv(envUpdates, logger);
 
-      // A new Gemini key needs a new client (onboarding tests it right away).
+      // A new Gemini key needs a new client.
       if (envUpdates.GEMINI_API_KEY !== undefined) {
         try {
           llmService.initializeClient();

@@ -1,6 +1,6 @@
 /**
  * Read / update the .env file without touching unrelated lines or comments.
- * Shared by the main app (settings window, onboarding) and KnOwly Settings.
+ * Shared by the main app (settings window) and KnOwly Settings.
  */
 const fs = require('fs');
 const dotenv = require('dotenv');

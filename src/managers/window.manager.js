@@ -1,6 +1,7 @@
 /**
  * KnOwly's windows: the overlay bar (main), the answer window under it
- * (llmResponse), the chat, the built-in settings and the onboarding wizard.
+ * (llmResponse), the chat, the built-in settings and the transcript history.
+ * (The onboarding wizard is archived in archive/onboarding/ and never opens.)
  *
  * All windows are frameless, always on top, hidden from the taskbar and
  * protected from screen capture. The bar and the answer window are "bound":
@@ -23,8 +24,7 @@ const WINDOW_CONFIGS = {
   chat: { width: 500, height: 700, file: 'windows/chat.html', title: 'Chat' },
   llmResponse: { width: 840, height: 480, file: 'windows/llm-response.html', title: 'AI Response' },
   settings: { width: 400, height: 380, file: 'windows/settings.html', title: 'Settings' },
-  transcripts: { width: 380, height: 480, file: 'windows/transcripts.html', title: 'Transcripts' },
-  onboarding: { width: 560, height: 680, file: 'windows/onboarding.html', title: 'Welcome to KnOwly' }
+  transcripts: { width: 380, height: 480, file: 'windows/transcripts.html', title: 'Transcripts' }
 };
 
 /** Per-type BrowserWindow options on top of the shared frameless base. */
@@ -61,8 +61,6 @@ function typeOptions(type) {
       return { resizable: false, closable: false, hasShadow: false, ...macPanel };
     case 'transcripts':
       return { resizable: true, closable: false, hasShadow: true, minWidth: 280, minHeight: 200, ...macHiddenInset };
-    case 'onboarding':
-      return { resizable: false, closable: true, hasShadow: true, ...macPanel };
     default:
       throw new Error(`Unknown window type: ${type}`);
   }
@@ -133,7 +131,6 @@ class WindowManager {
       await this.createAndRegister('main');
       this.setupScreenTracking();
       this.setInteractive(true);
-      // The bar stays hidden during first-run onboarding.
       if (showMainWindow) await this.showMainWindow();
       this.isInitialized = true;
       startSecondary();
@@ -188,12 +185,10 @@ class WindowManager {
     if (this.windows.has(type)) return this.windows.get(type);
     const window = await this.createWindow(type);
     this.windows.set(type, window);
-    if (type !== 'onboarding') {
-      this.setupWindowEventHandlers(window, type);
-      // The page learns the click-through state (setInteractive() only
-      // reached the windows that existed at the time).
-      window.webContents.send('interaction-mode-changed', this.isInteractive);
-    }
+    this.setupWindowEventHandlers(window, type);
+    // The page learns the click-through state (setInteractive() only
+    // reached the windows that existed at the time).
+    window.webContents.send('interaction-mode-changed', this.isInteractive);
     return window;
   }
 
@@ -665,19 +660,6 @@ class WindowManager {
   hideSettings() {
     const settingsWindow = this.windows.get('settings');
     if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.hide();
-  }
-
-  async showOnboarding() {
-    const onboarding = await this.createAndRegister('onboarding');
-    this.showOnCurrentDesktop(onboarding);
-    this.centerWindow(onboarding);
-    return onboarding;
-  }
-
-  closeOnboarding() {
-    const onboarding = this.windows.get('onboarding');
-    if (onboarding && !onboarding.isDestroyed()) onboarding.close();
-    this.windows.delete('onboarding');
   }
 
   // ── Click-through and always-on-top ─────────────────────────────────────

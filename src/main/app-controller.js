@@ -27,7 +27,6 @@ class AppController {
   constructor() {
     this.isReady = false;
     this.starting = false;
-    this.isFirstRun = false;
     this.speechAvailable = false;
     this.appIcon = DEFAULT_IDENTITY;
     this._lastAnswer = '';
@@ -38,7 +37,6 @@ class AppController {
       envPath: ENV_PATH,
       sentinelPath: path.join(app.getPath('userData'), '.knowly-firstrun-completed')
     });
-    this._whisperInstaller = null;
 
     trace.span('ctor: initPreferences', () => this.initPreferences());
     trace.span('ctor: initVoice', () => this.initVoice());
@@ -69,17 +67,13 @@ class AppController {
     try {
       trace.span('setupPermissions', () => setupPermissions(session.defaultSession));
 
-      let status = { needsOnboarding: false };
+      // First start: only create .env from env.example. The onboarding wizard
+      // is archived (archive/onboarding/) and must never open.
       try {
-        trace.span('firstRun ensureEnv + getStatus', () => {
-          this.firstRun.ensureEnv();
-          status = this.firstRun.getStatus();
-        });
-        logger.info('First-run status', status);
+        trace.span('firstRun ensureEnv', () => this.firstRun.ensureEnv());
       } catch (error) {
         logger.warn('First-run check failed', { error: error.message });
       }
-      this.isFirstRun = status.needsOnboarding;
 
       // Ghost mode (KnOwly Settings → Вигляд): decided before the windows
       // exist, so they never flash into a screen share.
@@ -94,7 +88,7 @@ class AppController {
         try { prefs.set({ barPosition: anchor }); } catch (error) { logger.warn('Cannot save the bar position', { error: error.message }); }
       };
       // Creates and shows the bar; the other windows follow in the background.
-      await trace.spanAsync('initializeWindows (bar)', () => windowManager.initializeWindows({ showMainWindow: !this.isFirstRun }));
+      await trace.spanAsync('initializeWindows (bar)', () => windowManager.initializeWindows({ showMainWindow: true }));
       // Hotkeys work right away: window actions wait for their window.
       trace.span('setupGlobalShortcuts', () => this.setupGlobalShortcuts());
       trace.span('updateAppIcon', () => this.updateAppIcon(DEFAULT_IDENTITY));
@@ -111,12 +105,7 @@ class AppController {
       this.starting = false;
       this.isReady = true;
 
-      if (this.isFirstRun) {
-        // Let the windows finish loading before the wizard opens on top.
-        setTimeout(() => this.openOnboarding(status), 800);
-      } else {
-        this.firstRun.markCompleted();
-      }
+      try { this.firstRun.markCompleted(); } catch (_) { /* sentinel only */ }
       sessionManager.addEvent('Application started');
       trace.mark('onAppReady done');
       logger.info('Application initialized');
@@ -143,48 +132,6 @@ class AppController {
     });
   }
 
-  async openOnboarding(status) {
-    try {
-      await windowManager.showOnboarding();
-    } catch (error) {
-      logger.warn('Could not open onboarding; showing settings instead', { error: error.message });
-      windowManager.showSettings();
-    }
-  }
-
-  firstRunStatus() {
-    try {
-      return this.firstRun.getStatus();
-    } catch (error) {
-      return { needsOnboarding: false, error: error.message };
-    }
-  }
-
-  async completeFirstRun() {
-    try {
-      this.firstRun.markCompleted();
-      this.isFirstRun = false;
-      // Pick up the speech provider / Whisper command set during onboarding.
-      speechService.initializeClient();
-      await windowManager.showMainWindow();
-      this.broadcastSpeechAvailability();
-      return { success: true };
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
-  }
-
-  whisperInstaller() {
-    if (!this._whisperInstaller) {
-      const WhisperInstaller = require('../core/whisper-installer');
-      this._whisperInstaller = new WhisperInstaller({
-        cwd: process.cwd(),
-        dataDir: app.getPath('userData'),
-        platform: process.platform
-      });
-    }
-    return this._whisperInstaller;
-  }
 
   handleSecondInstance() {
     const focus = () => {
