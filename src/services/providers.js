@@ -40,6 +40,7 @@ const OPENAI_PRESETS = {
 
 const env = (name, fallback = '') => String(process.env[name] || fallback).trim();
 const usage = require('../core/usage');
+const RequestContext = require('../core/request-context');
 const USAGE_HOSTS = /^https:\/\/(api\.openai\.com|openrouter\.ai|api\.deepseek\.com|api\.groq\.com)\//;
 
 function activeProvider() {
@@ -197,7 +198,9 @@ async function streamAnthropic(geminiRequest, onDelta, opts = {}) {
 
   let full = '';
   try {
-    const stream = useFallback ? client.beta.messages.stream(params) : client.messages.stream(params);
+    const signal = RequestContext.signal();
+    const reqOpts = signal ? { signal } : undefined;
+    const stream = useFallback ? client.beta.messages.stream(params, reqOpts) : client.messages.stream(params, reqOpts);
     const thinkingBlocks = new Set();
     stream.on('streamEvent', (event) => {
       const type = event && event.content_block && event.content_block.type;
@@ -217,6 +220,8 @@ async function streamAnthropic(geminiRequest, onDelta, opts = {}) {
     }
     return full;
   } catch (error) {
+    const signal = RequestContext.signal();
+    if (RequestContext.isAbort(error) || (signal && signal.aborted)) throw new RequestContext.AbortedError();
     if (error instanceof Anthropic.AuthenticationError) throw new Error('Anthropic: невірний API-ключ (401)');
     if (error instanceof Anthropic.NotFoundError) throw new Error(`Anthropic: модель «${model}» не знайдено (404)`);
     if (error instanceof Anthropic.RateLimitError) throw new Error('Anthropic: ліміт запитів (429), спробуйте пізніше');
@@ -267,7 +272,9 @@ async function streamOpenAI(geminiRequest, onDelta, opts = {}) {
     }
   }
 
+  const signal = RequestContext.signal();
   const res = await fetch(url, {
+    ...(signal ? { signal } : {}),
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -322,9 +329,16 @@ async function streamOpenAI(geminiRequest, onDelta, opts = {}) {
 async function streamGeminiRequest(geminiRequest, onDelta, opts = {}) {
   const provider = activeProvider();
   logger.debug('Streaming via provider', { provider, model: activeModel(provider) });
-  const text = provider === 'anthropic'
-    ? await streamAnthropic(geminiRequest, onDelta, opts)
-    : await streamOpenAI(geminiRequest, onDelta, opts);
+  let text;
+  try {
+    text = provider === 'anthropic'
+      ? await streamAnthropic(geminiRequest, onDelta, opts)
+      : await streamOpenAI(geminiRequest, onDelta, opts);
+  } catch (error) {
+    const signal = RequestContext.signal();
+    if (RequestContext.isAbort(error) || (signal && signal.aborted)) throw new RequestContext.AbortedError();
+    throw error;
+  }
   if (!text) throw new Error('Порожня відповідь моделі');
   return text;
 }

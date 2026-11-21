@@ -62,6 +62,9 @@
         }
         .window-btn:hover { background: var(--hover); color: var(--text); }
         .window-btn-close:hover { background: var(--err); color: #fff; }
+        .window-btn[hidden] { display: none; }
+        .window-btn-stop { color: var(--err); font-size: 10px; }
+        .window-btn-stop:hover { background: var(--err); color: #fff; }
 
         .has-header #response-content, .has-header #loading { margin-top: 32px; }
         .has-header .split-layout, .has-header .full-content, .has-header .loading { height: calc(100vh - 32px); }
@@ -118,6 +121,7 @@
         <div class="window-header">
             <div class="window-title">Відповідь ШІ<span class="answer-metrics" id="answerMetrics"></span></div>
             <div class="window-controls">
+                <button id="stop-answer-btn" class="window-btn window-btn-stop" title="Зупинити відповідь (Esc)" hidden><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="currentColor"/></svg></button>
                 <button id="close-window-btn" class="window-btn window-btn-close" title="Закрити">×</button>
             </div>
         </div>
@@ -207,7 +211,7 @@
                 window.electronAPI.onShowLoading(() => {
                     setHeaderMetrics(null);
                     console.log('[LLM-RESPONSE] show-loading received');
-                    requestActive = true;
+                    requestActive = true; syncStopButton();
                     showLoadingState();
                 });
                 
@@ -254,7 +258,7 @@
                         streamId = data && data.messageId ? data.messageId : null;
                         streamText = '';
                         streamSizeStep = 0;
-                        requestActive = true;
+                        requestActive = true; syncStopButton();
                         clearTimeout(streamTimer);
                         streamTimer = null;
                     });
@@ -268,7 +272,7 @@
                 }
                 const showError = (title) => (_e, data) => {
                     if (!requestActive) return; // not this window's request: keep the answer on screen
-                    requestActive = false;
+                    requestActive = false; syncStopButton();
                     streamId = null;
                     clearTimeout(streamTimer);
                     streamTimer = null;
@@ -291,6 +295,17 @@
         let streamTimer = null;
         let streamSizeStep = 0;    // 0 = not sized yet, 1 = sized, 2 = sized for long text
         let requestActive = false; // loading or streaming: errors replace the content only then
+        // Stop button (and Esc) while an answer is being written
+        function syncStopButton() {
+            const btn = document.getElementById('stop-answer-btn');
+            if (btn) btn.hidden = !(requestActive && streamId);
+        }
+        function stopAnswer() {
+            if (window.electronAPI && window.electronAPI.stopAnswer) window.electronAPI.stopAnswer();
+        }
+        document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#stop-answer-btn')) stopAnswer(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && requestActive && streamId) { e.preventDefault(); stopAnswer(); } });
+
 
         function renderStream() {
             streamTimer = null;
@@ -396,7 +411,7 @@
             setHeaderMetrics(data && data.metadata);
             // Final answer: late chunks of this stream are ignored from now on.
             streamId = null;
-            requestActive = false;
+            requestActive = false; syncStopButton();
             clearTimeout(streamTimer);
             streamTimer = null;
             // Show content

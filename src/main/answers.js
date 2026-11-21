@@ -12,6 +12,8 @@ const providers = require('../services/providers');
 const windowManager = require('../managers/window.manager');
 const sessionManager = require('../managers/session.manager');
 const logger = require('../core/logger').createServiceLogger('ANSWERS');
+const RequestContext = require('../core/request-context');
+const { t } = require('../i18n');
 
 const VOICE_TARGETS = ['chat', 'overlay', 'both'];
 const IMAGE_DATA_URL = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i;
@@ -37,21 +39,28 @@ module.exports = {
   // ── Typed chat ──────────────────────────────────────────────────────────
 
   /** Text question from the chat; sessionHistory = sessionManager.getOptimizedHistory(). */
-  async processWithLLM(text, sessionHistory) {
+  /** Every answer runs cancellable (Stop / Esc / hotkey → stopAnswer). */
+  processWithLLM(...args) {
+    return RequestContext.runCancellable(() => this.processWithLLMInner(...args));
+  },
+
+  async processWithLLMInner(text, sessionHistory) {
     let messageId = null; // the chat ends this streamed bubble on error
+    let partial = '';
+    let overlay = false;
     try {
       sessionManager.addUserInput(text, 'llm_input');
       const programmingLanguage = this.getProgrammingLanguage();
       messageId = this.nextMessageId('chat');
       // Asked in the chat: the answer is always there; the answer window
       // only when "Де показувати відповіді" includes it.
-      const overlay = this.shouldShowOverlay();
+      overlay = this.shouldShowOverlay();
       this.sendStream('transcription-llm-response-start', { messageId, skill: this.activeSkill }, { overlay });
       if (overlay) windowManager.showLLMLoading();
 
       const planned = await this.planQuestion(text);
       const llmResult = await this.answerPlanned('text', text, planned, sessionHistory.recent, programmingLanguage,
-        (delta) => this.sendStream('transcription-llm-response-chunk', { messageId, delta }, { overlay }));
+        (delta) => { partial += delta || ''; this.sendStream('transcription-llm-response-chunk', { messageId, delta }, { overlay }); });
       llmResult.metadata = { ...llmResult.metadata, messageId };
 
       logger.info('Chat answer ready', {
@@ -71,6 +80,10 @@ module.exports = {
       this.broadcastAnswer(llmResult);
       if (overlay) windowManager.showLLMResponse(llmResult.response, meta);
     } catch (error) {
+      if (RequestContext.isAbort(error)) {
+        this.deliverStopped(partial, messageId, { overlay });
+        return;
+      }
       logger.error('LLM processing failed', { error: error.message, skill: this.activeSkill });
       windowManager.hideLLMResponse();
       sessionManager.addConversationEvent({
@@ -104,14 +117,18 @@ module.exports = {
   },
 
   /** Chat message with screenshots attached: [{ dataUrl }] + typed text. */
-  async sendChatWithImages({ text = '', images = [] }) {
+  sendChatWithImages(...args) {
+    return RequestContext.runCancellable(() => this.sendChatWithImagesInner(...args));
+  },
+
+  async sendChatWithImagesInner({ text = '', images = [] }) {
     const decoded = decodeImages(images);
     const typed = String(text || '').trim();
 
     if (!decoded.length) {
       if (typed) {
         sessionManager.addUserInput(typed, 'chat');
-        await this.processWithLLM(typed, sessionManager.getOptimizedHistory());
+        await this.processWithLLMInner(typed, sessionManager.getOptimizedHistory());
       }
       return { success: true };
     }
@@ -120,18 +137,23 @@ module.exports = {
     const messageId = this.nextMessageId('img');
     // Screenshots sent from the chat are answered in the chat only.
     this.sendStream('transcription-llm-response-start', { messageId, skill: this.activeSkill }, { overlay: false });
+    let partial = '';
     try {
       const [first, ...rest] = decoded;
       const llmResult = await llmService.processImageWithSkillStream(
         first.buffer, first.mimeType, this.activeSkill,
         sessionManager.getOptimizedHistory().recent, this.getProgrammingLanguage(),
-        (delta) => this.sendStream('transcription-llm-response-chunk', { messageId, delta }, { overlay: false }),
+        (delta) => { partial += delta || ''; this.sendStream('transcription-llm-response-chunk', { messageId, delta }, { overlay: false }); },
         { userText: typed, extraImages: rest }
       );
       llmResult.metadata = { ...llmResult.metadata, messageId };
       sessionManager.addModelResponse(llmResult.response, { skill: this.activeSkill, isImageAnalysis: true });
       this.broadcastAnswer(llmResult);
     } catch (error) {
+      if (RequestContext.isAbort(error)) {
+        this.deliverStopped(partial, messageId);
+        return { success: true };
+      }
       logger.error('Chat with screenshot failed', { error: error.message });
       this.broadcastLLMError(error.message, messageId);
     }
@@ -141,7 +163,11 @@ module.exports = {
   // ── Screenshots ─────────────────────────────────────────────────────────
 
   /** Hotkey / bar button. mode "input" attaches the shot to the chat input instead. */
-  async triggerScreenshot(mode = null) {
+  triggerScreenshot(...args) {
+    return RequestContext.runCancellable(() => this.triggerScreenshotInner(...args));
+  },
+
+  async triggerScreenshotInner(mode = null) {
     if (!this.isReady) {
       logger.warn('Screenshot requested before application ready');
       return;
@@ -167,6 +193,8 @@ module.exports = {
     // Where the answer goes: "Де показувати відповіді" (chat / answer window / both).
     const overlay = this.shouldShowOverlay();
     const startTime = Date.now();
+    let messageId = null;
+    let partial = '';
     try {
       if (overlay) windowManager.showLLMLoading();
       const capture = await captureService.captureAndProcess();
@@ -176,7 +204,7 @@ module.exports = {
         return;
       }
 
-      const messageId = this.nextMessageId('img');
+      messageId = this.nextMessageId('img');
       if (!overlay) this.showChatWindow(); // chat only: bring it up, the answer appears there
       this.sendToResponseTargets('transcription-llm-response-start', { messageId, skill: this.activeSkill });
       const llmResult = await llmService.processImageWithSkillStream(
@@ -185,7 +213,7 @@ module.exports = {
         this.activeSkill,
         sessionManager.getOptimizedHistory().recent,
         this.getProgrammingLanguage(),
-        (delta) => this.sendToResponseTargets('transcription-llm-response-chunk', { messageId, delta })
+        (delta) => { partial += delta || ''; this.sendToResponseTargets('transcription-llm-response-chunk', { messageId, delta }); }
       );
       llmResult.metadata = { ...llmResult.metadata, messageId };
 
@@ -200,6 +228,10 @@ module.exports = {
       this.sendToResponseTargets('transcription-llm-response', this.answerPayload(llmResult));
       if (overlay) windowManager.showLLMResponse(llmResult.response, meta);
     } catch (error) {
+      if (RequestContext.isAbort(error)) {
+        this.deliverStopped(partial, messageId, { voice: true });
+        return;
+      }
       logger.error('Screenshot answer failed', { error: error.message, duration: Date.now() - startTime });
       windowManager.hideLLMResponse();
       if (error.isAuthError) this.broadcastLLMError(error.message);
@@ -290,10 +322,15 @@ module.exports = {
 
   // ── Voice ───────────────────────────────────────────────────────────────
 
-  async processTranscriptionWithLLM(text, sessionHistory, { skipFilter = false } = {}) {
+  processTranscriptionWithLLM(...args) {
+    return RequestContext.runCancellable(() => this.processTranscriptionWithLLMInner(...args));
+  },
+
+  async processTranscriptionWithLLMInner(text, sessionHistory, { skipFilter = false } = {}) {
     // Hoisted so a fallback answer replaces the same streamed bubble instead
     // of leaving it empty next to a duplicate.
     let messageId = null;
+    let partial = '';
     const cleanText = typeof text === 'string' ? text.trim() : '';
     if (cleanText.length < 2) {
       logger.debug('Skipping LLM for empty / very short transcription', { textLength: cleanText.length });
@@ -335,7 +372,7 @@ module.exports = {
         sessionManager.addUserInput(`[скріншот ×${attached.length}] надіслано з голосовим запитом`, 'speech');
       }
       const llmResult = await this.answerPlanned('voice', cleanText, planned, sessionHistory.recent, programmingLanguage,
-        (delta) => this.sendToResponseTargets('transcription-llm-response-chunk', { messageId, delta }));
+        (delta) => { partial += delta || ''; this.sendToResponseTargets('transcription-llm-response-chunk', { messageId, delta }); });
       llmResult.metadata = { ...llmResult.metadata, messageId };
       this.deliverVoiceAnswer(llmResult, { usedFallback: llmResult.metadata.usedFallback });
 
@@ -345,6 +382,10 @@ module.exports = {
         processingTime: llmResult.metadata.processingTime
       });
     } catch (error) {
+      if (RequestContext.isAbort(error)) {
+        this.deliverStopped(partial, messageId, { voice: true });
+        return;
+      }
       logger.error('Voice answer failed', { error: error.message, skill: this.activeSkill });
       // A rejected key: say so instead of a canned "AI unavailable" answer.
       if (error.isAuthError) {
@@ -366,6 +407,27 @@ module.exports = {
         this.broadcastLLMError(error.message, messageId);
       }
     }
+  },
+
+  /** Stop / Esc / hotkey: abort every running answer. Returns how many stopped. */
+  stopAnswer() {
+    const count = RequestContext.cancelAll();
+    if (count) logger.info('Answer stopped by the user', { count });
+    return count;
+  },
+
+  /** A stopped answer keeps what was streamed, marked as stopped (in the interface language). */
+  deliverStopped(partial, messageId, { overlay = false, voice = false } = {}) {
+    const note = `_${t('Зупинено')}_`;
+    const text = String(partial || '').trimEnd();
+    const llmResult = { response: text ? `${text}\n\n${note}` : note, metadata: { messageId, stopped: true } };
+    if (voice) {
+      this.deliverVoiceAnswer(llmResult, { stopped: true });
+      return;
+    }
+    sessionManager.addModelResponse(llmResult.response, { skill: this.activeSkill, stopped: true });
+    this.broadcastAnswer(llmResult);
+    if (overlay) windowManager.showLLMResponse(llmResult.response, { skill: this.activeSkill, stopped: true });
   },
 
   deliverVoiceAnswer(llmResult, extraMeta) {

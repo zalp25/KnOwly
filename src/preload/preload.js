@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   takeScreenshot: invoke('take-screenshot'),
   sendChatMessage: invoke('send-chat-message'),
   sendChatWithImages: invoke('send-chat-with-images'),
+  stopAnswer: invoke('stop-answer'),
   // Screenshots attached in the chat input, mirrored to main for voice requests.
   setChatAttachments: (list) => ipcRenderer.send('chat-attachments', Array.isArray(list) ? list : []),
   sendVoiceNow: invoke('send-voice-now'),

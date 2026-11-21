@@ -213,6 +213,7 @@ class AppController {
       answerStyle: () => this.cycleAnswerStyle(),
       copyAnswer: () => this.copyLastAnswer(),
       saveAnswer: () => this.saveAnswerToKnowledge(),
+      stopAnswer: () => this.stopAnswer(),
       chat: () => windowManager.switchToWindow('chat'),
       transcripts: () => windowManager.toggleTranscripts(),
       quickSettings: () => this.openQuickSettings(),

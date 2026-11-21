@@ -165,6 +165,8 @@
       .mic-button.recording { background: var(--rec); color: #fff; }
       .send-button { background: var(--accent); color: var(--on-accent); font-size: 12px; }
       .send-button:hover { filter: brightness(1.1); }
+      .send-button[hidden] { display: none; }
+      .send-button.stop-button { background: var(--err); color: #fff; }
       .non-interactive .input-container, .non-interactive .mic-button, .non-interactive .send-button { pointer-events: none; opacity: 0.5; }
 
       /* Pasted / captured images waiting to be sent (chat-extras.js) */
@@ -269,6 +271,9 @@
           </button>
           <button class="mic-button" id="micButton">
             <i class="fas fa-microphone"></i>
+          </button>
+          <button class="send-button stop-button" id="stopButton" title="Зупинити відповідь (Esc)" hidden>
+            <i class="fas fa-stop"></i>
           </button>
           <button class="send-button" id="sendButton">
             <i class="fas fa-paper-plane"></i>
@@ -854,12 +859,29 @@
           if (!entry) return null;
           clearTimeout(entry.timer);
           streams.delete(messageId);
+          updateStopButton();
           return entry;
         }
+
+        // While an answer is being written: Stop instead of Send, and Esc stops it
+        const stopButton = document.getElementById('stopButton');
+        function updateStopButton() {
+          const busy = streams.size > 0;
+          if (stopButton) stopButton.hidden = !busy;
+          if (sendButton) sendButton.hidden = busy;
+        }
+        function stopAnswer() {
+          if (whysperAPI.stopAnswer) whysperAPI.stopAnswer();
+        }
+        if (stopButton) stopButton.addEventListener('click', stopAnswer);
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && streams.size > 0) { e.preventDefault(); stopAnswer(); }
+        });
 
         if (whysperAPI.onLlmResponseStart) {
           whysperAPI.onLlmResponseStart((event, data) => {
             if (data && data.messageId) streams.set(data.messageId, { text: '', div: null, textDiv: null, timer: null });
+            updateStopButton();
           });
         }
 

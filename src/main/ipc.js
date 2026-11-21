@@ -123,6 +123,7 @@ function registerIpc(ctrl) {
     ctrl.openSettingsApp(typeof page === 'string' ? page : undefined);
     return { success: true };
   });
+  handle('stop-answer', () => ({ stopped: ctrl.stopAnswer() }));
   handle('get-settings', () => ctrl.getSettings());
   handle('save-settings', (_e, settings) => ctrl.saveSettings(settings && typeof settings === 'object' ? settings : {}));
   handle('update-active-skill', (_e, skill) => {

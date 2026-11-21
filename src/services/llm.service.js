@@ -6,6 +6,7 @@ const { promptLoader, PromptLoader } = require('../core/prompt-loader');
 const { responseLanguageDirective, SPEAKER_SOURCES_DIRECTIVE, TRANSCRIPTION_ERRORS_DIRECTIVE } = require('../core/language');
 const providers = require('./providers');
 const Usage = require('../core/usage');
+const RequestContext = require('../core/request-context');
 const { buildAnswerStyleDirective, answerStyleReminder, REMINDER_MARK } = require('../core/answer-style');
 const knowledgeSelect = require('../core/knowledge-select');
 const sessionManager = require('../managers/session.manager');
@@ -337,6 +338,7 @@ class LLMService {
         }
       };
     } catch (error) {
+      if (RequestContext.isAbort(error)) throw error; // Stop: no non-streaming retry
       if (error instanceof PartialStreamError) throw error.cause || error;
       this.throwIfAuthError(error);
       logger.warn('Streaming image analysis failed, falling back to non-streaming', {
@@ -507,6 +509,7 @@ The user's question about the image: ${options.userText.trim()}`;
         }
       };
     } catch (error) {
+      if (RequestContext.isAbort(error)) throw error; // Stop: no non-streaming retry
       if (error instanceof PartialStreamError) throw error.cause || error;
       this.throwIfAuthError(error);
       logger.warn('Streaming text failed, falling back to non-streaming', {
@@ -1292,6 +1295,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
         }
       };
     } catch (error) {
+      if (RequestContext.isAbort(error)) throw error; // Stop: no non-streaming retry
       if (error instanceof PartialStreamError) throw error.cause || error;
       this.throwIfAuthError(error);
       logger.warn('Streaming transcription failed, falling back to non-streaming', {
@@ -1329,6 +1333,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
    * for each chunk.
    */
   async executeStreamingRequest(geminiRequest, onDeltaRaw) {
+    RequestContext.throwIfAborted(); // stopped while planning
     this.applyResponseLanguage(geminiRequest);
     // Once part of the answer is on screen, a retry would print it twice and
     // pay for it twice: surface the error instead (PartialStreamError).
@@ -1341,6 +1346,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
       try {
         return await providers.streamGeminiRequest(geminiRequest, onDelta);
       } catch (error) {
+        if (RequestContext.isAbort(error)) throw error;
         throw streamed ? new PartialStreamError(error) : error;
       }
     }
@@ -1369,6 +1375,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
 
           return fullText;
         } catch (error) {
+          if (RequestContext.isAbort(error)) throw error; // Stop: no retry, no fallback model
           if (streamed) throw new PartialStreamError(error);
           const errorInfo = this.analyzeError(error);
           lastError = error;
@@ -1546,6 +1553,13 @@ The transcript contains speech recognition errors: see «Speech recognition erro
         req.destroy();
         reject(new Error('Streaming request timeout'));
       });
+
+      // Stop / Esc: close the connection, nothing more is billed after this
+      const signal = RequestContext.signal();
+      if (signal) {
+        if (signal.aborted) { req.destroy(); reject(new RequestContext.AbortedError()); return; }
+        signal.addEventListener('abort', () => { req.destroy(); reject(new RequestContext.AbortedError()); }, { once: true });
+      }
 
       req.write(postData);
       req.end();
