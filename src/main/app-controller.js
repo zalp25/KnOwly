@@ -87,6 +87,12 @@ class AppController {
       // Theme and window material (KnOwly Settings → Вигляд): also fixed
       // before the windows exist.
       this.prepareLook();
+      // Where the bar was dragged last time (null = centred at the top)
+      const savedBar = prefs.get().barPosition;
+      if (savedBar && Number.isFinite(savedBar.dx) && Number.isFinite(savedBar.dy)) windowManager.barAnchor = { dx: savedBar.dx, dy: savedBar.dy };
+      windowManager.onBarMoved = (anchor) => {
+        try { prefs.set({ barPosition: anchor }); } catch (error) { logger.warn('Cannot save the bar position', { error: error.message }); }
+      };
       // Creates and shows the bar; the other windows follow in the background.
       await trace.spanAsync('initializeWindows (bar)', () => windowManager.initializeWindows({ showMainWindow: !this.isFirstRun }));
       // Hotkeys work right away: window actions wait for their window.

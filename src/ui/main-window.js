@@ -49,6 +49,7 @@ class MainWindowUI {
             this.resizeWindowToContent();
             // Density changes the bar height (glass.js fires this after a new look)
             window.addEventListener('knowly-look-changed', () => this.resizeWindowToContent());
+            window.addEventListener('knowly-menu-changed', () => this.resizeWindowToContent());
             
             logger.info('Main window UI initialized', {
                 component: 'MainWindowUI',
@@ -250,6 +251,14 @@ class MainWindowUI {
                 const rect = commandTab.getBoundingClientRect();
                 let width = Math.ceil(rect.width);
                 let height = Math.ceil(rect.height);
+                const bar = { width, height }; // positions the column (window.manager)
+                // The inline toast hangs under the bar instead of widening it
+                const toastEl = document.getElementById('barToast');
+                if (toastEl && toastEl.classList.contains('show')) {
+                    const t = toastEl.getBoundingClientRect();
+                    height = Math.max(height, Math.ceil(t.bottom + 4));
+                    width = Math.max(width, Math.ceil(t.right + 4));
+                }
 
                 // Open popovers (shortcuts ℹ, quick settings) hang below the bar:
                 // grow the window so they are not clipped.
@@ -258,6 +267,12 @@ class MainWindowUI {
                     height = Math.max(height, Math.ceil(popRect.bottom + 8));
                     width = Math.max(width, Math.ceil(popRect.width + 16));
                 });
+                // Open dropdown menus (src/ui/select.js) hang below their field
+                document.querySelectorAll('.kselect-menu.is-open').forEach((menu) => {
+                    const r = menu.getBoundingClientRect();
+                    height = Math.max(height, Math.ceil(r.bottom + 8));
+                    width = Math.max(width, Math.ceil(r.right + 8));
+                });
                 
                 logger.debug('Resizing window to content', {
                     width,
@@ -265,7 +280,7 @@ class MainWindowUI {
                     component: 'MainWindowUI'
                 });
                 
-                window.electronAPI.resizeWindow(width, height);
+                window.electronAPI.resizeWindow(width, height, bar);
             }
         }, 100);
     }

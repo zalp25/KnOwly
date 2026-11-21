@@ -80,7 +80,12 @@ function registerIpc(ctrl) {
 
   // ── Windows ──
   handle('resize-window', (_e, size) => {
-    windowManager.resizeMainWindow(size && size.width, size && size.height);
+    // size.bar = the bar's own box (the window may be larger for popovers)
+    windowManager.resizeMainWindow(size && size.width, size && size.height, size && size.bar);
+    return { success: true };
+  });
+  handle('reset-bar-position', () => {
+    windowManager.resetBarPosition();
     return { success: true };
   });
   handle('move-window', (_e, delta) => {

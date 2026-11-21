@@ -253,6 +253,9 @@
   if (barEdit) barEdit.addEventListener('click', () => api.barAction && api.barAction('bar'));
   const barReset = $('qsBarReset');
   if (barReset) barReset.addEventListener('click', () => set({ bar: { reset: true } }));
+  // The bar remembers where it was dragged; this puts it back at the top centre
+  const barHome = $('qsBarHome');
+  if (barHome) barHome.addEventListener('click', () => api.resetBarPosition && api.resetBarPosition());
 
   // ───────── shortcuts list (ℹ) ─────────
   let lastHotkeys = [];

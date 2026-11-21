@@ -7,6 +7,7 @@
     <link href="../src/styles/tokens.css" rel="stylesheet" />
     <link href="../src/styles/common.css" rel="stylesheet" />
     <link href="../src/styles/glass.css" rel="stylesheet" />
+    <link href="../src/styles/select.css" rel="stylesheet" />
     <style>
       /* Overlay bar. The window is sized to .command-tab (main-window.js),
          so nothing may paint outside it: depth comes from inner hairlines. */
@@ -62,8 +63,11 @@
       .command-item.recording { background: var(--rec); color: #fff; }
       .command-item.recording:hover { background: color-mix(in srgb, var(--rec) 88%, #000); color: #fff; }
 
-      /* Pickers (knowledge base, language, answer style): text + chevron */
-      .command-item select {
+      /* Pickers (knowledge base, language, answer style): KnowlySelect "plain"
+         (src/ui/select.js); the knowledge base name may take up to 170 px */
+      .command-item .kselect-plain { max-width: 170px; }
+      .command-item .kselect-plain .kselect-button { color: var(--text); font-weight: var(--fw-medium); }
+      .command-item select.legacy-native {
         appearance: none;
         -webkit-appearance: none;
         border: 0;
@@ -128,10 +132,19 @@
       .chip-logo { width: 13px; height: 13px; flex: none; }
 
       /* Inline toast on the bar (quick-settings.js knowlyBarToast) */
-      #barToast { display: none; padding: 0 6px; color: var(--ok); font-size: var(--fs-xs); font-weight: var(--fw-strong); white-space: nowrap; }
-      #barToast.show { display: inline; }
-      #barToast.error { color: var(--err); }
-      #barToast.error.show { display: inline-block; max-width: 460px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+      /* Hangs under the bar (absolute), so a message never changes the bar's
+         width; the window grows to show it (main-window.js). */
+      .command-tab { position: relative; }
+      #barToast {
+        position: absolute; top: calc(100% + 6px); left: 10px; z-index: 5; display: none;
+        max-width: 520px; padding: 5px 12px; border-radius: var(--r-pill);
+        background: var(--popover); box-shadow: inset 0 0 0 0.5px var(--border-strong), 0 4px 12px rgba(0, 0, 0, 0.2);
+        color: var(--text); font-size: var(--fs-xs); font-weight: var(--fw-medium);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      #barToast::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--ok); }
+      #barToast.show { display: block; }
+      #barToast.error::before { background: var(--err); }
 
       /* ── Popovers under the bar (shortcuts ℹ, quick settings) ── */
       .shortcuts-popover {
@@ -191,7 +204,9 @@
         font: var(--fw-body) var(--fs-sm) var(--font); outline: none;
       }
       .qs-row select option { background: rgb(var(--popover-rgb)); }
-      .qs-row select:focus, .qs-row input:focus { box-shadow: inset 0 0 0 1px var(--accent), var(--focus-ring); }
+      .qs-row :is(input[type=text], input[type=password]):focus { box-shadow: inset 0 0 0 1px var(--accent), var(--focus-ring); }
+      .qs-row input[type=range]:focus { outline: none; box-shadow: none; }
+      .qs-row .kselect, .qs-inline .kselect { flex: 1; min-width: 0; }
       .qs-inline { display: flex; gap: 6px; align-items: center; }
       .qs-inline input[type=range] { flex: 1; accent-color: var(--accent); }
       .qs-value { min-width: 40px; text-align: right; font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -372,11 +387,19 @@
       <div class="qs-inline" style="margin-top:8px">
         <button class="qs-btn" id="qsBarEdit"><i class="fas fa-grip-vertical"></i> Порядок і вигляд…</button>
         <button class="qs-btn" id="qsBarReset" title="Стандартний порядок, усі основні кнопки"><i class="fas fa-rotate-left"></i> Скинути</button>
+        <button class="qs-btn" id="qsBarHome" title="Повернути панель угору по центру екрана"><i class="fas fa-arrows-to-dot"></i> На місце</button>
       </div>
       <div class="qs-note">Правий клік на кнопці панелі — сховати її або повернути приховані.</div>
     </div>
   </div>
 
+    <script src="../src/ui/select.js"></script>
+    <script>
+      // Styled dropdowns: pickers on the bar are text + chevron, quick settings use fields.
+      // data-kselect-grow: the window grows for an open menu (main-window.js resizeWindowToContent).
+      document.body.setAttribute('data-kselect-grow', '');
+      window.KnowlySelect.autoEnhance(document, (s) => (s.closest('.command-item') ? 'plain' : 'field'));
+    </script>
     <script src="../src/core/appearance.js"></script>
     <script src="../src/ui/glass.js"></script>
     <script src="../src/ui/tooltips.js"></script>

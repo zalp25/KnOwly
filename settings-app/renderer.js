@@ -1228,6 +1228,7 @@
     original = effective(data);
     current = { ...original };
     buildCloudStt();
+    window.KnowlySelect.autoEnhance(document); // styled dropdowns (src/ui/select.js)
     buildPageHeads();
     bindNavSearch();
     bindForm();
