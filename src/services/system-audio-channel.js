@@ -1,23 +1,20 @@
 /**
- * Second audio source: desktop/system sound ("the other person": a call,
- * a lecture video, etc.). The microphone keeps using SpeechService's original
- * pipeline untouched; this channel runs alongside it with its own state and
- * tags every transcript with { source: 'system' }.
+ * Second audio source for local Whisper: desktop/system sound ("the other
+ * person": a call, a lecture video, etc.). The microphone keeps using
+ * SpeechService's pipeline; this channel runs alongside it with its own VAD
+ * state and tags every transcript with { source: 'system' }. Streaming
+ * providers (Azure, Soniox…) open a second stream instead (src/services/stt).
  *
  * Audio arrives from the renderer (getDisplayMedia loopback, Windows only) as
  * 16 kHz mono 16-bit PCM, same format as the mic path.
  */
 const logger = require('../core/logger').createServiceLogger('SPEECH-SYSTEM');
 
-// Azure is optional and loaded on first use; Whisper-only setups never load it.
-const { loadAzureSpeechSdk } = require('./azure-sdk');
-
 const SOURCE = 'system';
 
 class SystemAudioChannel {
   constructor(service) {
     this.service = service;
-    this.azure = null;
     this.watchdog = null;
     this._resetWhisperState();
   }
@@ -26,20 +23,6 @@ class SystemAudioChannel {
   write(buffer) {
     const svc = this.service;
     if (!svc.isRecording || !buffer || !buffer.length) {
-      return;
-    }
-
-    if (svc.provider === 'azure') {
-      if (!this.azure) {
-        this._startAzure();
-      }
-      if (this.azure && this.azure.pushStream) {
-        try {
-          this.azure.pushStream.write(buffer);
-        } catch (error) {
-          logger.error('Error writing system audio to Azure push stream', { error: error.message });
-        }
-      }
       return;
     }
 
@@ -58,87 +41,12 @@ class SystemAudioChannel {
     if (this.service.provider === 'whisper') {
       await this._flushWhisper();
     }
-    await this._stopAzure();
   }
 
   /** Synchronous teardown (used from SpeechService._cleanup). */
   close() {
     this._stopWatchdog();
-    if (this.azure) {
-      const { recognizer, pushStream } = this.azure;
-      this.azure = null;
-      try { if (recognizer) recognizer.close(); } catch (_) { /* ignore */ }
-      try { if (pushStream) pushStream.close(); } catch (_) { /* ignore */ }
-    }
     this._resetWhisperState();
-  }
-
-  // ── Azure ────────────────────────────────────────────────────────────────
-
-  _startAzure() {
-    const svc = this.service;
-    if (!svc.speechConfig) {
-      return;
-    }
-    const sdk = loadAzureSpeechSdk();
-    if (!sdk) {
-      return;
-    }
-    try {
-      const pushStream = sdk.AudioInputStream.createPushStream();
-      const audioConfig = sdk.AudioConfig.fromStreamInput(pushStream);
-      const recognizer = new sdk.SpeechRecognizer(svc.speechConfig, audioConfig);
-      this.azure = { pushStream, audioConfig, recognizer };
-
-      recognizer.recognizing = (_s, e) => {
-        if (e.result.reason === sdk.ResultReason.RecognizingSpeech && e.result.text) {
-          svc.emit('interim-transcription', e.result.text, { source: SOURCE });
-        }
-      };
-      recognizer.recognized = (_s, e) => {
-        const text = e.result && e.result.text ? e.result.text.trim() : '';
-        if (e.result.reason === sdk.ResultReason.RecognizedSpeech && text) {
-          svc.emit('transcription', text, { source: SOURCE });
-        }
-      };
-      // A failure on the system channel must not kill the mic session.
-      recognizer.canceled = (_s, e) => {
-        logger.warn('System-audio Azure recognition canceled', {
-          reason: e.reason,
-          errorDetails: e.errorDetails
-        });
-        this.close();
-      };
-
-      recognizer.startContinuousRecognitionAsync(
-        () => logger.info('System-audio Azure recognition started'),
-        (error) => {
-          logger.error('System-audio Azure recognition failed to start', { error: String(error) });
-          this.close();
-        }
-      );
-    } catch (error) {
-      logger.error('Failed to start system-audio Azure recognizer', { error: error.message });
-      this.azure = null;
-    }
-  }
-
-  _stopAzure() {
-    if (!this.azure) {
-      return Promise.resolve();
-    }
-    const { recognizer } = this.azure;
-    return new Promise((resolve) => {
-      const done = () => {
-        this.close();
-        resolve();
-      };
-      try {
-        recognizer.stopContinuousRecognitionAsync(done, done);
-      } catch (_) {
-        done();
-      }
-    });
   }
 
   // ── Whisper (same VAD algorithm as the mic path in SpeechService) ────────

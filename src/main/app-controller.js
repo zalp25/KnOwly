@@ -84,6 +84,15 @@ class AppController {
       // Ghost mode (KnOwly Settings → Вигляд): decided before the windows
       // exist, so they never flash into a screen share.
       windowManager.contentProtection = this.savedGhostMode();
+      // Theme and window material (KnOwly Settings → Вигляд): also fixed
+      // before the windows exist.
+      this.prepareLook();
+      // Where the bar was dragged last time (null = centred at the top)
+      const savedBar = prefs.get().barPosition;
+      if (savedBar && Number.isFinite(savedBar.dx) && Number.isFinite(savedBar.dy)) windowManager.barAnchor = { dx: savedBar.dx, dy: savedBar.dy };
+      windowManager.onBarMoved = (anchor) => {
+        try { prefs.set({ barPosition: anchor }); } catch (error) { logger.warn('Cannot save the bar position', { error: error.message }); }
+      };
       // Creates and shows the bar; the other windows follow in the background.
       await trace.spanAsync('initializeWindows (bar)', () => windowManager.initializeWindows({ showMainWindow: !this.isFirstRun }));
       // Hotkeys work right away: window actions wait for their window.
@@ -93,6 +102,7 @@ class AppController {
 
       await windowManager.whenAllWindows();
       trace.span('applyTextScale', () => this.applyTextScale());
+      this.applyLoginItem();
       // Icon and title for the windows created after the bar.
       this.updateAppIcon(this.appIcon);
       this.startDeferredServices();
@@ -112,7 +122,7 @@ class AppController {
       logger.info('Application initialized');
       // Dev aid: KNOWLY_CAPTURE=<dir> saves README screenshots and quits.
       if (process.env.KNOWLY_CAPTURE) {
-        require('./dev-capture').runCapture({ windowManager, logger, dir: path.resolve(process.env.KNOWLY_CAPTURE) });
+        require('./dev-capture').runCapture({ windowManager, logger, dir: path.resolve(process.env.KNOWLY_CAPTURE), ctrl: this });
       }
     } catch (error) {
       this.starting = false;
@@ -235,6 +245,7 @@ class AppController {
       copyAnswer: () => this.copyLastAnswer(),
       saveAnswer: () => this.saveAnswerToKnowledge(),
       chat: () => windowManager.switchToWindow('chat'),
+      transcripts: () => windowManager.toggleTranscripts(),
       quickSettings: () => this.openQuickSettings(),
       settings: () => windowManager.showSettings(),
       toggleVisibility: () => windowManager.toggleVisibility(),

@@ -196,6 +196,12 @@ async function streamAnthropic(geminiRequest, onDelta, opts = {}) {
   let full = '';
   try {
     const stream = useFallback ? client.beta.messages.stream(params) : client.messages.stream(params);
+    const thinkingBlocks = new Set();
+    stream.on('streamEvent', (event) => {
+      const type = event && event.content_block && event.content_block.type;
+      if (event.type === 'content_block_start' && /thinking/.test(type || '')) { thinkingBlocks.add(event.index); markThinking('start'); }
+      if (event.type === 'content_block_stop' && thinkingBlocks.has(event.index)) markThinking('end');
+    });
     stream.on('text', (delta) => {
       full += delta;
       if (onDelta) onDelta(delta);
@@ -215,6 +221,19 @@ async function streamAnthropic(geminiRequest, onDelta, opts = {}) {
     if (error instanceof Anthropic.APIError) throw new Error(`Anthropic: помилка API (${error.status}): ${error.message}`);
     throw error;
   }
+}
+
+// ---------- Stream stats (answer metrics) ----------
+// Thinking time of the last stream, when the provider shows it: Anthropic
+// thinking blocks, reasoning deltas of OpenAI-compatible services (DeepSeek,
+// OpenRouter). answers.js takes it right after the answer.
+let streamStats = {};
+function resetStreamStats() { streamStats = {}; }
+function takeStreamStats() { const s = streamStats; streamStats = {}; return s; }
+function markThinking(phase) {
+  const now = Date.now();
+  if (phase === 'start' && !streamStats.thinkStart) streamStats.thinkStart = now;
+  if (phase === 'end' && streamStats.thinkStart) streamStats.thinkingMs = now - streamStats.thinkStart;
 }
 
 // ---------- OpenAI-compatible ----------
@@ -278,7 +297,10 @@ async function streamOpenAI(geminiRequest, onDelta, opts = {}) {
       const data = line.slice(5).trim();
       if (data === '[DONE]') return full;
       try {
-        const delta = JSON.parse(data).choices?.[0]?.delta?.content;
+        const d = JSON.parse(data).choices?.[0]?.delta || {};
+        if (d.reasoning_content || d.reasoning) markThinking('start');
+        const delta = d.content;
+        if (delta && streamStats.thinkStart && !streamStats.thinkingMs) markThinking('end');
         if (delta) {
           full += delta;
           if (onDelta) onDelta(delta);
@@ -311,6 +333,8 @@ async function testActive() {
 }
 
 module.exports = {
+  resetStreamStats,
+  takeStreamStats,
   PROVIDERS,
   OPENAI_PRESETS,
   ANTHROPIC_MODELS,

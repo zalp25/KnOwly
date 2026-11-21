@@ -1,6 +1,7 @@
 import gc
 import json
 import os
+import re
 import sys
 import traceback
 import wave
@@ -162,6 +163,35 @@ def load_audio_input(audio_path):
         return audio_path
 
 
+def normalize_text(text):
+    return re.sub(r'[\W_]+', ' ', str(text or '').lower(), flags=re.UNICODE).strip()
+
+
+def clean_segments(result, initial_prompt):
+    """Joins Whisper segments, dropping the usual hallucinations: silence
+    ("no speech" and unsure), repetition loops and echoes of the prompt."""
+    segments = result.get('segments') or []
+    if not segments:
+        return (result.get('text') or '').strip()
+    prompt = normalize_text(initial_prompt)
+    kept = []
+    for seg in segments:
+        text = (seg.get('text') or '').strip()
+        norm = normalize_text(text)
+        if not norm:
+            continue
+        if seg.get('no_speech_prob', 0) > 0.6 and seg.get('avg_logprob', 0) < -1.0:
+            continue
+        if seg.get('compression_ratio', 0) > 2.4:
+            continue
+        if prompt and len(norm) >= 12 and norm in prompt:
+            continue
+        if kept and normalize_text(kept[-1]) == norm:
+            continue
+        kept.append(text)
+    return ' '.join(kept).strip()
+
+
 def transcribe(request):
     loaded_model, device = ensure_model(request)
     language = str(request.get('language') or '').strip().lower() or None
@@ -169,18 +199,25 @@ def transcribe(request):
     if language == 'auto':
         language = None
 
+    initial_prompt = request.get('initial_prompt') or None
     result = loaded_model.transcribe(
         load_audio_input(request['audio_path']),
         language=language,
         task='transcribe',
         fp16=device == 'cuda',
         verbose=None,
-        temperature=0,
+        # Greedy first; a segment that loops (compression ratio) or is unsure
+        # (log prob) is decoded again with a little randomness instead of
+        # repeating the prompt over and over.
+        temperature=(0.0, 0.2, 0.4, 0.6),
+        compression_ratio_threshold=2.4,
+        logprob_threshold=-1.0,
+        no_speech_threshold=0.6,
         condition_on_previous_text=False,
-        initial_prompt=request.get('initial_prompt') or None,
+        initial_prompt=initial_prompt,
     )
     return {
-        'text': (result.get('text') or '').strip(),
+        'text': clean_segments(result, initial_prompt),
         'language': result.get('language'),
         'device': device,
         'model': model_name,

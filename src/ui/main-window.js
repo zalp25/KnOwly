@@ -47,6 +47,9 @@ class MainWindowUI {
             this.updateSkillIndicator();
             this.updateAllElementStates(); // Update all elements with current state
             this.resizeWindowToContent();
+            // Density changes the bar height (glass.js fires this after a new look)
+            window.addEventListener('knowly-look-changed', () => this.resizeWindowToContent());
+            window.addEventListener('knowly-menu-changed', () => this.resizeWindowToContent());
             
             logger.info('Main window UI initialized', {
                 component: 'MainWindowUI',
@@ -248,6 +251,14 @@ class MainWindowUI {
                 const rect = commandTab.getBoundingClientRect();
                 let width = Math.ceil(rect.width);
                 let height = Math.ceil(rect.height);
+                const bar = { width, height }; // positions the column (window.manager)
+                // The inline toast hangs under the bar instead of widening it
+                const toastEl = document.getElementById('barToast');
+                if (toastEl && toastEl.classList.contains('show')) {
+                    const t = toastEl.getBoundingClientRect();
+                    height = Math.max(height, Math.ceil(t.bottom + 4));
+                    width = Math.max(width, Math.ceil(t.right + 4));
+                }
 
                 // Open popovers (shortcuts ℹ, quick settings) hang below the bar:
                 // grow the window so they are not clipped.
@@ -256,6 +267,12 @@ class MainWindowUI {
                     height = Math.max(height, Math.ceil(popRect.bottom + 8));
                     width = Math.max(width, Math.ceil(popRect.width + 16));
                 });
+                // Open dropdown menus (src/ui/select.js) hang below their field
+                document.querySelectorAll('.kselect-menu.is-open').forEach((menu) => {
+                    const r = menu.getBoundingClientRect();
+                    height = Math.max(height, Math.ceil(r.bottom + 8));
+                    width = Math.max(width, Math.ceil(r.right + 8));
+                });
                 
                 logger.debug('Resizing window to content', {
                     width,
@@ -263,7 +280,7 @@ class MainWindowUI {
                     component: 'MainWindowUI'
                 });
                 
-                window.electronAPI.resizeWindow(width, height);
+                window.electronAPI.resizeWindow(width, height, bar);
             }
         }, 100);
     }
@@ -980,12 +997,13 @@ class MainWindowUI {
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            background: rgba(0, 0, 0, 0.8);
-            color: white;
-            padding: 8px 16px;
-            border-radius: 6px;
-            font-size: 14px;
-            font-weight: 600;
+            background: var(--popover);
+            box-shadow: inset 0 0 0 0.5px var(--border-strong);
+            color: var(--text);
+            padding: 6px 14px;
+            border-radius: var(--r-pill);
+            font: 600 var(--fs-sm) var(--font);
+            white-space: nowrap;
             z-index: 1000;
             opacity: 0;
             transition: opacity 0.2s ease;

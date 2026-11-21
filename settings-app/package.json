@@ -1,7 +1,6 @@
 {
   "name": "knowly-settings",
   "productName": "KnOwly Settings",
-  "version": "0.2.0-alpha.10",
   "private": true,
   "description": "KnOwly Settings — standalone settings app for KnOwly",
   "author": "Oleksandr Kyrychenko",

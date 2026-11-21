@@ -36,7 +36,7 @@ const SPEECH_ENV_TO_SETTING = {
 };
 
 const AI_ENV = /^(LLM_PROVIDER|ANTHROPIC_|OPENAI_|OPENROUTER_|DEEPSEEK_|GROQ_|GEMINI_|VOICE_|SCREENSHOT_|UI_OPACITY|ANSWER_STYLE)/;
-const SPEECH_ENV = /^(SPEECH_PROVIDER|AZURE_SPEECH_|WHISPER_)/;
+const SPEECH_ENV = /^(SPEECH_|AZURE_SPEECH_|WHISPER_|SONIOX_|ELEVENLABS_|SPEECHMATICS_)/;
 
 module.exports = {
   /** Remembered between runs in knowly-settings.json. */
@@ -269,6 +269,7 @@ module.exports = {
       this.setupGlobalShortcuts();
     }
     this.applyTextScale();
+    this.applyLook(); // theme, material notice, launch at login
     // Ghost mode switched in KnOwly Settings → Вигляд.
     const ghost = saved.ghostMode !== false;
     if (ghost !== windowManager.contentProtection) this.setGhostMode(ghost, { persist: false });

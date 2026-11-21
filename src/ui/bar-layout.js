@@ -50,6 +50,7 @@
     set('screenshotButton', `${withKey('Скріншот', 'screenshot')}${keys.screenshotToChat ? ` · у поле чату: ${keys.screenshotToChat}` : ''}`);
     set('quickButton', withKey('Швидкі налаштування', 'quickSettings'));
     set('chatButton', withKey('Чат', 'chat'));
+    set('transcriptsButton', withKey('Історія транскрипцій', 'transcripts'));
     set('notesButton', withKey('Зберегти останню відповідь у конспект', 'saveAnswer'));
     set('settingsButton', withKey('Усі налаштування', 'settings'));
   }
@@ -84,7 +85,7 @@
   }
 
   const interactive = () => !window.mainWindowUI || window.mainWindowUI.isInteractive;
-  [['chatButton', 'chat'], ['notesButton', 'notes'], ['settingsButton', 'settings']].forEach(([id, action]) => {
+  [['chatButton', 'chat'], ['transcriptsButton', 'transcripts'], ['notesButton', 'notes'], ['settingsButton', 'settings']].forEach(([id, action]) => {
     const node = document.getElementById(id);
     if (node) node.addEventListener('click', () => { if (interactive()) api.barAction(action); });
   });

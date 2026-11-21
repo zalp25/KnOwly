@@ -11,7 +11,7 @@
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
-const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut, nativeTheme } = require('electron');
 
 const PROJECT_DIR = path.join(__dirname, '..');
 const { MAIN_APP_DIR_NAME, resolveEnvPath, userSettingsPathFor } = require('../src/core/paths');
@@ -19,6 +19,8 @@ const { readEnvFile, writeEnvUpdates } = require('../src/core/env-file');
 const { readUserSettings, writeUserSettings } = require('../src/core/user-settings');
 const { PromptLoader } = require('../src/core/prompt-loader');
 const config = require('../src/core/config');
+const { normalizeAppearance } = require('../src/core/appearance');
+const { backdropFor, supportsSystemBackdrop } = require('../src/core/backdrop');
 
 app.setName('KnOwly Settings');
 
@@ -30,6 +32,8 @@ const KNOWLEDGE_DIR = path.join(PROJECT_DIR, 'knowledge');
 const LOGS_DIR = path.join(require('os').homedir(), '.KnOwly', 'logs');
 
 // Only these .env keys are read/written by this app.
+// Cloud speech providers (keys, models, checks): src/services/stt/catalog.js
+const sttCatalog = require('../src/services/stt/catalog');
 const ENV_KEYS = [
   'LLM_PROVIDER',
   'GEMINI_API_KEY', 'GEMINI_MODEL',
@@ -38,11 +42,14 @@ const ENV_KEYS = [
   'SPEECH_PROVIDER', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION',
   'WHISPER_MODEL', 'WHISPER_LANGUAGE', 'WHISPER_DEVICE', 'CAPTURE_SYSTEM_AUDIO', 'SYSTEM_AUDIO_MODE', 'SYSTEM_AUDIO_APP',
   'WHISPER_CAPTURE_MODE', 'WHISPER_RESPONSE_TARGET',
-  'VOICE_SEND_MODE', 'VOICE_PAUSE_MS', 'SCREENSHOT_SEND_MODE', 'VOICE_WITH_SHOTS', 'UI_OPACITY',
+  'VOICE_SEND_MODE', 'VOICE_PAUSE_MS', 'VOICE_ONLY_QUESTIONS', 'SCREENSHOT_SEND_MODE', 'VOICE_WITH_SHOTS', 'UI_OPACITY',
   'ANSWER_STYLE', 'ANSWER_DIFFICULTY', 'ANSWER_MODE', 'ANSWER_LENGTH', 'SPECIALIZATION',
-  'KNOWLEDGE_MODE', 'AUTO_SCREENSHOT', 'CONTEXT_HISTORY', 'HISTORY_TRIM', 'PROMPT_CACHE'
+  'KNOWLEDGE_MODE', 'AUTO_SCREENSHOT', 'CONTEXT_HISTORY', 'HISTORY_TRIM', 'PROMPT_CACHE',
+  'SPEECH_LANGUAGES', 'SPEECH_VOCAB',
+  ...sttCatalog.envKeys()
 ];
-const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode'];
+const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode',
+  'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin', 'idleFade', 'idleOpacity'];
 const providers = require('../src/services/providers');
 const Shortcuts = require('../src/core/shortcuts');
 const { createStore } = require('../src/core/knowledge-store');
@@ -54,6 +61,8 @@ const pageArg = (argv) => {
   return hit ? String(hit).slice(7).replace(/[^a-z]/g, '') : null;
 };
 const START_PAGE = pageArg(process.argv);
+let startPage = START_PAGE; // window:reopen keeps the page that was open
+let pendingDraft = null; // unsaved edits carried into a reopened window
 
 // ── HTTP helper ───────────────────────────────────────────────────────────
 
@@ -282,9 +291,12 @@ function loadState() {
       geminiDefaults: providers.GEMINI_MODELS
     },
     shortcuts: Shortcuts.ACTIONS,
-    startPage: START_PAGE,
+    sttCatalog: sttCatalog.publicCatalog(),
+    startPage,
+    draft: takeDraft(),
     paths: { env: ENV_PATH, settings: USER_SETTINGS_PATH, knowledge: KNOWLEDGE_DIR, logs: LOGS_DIR },
     platform: process.platform,
+    backdropSupported: supportsSystemBackdrop(), // Acrylic / Mica need Windows 11 22H2+
     version: require('../package.json').version
   };
 }
@@ -318,6 +330,21 @@ ipcMain.handle('state:save', (_e, payload) => {
   }
 });
 ipcMain.handle('azure:test', (_e, key, region) => testAzure(String(key || '').trim(), String(region || '').trim()));
+ipcMain.handle('stt:test', async (_e, provider, key, model) => {
+  const p = sttCatalog.CATALOG[provider];
+  const k = String(key || '').trim();
+  if (!p) return { ok: false, message: 'Невідомий провайдер' };
+  if (!k) return { ok: false, message: 'Вкажіть ключ' };
+  try { return await p.test(k, String(model || '') || p.defaultModel); } catch (error) { return { ok: false, message: error.message }; }
+});
+ipcMain.handle('stt:models', async (_e, provider, key) => {
+  const p = sttCatalog.CATALOG[provider];
+  if (!p) return { ok: false, message: 'Невідомий провайдер' };
+  if (!p.listModels) return { ok: true, models: p.models };
+  const k = String(key || '').trim();
+  if (!k) return { ok: false, message: 'Вкажіть ключ' };
+  try { return await p.listModels(k); } catch (error) { return { ok: false, message: error.message }; }
+});
 ipcMain.handle('models:list', (_e, provider, key, baseUrl) => {
   const k = String(key || '').trim();
   if (provider === 'anthropic') return listAnthropicModels(k);
@@ -396,7 +423,8 @@ ipcMain.handle('open:url', (_e, url) => {
   const allowed = [
     'https://aistudio.google.com/apikey', 'https://portal.azure.com/',
     'https://console.anthropic.com/settings/keys', 'https://platform.openai.com/api-keys',
-    'https://openrouter.ai/keys', 'https://platform.deepseek.com/api_keys', 'https://console.groq.com/keys'
+    'https://openrouter.ai/keys', 'https://platform.deepseek.com/api_keys', 'https://console.groq.com/keys',
+    ...Object.values(sttCatalog.CATALOG).map((p) => p.keyUrl)
   ];
   if (!allowed.includes(url)) return { ok: false };
   return shell.openExternal(url).then(() => ({ ok: true }));
@@ -490,18 +518,73 @@ app.on('before-quit', () => { if (downloadChild) downloadChild.kill(); });
 
 // ── Window ────────────────────────────────────────────────────────────────
 
-function createWindow() {
+const TOOLBAR_HEIGHT = 52; // settings-app/styles.css .toolbar
+
+/**
+ * Window chrome for a look: theme source, background, caption buttons.
+ * `backdrop` is the material the window was created with: it cannot change
+ * at runtime (a window switched to a backdrop later never clears old frames,
+ * so pages ghost over each other), see window:reopen.
+ */
+function chromeFor(look, backdrop) {
+  nativeTheme.themeSource = look.theme; // 'dark' | 'light' | 'system'
+  const dark = nativeTheme.shouldUseDarkColors;
+  return {
+    backgroundColor: backdrop ? '#00000000' : dark ? '#1e1e20' : '#f6f6f8',
+    // Transparent: the page's toolbar shows through behind the caption buttons
+    titleBarOverlay: { color: '#00000000', symbolColor: dark ? '#e5e5ea' : '#3a3a3c', height: TOOLBAR_HEIGHT }
+  };
+}
+
+// The page previews «Вигляд» changes live (before saving): theme now,
+// material after saving (reopen: true = the window needs another backdrop).
+ipcMain.handle('window:look', (event, prefs) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isDestroyed()) return null;
+  const look = normalizeAppearance(prefs);
+  const chrome = chromeFor(look, win.knowlyBackdrop);
+  try { win.setTitleBarOverlay(chrome.titleBarOverlay); } catch (_) { /* not Windows */ }
+  if (!win.knowlyBackdrop) win.setBackgroundColor(chrome.backgroundColor);
+  return { native: !!win.knowlyBackdrop, reopen: backdropFor(look) !== win.knowlyBackdrop, supported: supportsSystemBackdrop() };
+});
+
+function takeDraft() {
+  const draft = pendingDraft;
+  pendingDraft = null;
+  return draft;
+}
+
+// A new window replaces this one: after a saved material change, or after
+// a maximized window is restored (see createWindow). Unsaved edits come along.
+ipcMain.handle('window:reopen', (event, page, draft) => {
+  const old = BrowserWindow.fromWebContents(event.sender);
+  if (typeof page === 'string' && /^[a-z-]+$/.test(page)) startPage = page;
+  pendingDraft = draft && typeof draft === 'object' ? draft : null;
+  const win = createWindow({ bounds: old && !old.isDestroyed() ? old.getBounds() : null });
+  win.once('show', () => { if (old && !old.isDestroyed()) old.destroy(); });
+  return true;
+});
+
+function createWindow({ bounds } = {}) {
+  let saved = readUserSettings(USER_SETTINGS_PATH);
+  if (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_SETTINGS_CAPTURE_LOOK) {
+    // Dev aid: capture another look without touching the user's settings
+    try { saved = { ...saved, ...JSON.parse(process.env.KNOWLY_SETTINGS_CAPTURE_LOOK) }; } catch (_) { /* ignore */ }
+  }
+  const look = normalizeAppearance(saved);
+  const backdrop = backdropFor(look);
+  const chrome = chromeFor(look, backdrop);
   const win = new BrowserWindow({
-    width: 1060,
-    height: 720,
+    ...(bounds || { width: 1060, height: 720 }),
     minWidth: 880,
     minHeight: 600,
     show: false,
     title: 'KnOwly Settings',
     icon: path.join(__dirname, '..', 'assets', 'icons', 'settings-app.png'),
-    backgroundColor: '#0d0f14',
+    backgroundColor: chrome.backgroundColor,
+    ...(backdrop && { backgroundMaterial: backdrop }),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0d0f14', symbolColor: '#c9cfdb', height: 44 },
+    titleBarOverlay: chrome.titleBarOverlay,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -510,6 +593,21 @@ function createWindow() {
     }
   });
   win.removeMenu();
+  win.knowlyBackdrop = backdrop; // fixed for this window's life
+  if (backdrop) {
+    // Electron 29 / Windows: a maximized window loses its backdrop for good
+    // (black, then square corners after restore). Maximized: plain solid
+    // background; restored: the page asks for a fresh window (window:reopen).
+    win.on('maximize', () => {
+      win.knowlyBackdropLost = true;
+      try { win.setBackgroundMaterial('none'); } catch (_) { /* older Windows */ }
+      win.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#1e1e20' : '#f6f6f8');
+      win.webContents.send('window:material', { native: false });
+    });
+    win.on('unmaximize', () => {
+      if (win.knowlyBackdropLost) win.webContents.send('window:reopen-request');
+    });
+  }
   // On some Windows setups 'ready-to-show' never fires for a hidden window
   // (the window stayed invisible while only the console was open). Show on
   // whichever comes first, with a timer as a last resort.
@@ -532,6 +630,15 @@ function createWindow() {
   // Dev aid: KNOWLY_SETTINGS_CAPTURE=<dir> saves a screenshot of every page
   // and quits (used to review the design without clicking through).
   const captureDir = process.env.KNOWLY_SETTINGS_CAPTURE;
+  const screenImage = async (target) => {
+    const { desktopCapturer, screen } = require('electron');
+    const b = target.getBounds();
+    const display = screen.getDisplayMatching(b);
+    const k = display.scaleFactor;
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: display.size.width * k, height: display.size.height * k } });
+    const source = sources.find((s) => String(s.display_id) === String(display.id)) || sources[0];
+    return source.thumbnail.crop({ x: Math.round((b.x - display.bounds.x) * k), y: Math.round((b.y - display.bounds.y) * k), width: Math.round(b.width * k), height: Math.round(b.height * k) });
+  };
   if (captureDir) {
     win.webContents.once('did-finish-load', async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -547,11 +654,13 @@ function createWindow() {
           await win.webContents.executeJavaScript(process.env.KNOWLY_SETTINGS_CAPTURE_EVAL);
           await wait(Number(process.env.KNOWLY_SETTINGS_CAPTURE_WAIT || 0));
         }
-        const pages = (process.env.KNOWLY_SETTINGS_CAPTURE_PAGES || 'connections,model,answers,speech,requests,appearance,bar,shortcuts,knowledge,about').split(',');
+        const pages = (process.env.KNOWLY_SETTINGS_CAPTURE_PAGES || 'connections,model,answers,speech,requests,appearance,bar,shortcuts,startup,knowledge,about').split(',');
         for (const page of pages) {
           await win.webContents.executeJavaScript(`document.querySelector('[data-page="${page}"]').click()`);
           await wait(400);
-          const image = await win.webContents.capturePage();
+          // KNOWLY_SETTINGS_CAPTURE_SCREEN=1: grab the screen instead of the page,
+          // so a Windows backdrop (Acrylic / Mica) shows in the picture
+          const image = process.env.KNOWLY_SETTINGS_CAPTURE_SCREEN ? await screenImage(win) : await win.webContents.capturePage();
           fs.writeFileSync(path.join(captureDir, `${page}.png`), image.toPNG());
           log(`saved ${page}`);
           if (process.env.KNOWLY_SETTINGS_CAPTURE_BOTTOM) {
@@ -568,6 +677,7 @@ function createWindow() {
       app.exit(0); // quit() could hang on helper processes; this is a dev-only path
     });
   }
+  return win;
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -582,6 +692,6 @@ if (!app.requestSingleInstanceLock()) {
       if (page) win.webContents.send('go-page', page);
     }
   });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(() => createWindow());
   app.on('window-all-closed', () => app.quit());
 }

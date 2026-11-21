@@ -93,7 +93,9 @@
       ANTHROPIC_MODEL: pick('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
       OPENAI_BASE_URL: pick('OPENAI_BASE_URL', presets().OpenAI.url),
       OPENAI_MODEL: pick('OPENAI_MODEL', 'gpt-4o-mini'),
-      SPEECH_PROVIDER: pick('SPEECH_PROVIDER', env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION ? 'azure' : 'whisper', ['azure', 'whisper']),
+      SPEECH_PROVIDER: pick('SPEECH_PROVIDER', env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION ? 'azure' : 'whisper',
+        ['azure', 'whisper', ...Object.keys(state.sttCatalog || {})]),
+      SPEECH_LANGUAGES: pick('SPEECH_LANGUAGES', 'uk,en,ru'),
       WHISPER_MODEL: pick('WHISPER_MODEL', state.defaults.whisperModel || 'auto').toLowerCase(),
       // "ua" is a country code; Whisper's code for Ukrainian is "uk"
       WHISPER_LANGUAGE: ({ ua: 'uk', 'uk-ua': 'uk', detect: 'auto' })[pick('WHISPER_LANGUAGE', 'uk').toLowerCase()] || pick('WHISPER_LANGUAGE', 'uk').toLowerCase(),
@@ -114,7 +116,12 @@
       CONTEXT_HISTORY: pick('CONTEXT_HISTORY', '10'),
       HISTORY_TRIM: String(env.HISTORY_TRIM || 'true').toLowerCase() === 'false' ? 'false' : 'true',
       VOICE_WITH_SHOTS: String(env.VOICE_WITH_SHOTS || 'true').toLowerCase() === 'false' ? 'false' : 'true',
+      VOICE_ONLY_QUESTIONS: String(env.VOICE_ONLY_QUESTIONS || 'true').toLowerCase() === 'false' ? 'false' : 'true',
       PROMPT_CACHE: String(env.PROMPT_CACHE || 'true').toLowerCase() === 'false' ? 'false' : 'true'
+    });
+    Object.values(state.sttCatalog || {}).forEach((p) => {
+      values[p.modelEnv] = pick(p.modelEnv, p.defaultModel);
+      (p.extraEnv || []).forEach((e) => { values[e.env] = pick(e.env, e.default); });
     });
     values['pref:codingLanguage'] = state.prefs.codingLanguage || 'cpp';
     values['pref:activeSkill'] = state.prefs.activeSkill && state.skills.some((s) => s.id === state.prefs.activeSkill)
@@ -132,6 +139,15 @@
     values['pref:accent'] = look.accent;
     values['pref:textScale'] = String(look.textScale);
     values['pref:ghostMode'] = state.prefs.ghostMode === false ? 'false' : 'true'; // on by default
+    values['pref:theme'] = look.theme;
+    values['pref:material'] = look.material;
+    values['pref:radius'] = look.radius;
+    values['pref:density'] = look.density;
+    values['pref:codeTheme'] = look.codeTheme;
+    values['pref:reducedMotion'] = String(look.reducedMotion);
+    values['pref:idleFade'] = String(look.idleFade);
+    values['pref:idleOpacity'] = String(look.idleOpacity);
+    values['pref:launchAtLogin'] = state.prefs.launchAtLogin === true ? 'true' : 'false';
     return values;
   }
 
@@ -196,7 +212,11 @@
     const sub = { gemini: current.GEMINI_MODEL, anthropic: current.ANTHROPIC_MODEL, openai: `${presetName(current.OPENAI_BASE_URL) || 'свій сервер'} · ${current.OPENAI_MODEL}` };
     Object.entries(sub).forEach(([p, text]) => { const n = $(`#sub-${p}`); if (n) n.textContent = text; });
 
-    $('#whisperFields').style.display = current.SPEECH_PROVIDER === 'whisper' ? '' : 'none';
+    const speech = current.SPEECH_PROVIDER;
+    $('#whisperFields').style.display = speech === 'whisper' ? '' : 'none';
+    $$('#cloudSttFields .stt-provider').forEach((node) => { node.hidden = node.dataset.stt !== speech; });
+    $('#streamFields').style.display = speech === 'whisper' ? 'none' : '';
+    $('#captureModeCard').style.display = speech === 'whisper' ? '' : 'none';
     renderWhisper();
     $('#appRow').style.display = current.SYSTEM_AUDIO_MODE === 'mic' || data.platform !== 'win32' ? 'none' : '';
     $('#pauseValue').textContent = `${(Number(current.VOICE_PAUSE_MS) / 1000).toFixed(1)} с`;
@@ -218,15 +238,95 @@
 
     const history = Number(current.CONTEXT_HISTORY);
     $('#historyValue').textContent = history ? `${history} повід.` : 'вимк.';
+    const idle = Number(current['pref:idleOpacity']) || 0.35;
+    if ($('#idleOpacityValue')) $('#idleOpacityValue').textContent = `${Math.round(idle * 100)}%`;
+    if ($('#idleOpacityRow')) $('#idleOpacityRow').style.display = current['pref:idleFade'] === 'true' ? '' : 'none';
     const scale = Number(current['pref:textScale']) || 1;
     $('#textScaleValue').textContent = `${Math.round(scale * 100)}%`;
     $('#textPreview').style.fontSize = `${(13.5 * scale).toFixed(1)}px`;
-    const accent = window.KnowlyAppearance.ACCENTS[current['pref:accent']] || window.KnowlyAppearance.ACCENTS.violet;
-    // The picked accent recolours this app as well (live, before saving).
-    document.documentElement.style.setProperty('--accent', accent.colors[0]);
-    document.documentElement.style.setProperty('--accent-2', accent.colors[1]);
+    applyLook();
 
     renderFavCount();
+  }
+
+  // ── Cloud speech providers (src/services/stt/catalog.js) ───────────
+
+  /** Provider buttons and one settings block per provider, from the catalog. */
+  function buildCloudStt() {
+    const host = $('#cloudSttFields');
+    Object.values(data.sttCatalog || {}).forEach((p) => {
+      $('#speechProviders').appendChild(el('button', { 'data-value': p.id }, [
+        icon('fa-solid fa-tower-broadcast'), p.label, el('small', { text: 'хмара, потоково' })
+      ]));
+      const keyId = `stt-key-${p.id}`;
+      const extra = (p.extraEnv || []).map((e) => el('label', { class: 'field' }, [
+        el('span', { text: e.label }),
+        e.options
+          ? el('select', { 'data-env': e.env }, e.options.map((o) => el('option', { value: o.id, text: o.name })))
+          : el('input', { type: 'text', 'data-env': e.env, spellcheck: 'false', placeholder: e.default || '' })
+      ]));
+      // Its API key lives on «Підключення», next to the other services
+      const connections = $('#page-connections');
+      connections.appendChild(el('div', { class: 'card', id: `conn-stt-${p.id}` }, [
+        el('div', { class: 'card-head' }, [
+          el('div', { class: 'card-icon stt' }, [icon('fa-solid fa-tower-broadcast')]),
+          el('div', {}, [el('h2', { text: p.label }), el('p', { text: 'Потокове розпізнавання мовлення в хмарі.' })]),
+          el('span', { class: 'status', 'data-stt-status': p.id })
+        ]),
+        el('div', { class: 'input-row' }, [
+          el('div', { class: 'secret' }, [
+            el('input', { type: 'password', 'data-env': p.keyEnv, id: keyId, spellcheck: 'false', autocomplete: 'off', placeholder: `ключ ${p.label}` }),
+            el('button', { class: 'icon-btn reveal', 'data-target': keyId, title: 'Показати / сховати' }, [icon('fa-regular fa-eye')])
+          ]),
+          el('button', { class: 'btn', 'data-stt-test': p.id }, [icon('fa-solid fa-bolt'), 'Перевірити'])
+        ]),
+        el('p', { class: 'hint' }, [icon('fa-solid fa-tag'), p.pricing]),
+        el('button', { class: 'link', 'data-url': p.keyUrl }, [icon('fa-solid fa-arrow-up-right-from-square'), 'Отримати ключ'])
+      ]));
+      host.appendChild(el('div', { class: 'stt-provider', 'data-stt': p.id, hidden: '' }, [
+        el('div', { class: 'grid-2' }, [
+          el('label', { class: 'field' }, [
+            el('span', { text: 'Модель' }),
+            el('div', { class: 'input-row' }, [
+              el('select', { 'data-env': p.modelEnv, id: `stt-model-${p.id}` }, p.models.map((m) => el('option', { value: m.id, text: m.name }))),
+              p.dynamicModels ? el('button', { class: 'btn ghost', 'data-stt-models': p.id, title: 'Оновити список моделей з API' }, [icon('fa-solid fa-rotate')]) : null
+            ])
+          ]),
+          ...extra
+        ]),
+        el('p', { class: 'hint' }, [icon('fa-solid fa-circle-info'), p.hint]),
+        el('div', { class: 'row-end' }, [
+          el('span', { class: 'status', 'data-stt-status': p.id }),
+          el('button', { class: 'link', 'data-go': 'connections', 'data-anchor': `conn-stt-${p.id}` }, [icon('fa-solid fa-key'), `Ключ ${p.label}: «Підключення»`]),
+          el('button', { class: 'btn', 'data-stt-test': p.id }, [icon('fa-solid fa-bolt'), 'Перевірити'])
+        ])
+      ]));
+    });
+  }
+
+  function bindCloudStt() {
+    $$('[data-stt-test]').forEach((button) => button.addEventListener('click', (event) => withBusy(event.currentTarget, async () => {
+      const p = data.sttCatalog[button.dataset.sttTest];
+      const statuses = $$(`[data-stt-status="${p.id}"]`);
+      statuses.forEach((s) => setStatus(s, 'busy', 'Перевірка…'));
+      const result = await window.knowly.sttTest(p.id, current[p.keyEnv], current[p.modelEnv]);
+      statuses.forEach((s) => setStatus(s, result.ok ? 'ok' : 'bad', result.message, result.message));
+    })));
+    $$('[data-stt-models]').forEach((button) => button.addEventListener('click', (event) => withBusy(event.currentTarget, async () => {
+      const p = data.sttCatalog[button.dataset.sttModels];
+      const status = $(`.stt-provider[data-stt="${p.id}"] [data-stt-status]`);
+      setStatus(status, 'busy', 'Завантаження моделей…');
+      const result = await window.knowly.sttModels(p.id, current[p.keyEnv]);
+      if (!result.ok) { setStatus(status, 'bad', result.message, result.message); return; }
+      const select = $(`#stt-model-${p.id}`);
+      select.textContent = '';
+      result.models.forEach((m) => select.appendChild(el('option', { value: m.id, text: m.name })));
+      if (!result.models.some((m) => m.id === current[p.modelEnv])) {
+        select.appendChild(el('option', { value: current[p.modelEnv], text: current[p.modelEnv] }));
+      }
+      select.value = current[p.modelEnv];
+      setStatus(status, 'ok', `Моделей реального часу: ${result.models.length}`);
+    })));
   }
 
   // ── Whisper: GPU and model status ──────────────────────────────────
@@ -317,8 +417,8 @@
       if (key.startsWith('pref:')) {
         const name = key.slice(5);
         prefs[name] = ['favoriteModels', 'shortcuts', 'barLayout'].includes(name) ? JSON.parse(value)
-          : name === 'textScale' ? Number(value)
-          : name === 'ghostMode' ? value === 'true' : value;
+          : ['textScale', 'idleOpacity'].includes(name) ? Number(value)
+          : ['ghostMode', 'reducedMotion', 'launchAtLogin', 'idleFade'].includes(name) ? value === 'true' : value;
       } else {
         env[key] = typeof value === 'string' ? value.trim() : value;
         if (key === 'SYSTEM_AUDIO_MODE') env.CAPTURE_SYSTEM_AUDIO = value === 'mic' ? 'false' : 'true';
@@ -790,6 +890,100 @@
   // ── Appearance ──────────────────────────────────────────────────────
 
   const Look = window.KnowlyAppearance;
+  const LOOK_PREFS = ['accent', 'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'textScale'];
+
+  /** The look being edited (unsaved values included). */
+  function currentLookPrefs() {
+    const prefs = {};
+    LOOK_PREFS.forEach((key) => {
+      const value = current[`pref:${key}`];
+      if (value !== undefined) prefs[key] = key === 'reducedMotion' ? value === 'true' : value;
+    });
+    return prefs;
+  }
+
+  // This window previews «Вигляд» live: tokens on <html>, window chrome in main.
+  // nativeOn: main put a Windows backdrop under this window (Acrylic / Mica).
+  let chromeKey = '';
+  let nativeOn = false;
+  let needsReopen = false; // the saved material needs a new window (main: window:reopen)
+  function applyLook() {
+    const prefs = currentLookPrefs();
+    const look = Look.normalizeAppearance(prefs);
+    Look.applyToRoot(look, document.documentElement, { nativeMaterial: nativeOn });
+    // Dark logo on light surfaces (assets/icons/logo-mark-dark.png)
+    const logo = document.documentElement.dataset.theme === 'light' ? 'logo-mark-dark.png' : 'logo-mark.png';
+    $$('img[data-logo]').forEach((img) => { if (!img.src.endsWith(logo)) img.src = '../assets/icons/' + logo; });
+    const key = `${look.theme}|${look.material}`;
+    if (key !== chromeKey && window.knowly.setLook) {
+      chromeKey = key;
+      window.knowly.setLook(prefs).then((res) => {
+        nativeOn = !!(res && res.native);
+        needsReopen = !!(res && res.reopen);
+        Look.applyToRoot(Look.normalizeAppearance(currentLookPrefs()), document.documentElement, { nativeMaterial: nativeOn });
+      }).catch(() => {});
+    }
+    const note = $('#materialNote');
+    if (note && data && !data.backdropSupported) {
+      note.classList.add('bad-hint');
+      note.lastElementChild.textContent = 'Acrylic і Mica потребують Windows 11 22H2 або новішої. У цій системі їх немає, тож вікна будуть суцільними.';
+    }
+  }
+  try {
+    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => applyLook());
+  } catch (_) { /* old engine */ }
+  if (window.knowly.onMaterial) window.knowly.onMaterial((info) => { nativeOn = !!(info && info.native); chromeKey = ''; applyLook(); });
+  // Restored from maximized: a fresh window gets the backdrop back; unsaved edits come along
+  if (window.knowly.onReopenRequest) window.knowly.onReopenRequest(() => {
+    const active = $('.nav-item.active');
+    const draft = Object.fromEntries(changedKeys().map((key) => [key, current[key]]));
+    window.knowly.reopen(active ? active.dataset.page : 'connections', draft);
+  });
+
+  // ── Page heads and sidebar search ───────────────────────────────────
+
+  /** Each page opens with its sidebar tile, title and lead (no duplicated markup). */
+  function buildPageHeads() {
+    $$('.nav-item[data-page]').forEach((button) => {
+      const page = document.getElementById(`page-${button.dataset.page}`);
+      const title = page && page.querySelector(':scope > h1');
+      if (!title) return;
+      const lead = page.querySelector(':scope > .lead');
+      const text = el('div', { class: 'page-head-text' }, [title, lead]);
+      page.prepend(el('div', { class: 'page-head' }, [button.querySelector('.tile').cloneNode(true), text]));
+    });
+  }
+
+  /** Filters the sidebar by page names and by everything written on the pages. */
+  function bindNavSearch() {
+    const input = $('#navSearch');
+    const items = $$('.nav-item[data-page]').map((button) => {
+      const page = document.getElementById(`page-${button.dataset.page}`);
+      return { button, text: `${button.textContent} ${page ? page.textContent : ''}`.toLowerCase().replace(/s+/g, ' ') };
+    });
+    const filter = () => {
+      const q = input.value.trim().toLowerCase();
+      let shown = 0;
+      items.forEach(({ button, text }) => {
+        const hit = !q || text.includes(q);
+        button.hidden = !hit;
+        if (hit) shown += 1;
+      });
+      $$('.nav-group').forEach((g) => { g.hidden = !!q; });
+      $('#navEmpty').hidden = shown > 0;
+    };
+    input.addEventListener('input', filter);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        const first = items.find(({ button }) => !button.hidden);
+        if (first) first.button.click();
+      }
+      if (event.key === 'Escape') { input.value = ''; filter(); }
+    });
+    document.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.code === 'KeyF' && !editing) { event.preventDefault(); input.focus(); input.select(); }
+    });
+  }
   function renderAccent() {
     const host = $('#accentSwatches');
     host.textContent = '';
@@ -797,7 +991,7 @@
       host.appendChild(el('button', {
         class: `swatch${current['pref:accent'] === key ? ' active' : ''}`,
         title: a.name,
-        style: `--a:${a.colors[0]};--b:${a.colors[1]}`,
+        style: `--a:${document.documentElement.dataset.theme === 'light' ? a.light : a.dark}`,
         onclick: () => { setValue('pref:accent', key); renderAccent(); }
       }, [el('span', { class: 'swatch-dot' }), a.name]));
     });
@@ -831,6 +1025,7 @@
       recordingId = null;
       $$('.nav-item').forEach((b) => b.classList.toggle('active', b === button));
       $$('.page').forEach((page) => page.classList.toggle('active', page.id === `page-${button.dataset.page}`));
+      $('#toolbarTitle').textContent = button.lastElementChild.textContent;
       $('.content').scrollTop = 0;
       if (button.dataset.page === 'model' && catalogs[catalogProvider] === null) loadCatalog(catalogProvider);
       if (button.dataset.page === 'speech') loadApps();
@@ -841,6 +1036,11 @@
     if (window.knowly.onGoPage) window.knowly.onGoPage(goPage);
 
     $$('[data-url]').forEach((b) => b.addEventListener('click', () => window.knowly.openUrl(b.dataset.url)));
+    $$('[data-go]').forEach((b) => b.addEventListener('click', () => {
+      goPage(b.dataset.go);
+      const target = b.dataset.anchor && document.getElementById(b.dataset.anchor);
+      if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    }));
     $$('[data-open]').forEach((b) => b.addEventListener('click', () => window.knowly.openPath(b.dataset.open)));
     $('#openKnowledge').addEventListener('click', () => window.knowly.openPath('knowledge'));
     $('#openaiKeyHint').addEventListener('click', (e) => { if (e.currentTarget.dataset.url) window.knowly.openUrl(e.currentTarget.dataset.url); });
@@ -1027,6 +1227,12 @@
       original = { ...current };
       updateSavebar();
       renderShortcuts();
+      if (needsReopen && window.knowly.reopen) {
+        // A new material: this window is recreated with it (same page and place)
+        const active = $('.nav-item.active');
+        window.knowly.reopen(active ? active.dataset.page : 'appearance');
+        return;
+      }
       toast('Збережено. Запущений KnOwly підхопить зміни автоматично.');
     }));
     document.addEventListener('keydown', (event) => {
@@ -1048,11 +1254,17 @@
     data = await window.knowly.load();
     data.envKeys = Object.keys(data.env);
     original = effective(data);
-    current = { ...original };
+    current = { ...original, ...(data.draft || {}) };
+    buildCloudStt();
+    window.KnowlySelect.autoEnhance(document); // styled dropdowns (src/ui/select.js)
+    buildPageHeads();
+    bindNavSearch();
     bindForm();
     bindActions();
+    bindCloudStt();
     bindWhisper();
     fillForm();
+    if (data.draft) updateSavebar(); // a reopened window keeps the unsaved edits
     renderShortcuts();
     renderBar();
     renderAccent();

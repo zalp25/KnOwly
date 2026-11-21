@@ -1,0 +1,59 @@
+/*
+ * Code blocks and Prism tokens for the chat and answer windows.
+ * Theme = html[data-code] (KnOwly Settings → Вигляд → Тема коду; «Як інтерфейс»
+ * follows the window theme). Requires tokens.css.
+ */
+html[data-code="dark"], :root {
+  --code-bg: rgba(0, 0, 0, 0.28);
+  --code-border: rgba(255, 255, 255, 0.07);
+  --code-text: #e6e6ea;
+  --code-inline-bg: rgba(255, 255, 255, 0.08);
+  --tk-comment: #7f8c98;
+  --tk-keyword: #ff7ab2;
+  --tk-string: #ff8170;
+  --tk-number: #d9c97c;
+  --tk-function: #67b7f7;
+  --tk-class: #5dd8ff;
+  --tk-property: #a5b1ff;
+  --tk-operator: #c7c7cc;
+  --tk-punct: #9a9aa2;
+  --tk-regex: #ffa14f;
+}
+html[data-code="light"] {
+  --code-bg: rgba(0, 0, 0, 0.04);
+  --code-border: rgba(0, 0, 0, 0.08);
+  --code-text: #1d1d1f;
+  --code-inline-bg: rgba(0, 0, 0, 0.06);
+  --tk-comment: #707f8c;
+  --tk-keyword: #ad3da4;
+  --tk-string: #c41a16;
+  --tk-number: #1c00cf;
+  --tk-function: #326d74;
+  --tk-class: #0b4f79;
+  --tk-property: #6c36a9;
+  --tk-operator: #3a3a3c;
+  --tk-punct: #6e6e73;
+  --tk-regex: #a3540b;
+}
+/* A light code theme inside a dark window (or the reverse) needs its own background */
+html[data-theme="dark"][data-code="light"] { --code-bg: #f5f5f7; --code-border: transparent; }
+html[data-theme="light"][data-code="dark"] { --code-bg: #1e1e20; --code-border: transparent; }
+
+pre[class*="language-"], code[class*="language-"] {
+  color: var(--code-text);
+  background: none;
+  text-shadow: none;
+  font-family: var(--font-mono);
+}
+.token.comment, .token.prolog, .token.doctype, .token.cdata { color: var(--tk-comment); font-style: italic; }
+.token.punctuation { color: var(--tk-punct); }
+.token.keyword, .token.atrule, .token.boolean, .token.important { color: var(--tk-keyword); }
+.token.string, .token.char, .token.attr-value, .token.template-string, .token.inserted { color: var(--tk-string); }
+.token.number, .token.constant, .token.symbol { color: var(--tk-number); }
+.token.function, .token.function-name { color: var(--tk-function); }
+.token.class-name, .token.builtin, .token.tag, .token.selector { color: var(--tk-class); }
+.token.property, .token.attr-name, .token.variable, .token.parameter { color: var(--tk-property); }
+.token.operator, .token.entity, .token.url { color: var(--tk-operator); background: none; }
+.token.regex, .token.deleted { color: var(--tk-regex); }
+.token.bold { font-weight: 600; }
+.token.italic { font-style: italic; }

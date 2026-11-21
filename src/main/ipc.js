@@ -80,7 +80,15 @@ function registerIpc(ctrl) {
 
   // ── Windows ──
   handle('resize-window', (_e, size) => {
-    windowManager.resizeMainWindow(size && size.width, size && size.height);
+    // size.bar = the bar's own box (the window may be larger for popovers)
+    windowManager.resizeMainWindow(size && size.width, size && size.height, size && size.bar);
+    return { success: true };
+  });
+  handle('get-transcript-log', () => ctrl.getTranscriptLog());
+  handle('toggle-transcripts', (_e, show) => windowManager.toggleTranscripts(typeof show === 'boolean' ? show : undefined));
+  on('clear-transcript-log', () => ctrl.clearTranscriptLog());
+  handle('reset-bar-position', () => {
+    windowManager.resetBarPosition();
     return { success: true };
   });
   handle('move-window', (_e, delta) => {
@@ -96,6 +104,8 @@ function registerIpc(ctrl) {
     windowManager.showTooltip(event.sender, data.text, rect).catch(() => {});
   });
   on('tooltip-hide', () => windowManager.hideTooltip());
+  // Idle fade (KnOwly Settings → Вигляд): the page says how opaque its window should be
+  on('window-opacity', (event, value) => windowManager.setWindowOpacity(event.sender, Number(value)));
   handle('close-window', (event) => {
     windowManager.windows.forEach((win) => {
       if (!win.isDestroyed() && win.webContents === event.sender) win.hide();

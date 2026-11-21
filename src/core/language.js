@@ -21,6 +21,21 @@ const WHISPER_INITIAL_PROMPT =
   'динамічне програмування, binary search, two pointers, sliding window, ' +
   'Python, C++, Java, JavaScript, O(n log n).';
 
+/**
+ * English tech terms that come up inside Ukrainian speech. Streaming
+ * providers get them as vocabulary (Soniox context terms, ElevenLabs
+ * keyterms, Speechmatics additional_vocab, Azure phrase list) so they are
+ * spelled in Latin script instead of being transliterated.
+ */
+const TECH_TERMS = [
+  'Python', 'JavaScript', 'TypeScript', 'Java', 'C++', 'C#', 'Go', 'Rust', 'Kotlin', 'SQL',
+  'React', 'Node.js', 'Docker', 'Kubernetes', 'Git', 'GitHub', 'Linux', 'API', 'REST', 'JSON',
+  'HTTP', 'frontend', 'backend', 'framework', 'deploy', 'commit', 'pull request', 'merge',
+  'binary search', 'two pointers', 'sliding window', 'hash map', 'linked list', 'stack', 'queue',
+  'heap', 'graph', 'BFS', 'DFS', 'dynamic programming', 'recursion', 'Big O', 'O(n log n)',
+  'machine learning', 'neural network', 'LLM', 'prompt', 'dataset', 'NumPy', 'pandas', 'MATLAB'
+];
+
 const TRANSCRIPTION_HALLUCINATIONS = [
   // Ukrainian
   'дякую за перегляд',
@@ -69,11 +84,42 @@ const TRANSCRIPTION_ERRORS_DIRECTIVE = `## Помилки розпізнаван
 - відповідай на виправлене запитання.
 Якщо заміна змінює суть запитання (інший термін чи показник), почни відповідь одним коротким рядком: «Розумію як: …». Якщо зміст однозначний, нічого про розпізнавання не пиши. Якщо варіантів кілька й вони рівноймовірні, відповідай на найімовірніший і одним реченням назви інший.`;
 
+const normalizeSpeech = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim();
+const PROMPT_TERMS = new Set(
+  WHISPER_INITIAL_PROMPT.split(/[.,]/).map(normalizeSpeech).filter((t) => t && t.split(' ').length <= 3)
+);
+
+/**
+ * Last guard against recognizer artifacts before a transcript reaches the
+ * chat or the AI: sentences that are just the Whisper prompt's term list
+ * (Whisper echoes it on noise), repetition loops ("стек, черга, стек,
+ * черга…") and the same sentence twice in a row.
+ */
+function cleanTranscript(text) {
+  let out = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!out) return '';
+  // Repetition loops: the same chunk (8+ chars) three or more times in a row
+  out = out.replace(/(\S.{7,}?)(?:[\s,;.]+\1){2,}/gu, '$1');
+  const kept = [];
+  for (const sentence of out.split(/(?<=[.!?…])\s+/)) {
+    const parts = sentence.split(/[,;]/).map(normalizeSpeech).filter(Boolean);
+    const promptHits = parts.filter((p) => PROMPT_TERMS.has(p)).length;
+    if (parts.length >= 3 && promptHits / parts.length >= 0.6) continue;
+    const norm = normalizeSpeech(sentence);
+    if (!norm) continue;
+    if (kept.length && normalizeSpeech(kept[kept.length - 1]) === norm) continue;
+    kept.push(sentence);
+  }
+  return kept.join(' ').trim();
+}
+
 module.exports = {
+  cleanTranscript,
   SOURCE_LABELS,
   SPEAKER_SOURCES_DIRECTIVE,
   TRANSCRIPTION_ERRORS_DIRECTIVE,
   RESPONSE_LANGUAGE_DIRECTIVE,
   WHISPER_INITIAL_PROMPT,
+  TECH_TERMS,
   TRANSCRIPTION_HALLUCINATIONS
 };

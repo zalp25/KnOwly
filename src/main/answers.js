@@ -8,6 +8,7 @@
  */
 const captureService = require('../services/capture.service');
 const llmService = require('../services/llm.service');
+const providers = require('../services/providers');
 const windowManager = require('../managers/window.manager');
 const sessionManager = require('../managers/session.manager');
 const logger = require('../core/logger').createServiceLogger('ANSWERS');
@@ -63,7 +64,8 @@ module.exports = {
       const meta = {
         skill: this.activeSkill,
         processingTime: llmResult.metadata.processingTime,
-        usedFallback: llmResult.metadata.usedFallback
+        usedFallback: llmResult.metadata.usedFallback,
+        timing: llmResult.metadata.timing
       };
       sessionManager.addModelResponse(llmResult.response, meta);
       this.broadcastAnswer(llmResult);
@@ -220,6 +222,13 @@ module.exports = {
    * captures). Returns { plan, image?, mimeType? }.
    */
   async planQuestion(text, { allowScreen = true } = {}) {
+    const t0 = Date.now();
+    const result = await this.planQuestionInner(text, { allowScreen });
+    result.planMs = Date.now() - t0;
+    return result;
+  },
+
+  async planQuestionInner(text, { allowScreen = true } = {}) {
     const plan = await llmService.planRequest(text, this.activeSkill, { allowScreen });
     if (!plan.screen) return { plan };
     try {
@@ -235,7 +244,32 @@ module.exports = {
   },
 
   /** Request 2 of 2: the answer, with the screenshot when the plan asked for one. */
+  /**
+   * Answer metrics shown under the answer: planning, time to the first
+   * token, total time, and thinking time when the provider shows it.
+   */
   async answerPlanned(kind, text, planned, history, programmingLanguage, onDelta) {
+    const started = Date.now();
+    let firstAt = 0;
+    const timed = (delta) => {
+      if (!firstAt && delta) firstAt = Date.now();
+      if (onDelta) onDelta(delta);
+    };
+    providers.resetStreamStats();
+    const result = await this.runPlanned(kind, text, planned, history, programmingLanguage, timed);
+    const stats = providers.takeStreamStats();
+    const timing = {
+      planMs: Number.isFinite(planned.planMs) ? planned.planMs : null,
+      firstTokenMs: firstAt ? firstAt - started : null,
+      totalMs: Date.now() - started,
+      thinkingMs: stats.thinkingMs || null
+    };
+    result.metadata = { ...(result.metadata || {}), timing };
+    logger.info('Answer timing', timing);
+    return result;
+  },
+
+  async runPlanned(kind, text, planned, history, programmingLanguage, onDelta) {
     if (planned.image) {
       return llmService.processImageWithSkillStream(
         planned.image, planned.mimeType, this.activeSkill, history, programmingLanguage, onDelta,
@@ -265,6 +299,17 @@ module.exports = {
       logger.debug('Skipping LLM for empty / very short transcription', { textLength: cleanText.length });
       return;
     }
+
+    // Only questions and requests (KnOwly Settings → Голос і скріншоти → VOICE_ONLY_QUESTIONS)
+    if (this.voiceOnlyQuestions()) {
+      const verdict = await llmService.classifyUtterance(cleanText);
+      if (!verdict.answer) {
+        logger.info('Voice utterance skipped', { reason: verdict.reason, textLength: cleanText.length });
+        if (this.noteVoiceOutcome) this.noteVoiceOutcome('skipped', verdict.reason);
+        return;
+      }
+    }
+    if (this.noteVoiceOutcome) this.noteVoiceOutcome('answered');
 
     try {
       logger.info('Answering voice request', { skill: this.activeSkill, textLength: cleanText.length });
@@ -338,6 +383,7 @@ module.exports = {
         skill: meta.skill,
         processingTime: meta.processingTime,
         usedFallback: meta.usedFallback,
+        timing: llmResult.metadata.timing,
         isTranscriptionResponse: true
       });
     }

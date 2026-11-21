@@ -42,7 +42,10 @@
     const text = current.getAttribute('data-tip');
     if (!text) return hide();
     const r = current.getBoundingClientRect();
-    api.showTooltip(text, { left: r.left, top: r.top, width: r.width, height: r.height });
+    // On the bar the tip goes under the whole bar, not under the (shorter) button
+    const bar = current.closest('.command-tab');
+    const v = bar ? bar.getBoundingClientRect() : r;
+    api.showTooltip(text, { left: r.left, top: v.top, width: r.width, height: v.height });
     shown = true;
   }
 
