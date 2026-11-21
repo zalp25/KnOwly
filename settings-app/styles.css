@@ -706,3 +706,77 @@ html[data-theme="light"] .logo-img, html[data-theme="light"] .about-logo-img { f
 .bar-row .model-text { min-width: 0; }
 .bar-row .model-id { font-weight: 500; }
 .bar-row .model-name { color: var(--text-2); font-size: var(--fs-sm); }
+
+/* ───────── Appearance page controls ───────── */
+/* A label on the left, a control on the right (inside a group) */
+.row-line { display: flex; align-items: center; gap: 18px; min-height: 40px; }
+.row-line > :first-child { min-width: 0; }
+.row-line > :last-child { margin-left: auto; flex-shrink: 0; }
+.row-line b { font-weight: 500; }
+.row-line p { margin: 2px 0 0; color: var(--text-2); font-size: var(--fs-sm); }
+/* Hairline between consecutive rows of a group */
+.card > :is(.toggle-row, .row-line, .range-row, .segmented, .text-preview) + :is(.toggle-row, .row-line) {
+  margin-top: var(--sp-3) !important;
+  padding-top: var(--sp-3);
+  border-top: 0.5px solid var(--separator);
+}
+.inline-select { width: auto; min-width: 170px; }
+.hint.warn-hint i { color: var(--warn); }
+.hint.bad-hint, .hint.bad-hint i { color: var(--err); }
+.card > .glass-preview { margin-top: var(--sp-3); }
+
+/* Inline segmented control (radius, density) */
+.segmented.compact {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-md);
+  background: var(--well);
+  box-shadow: inset 0 0 0 0.5px var(--separator);
+}
+.segmented.compact button {
+  display: inline-flex;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: calc(var(--r-md) - 2px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.segmented.compact button:hover { background: transparent; color: var(--text); }
+.segmented.compact button.active { background: var(--control); color: var(--text); box-shadow: var(--shadow-sm), inset 0 0 0 0.5px var(--border); }
+
+/* Theme and material pickers: a picture above the name */
+.theme-picker, .material-picker { grid-template-columns: repeat(3, 1fr); }
+.theme-picker button, .material-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 10px 9px;
+  text-align: center;
+}
+.material-picker button small { display: block; }
+.theme-pv, .mat-pv {
+  position: relative;
+  width: 100%;
+  max-width: 150px;
+  height: 64px;
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 0 0 0.5px var(--border-strong);
+}
+.theme-pv.light { background: linear-gradient(#f2f3f6, #e1e4ea); }
+.theme-pv.dark { background: linear-gradient(#2c2c30, #1a1a1d); }
+.theme-pv.system { background: linear-gradient(90deg, #eef0f4 50%, #222225 50%); }
+.theme-pv::before { content: ""; position: absolute; left: 12px; right: 12px; top: 16px; height: 9px; border-radius: 5px; background: rgba(128, 128, 128, 0.4); }
+.theme-pv::after { content: ""; position: absolute; left: 12px; width: 44px; top: 34px; height: 14px; border-radius: 4px; background: var(--accent); }
+.mat-pv { background: radial-gradient(120% 140% at 0% 0%, #3d6fa8, transparent 60%), radial-gradient(100% 120% at 100% 30%, #c9785a, transparent 55%), linear-gradient(160deg, #2e7d6b, #1b2a3a); }
+.mat-pv > span { position: absolute; inset: 12px 16px 0; border-radius: 6px 6px 0 0; box-shadow: inset 0 0 0 0.5px var(--border); }
+.mat-pv.acrylic > span { background: rgba(var(--surface-rgb), 0.5); backdrop-filter: blur(6px) saturate(160%); }
+.mat-pv.mica > span { background: color-mix(in srgb, rgb(var(--surface-rgb)) 86%, #3d6fa8); }
+.mat-pv.solid > span { background: rgb(var(--surface-rgb)); }
+.theme-picker button.active, .material-picker button.active { box-shadow: inset 0 0 0 1.5px var(--accent); }

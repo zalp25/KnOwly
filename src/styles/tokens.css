@@ -160,6 +160,11 @@ html[data-native-material="on"] {
   --panel-radius: 0px;
   --panel-shadow: none;
 }
+/* A light tint over the backdrop needs more body to stay readable on dark content */
+html[data-native-material="on"][data-theme="light"] {
+  --surface: rgba(var(--surface-rgb), calc(var(--glass-alpha) * 0.7));
+  --surface-2: rgba(var(--surface-2-rgb), calc(var(--glass-alpha) * 0.7));
+}
 
 /* ───────── Reduced motion ───────── */
 html[data-motion="reduced"] { --dur-fast: 0s; --dur: 0s; }

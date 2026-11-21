@@ -84,6 +84,9 @@ class AppController {
       // Ghost mode (KnOwly Settings → Вигляд): decided before the windows
       // exist, so they never flash into a screen share.
       windowManager.contentProtection = this.savedGhostMode();
+      // Theme and window material (KnOwly Settings → Вигляд): also fixed
+      // before the windows exist.
+      this.prepareLook();
       // Creates and shows the bar; the other windows follow in the background.
       await trace.spanAsync('initializeWindows (bar)', () => windowManager.initializeWindows({ showMainWindow: !this.isFirstRun }));
       // Hotkeys work right away: window actions wait for their window.
@@ -93,6 +96,7 @@ class AppController {
 
       await windowManager.whenAllWindows();
       trace.span('applyTextScale', () => this.applyTextScale());
+      this.applyLoginItem();
       // Icon and title for the windows created after the bar.
       this.updateAppIcon(this.appIcon);
       this.startDeferredServices();

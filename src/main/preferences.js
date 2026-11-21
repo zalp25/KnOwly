@@ -269,6 +269,7 @@ module.exports = {
       this.setupGlobalShortcuts();
     }
     this.applyTextScale();
+    this.applyLook(); // theme, material notice, launch at login
     // Ghost mode switched in KnOwly Settings → Вигляд.
     const ghost = saved.ghostMode !== false;
     if (ghost !== windowManager.contentProtection) this.setGhostMode(ghost, { persist: false });

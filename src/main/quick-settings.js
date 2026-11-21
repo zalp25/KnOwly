@@ -4,7 +4,7 @@
  * Values live in .env (secrets, provider settings) and knowly-settings.json
  * (bar layout, starred models, appearance); KnOwly Settings edits the same.
  */
-const { Menu, BrowserWindow } = require('electron');
+const { app, Menu, BrowserWindow, nativeTheme } = require('electron');
 const llmService = require('../services/llm.service');
 const speechService = require('../services/speech.service');
 const providers = require('../services/providers');
@@ -14,7 +14,8 @@ const windowManager = require('../managers/window.manager');
 const BarItems = require('../core/bar-items');
 const AnswerStyle = require('../core/answer-style');
 const { normalizeAppearance } = require('../core/appearance');
-const { persistEnv, prefs } = require('./env');
+const { backdropFor } = require('../core/backdrop');
+const { APP_ROOT, persistEnv, prefs } = require('./env');
 const logger = require('../core/logger').createServiceLogger('QUICK');
 
 const STYLE_LABELS = { normal: 'звичайно', brief: 'коротко', simple: 'просто', exam: 'як на іспиті', full: 'детально' };
@@ -98,7 +99,8 @@ module.exports = {
       answerStyle: AnswerStyle.answerStyle(),
       opacity: this.uiOpacity(),
       barLayout: BarItems.normalize(settings.barLayout),
-      appearance: normalizeAppearance(settings),
+      // nativeActive: chat and answer windows were created on a Windows backdrop
+      appearance: { ...normalizeAppearance(settings), nativeActive: !!windowManager.backdrop },
       ghostMode: windowManager.contentProtection,
       hotkeys: this.hotkeys.list()
     };
@@ -226,6 +228,53 @@ module.exports = {
         win.webContents.on('did-finish-load', () => this.applyTextScale());
       }
     });
+  },
+
+  // ── Look: theme, window material, launch at login ───────────────────────
+
+  /**
+   * Before the windows exist: theme source (also colours native menus,
+   * tooltips and the backdrop) and the material the panels are created with.
+   */
+  prepareLook() {
+    let saved = prefs.get();
+    if (process.env.KNOWLY_CAPTURE && process.env.KNOWLY_CAPTURE_LOOK) {
+      // Dev aid (dev-capture.js): review another look without touching the user's settings
+      try { saved = { ...saved, ...JSON.parse(process.env.KNOWLY_CAPTURE_LOOK) }; } catch (_) { /* ignore */ }
+    }
+    const look = normalizeAppearance(saved);
+    nativeTheme.themeSource = look.theme;
+    windowManager.backdrop = backdropFor(look);
+    this._backdropWanted = windowManager.backdrop;
+  },
+
+  /** KnOwly Settings changed the look on disk (preferences.js live reload). */
+  applyLook() {
+    const look = normalizeAppearance(prefs.get());
+    nativeTheme.themeSource = look.theme;
+    // The material is fixed when a window is created (Windows needs an
+    // opaque window for a backdrop and transparency cannot change later).
+    const wanted = backdropFor(look);
+    if (wanted !== this._backdropWanted) {
+      this._backdropWanted = wanted;
+      if (wanted !== windowManager.backdrop) this.toast('Матеріал вікон зміниться після перезапуску KnOwly');
+    }
+    this.applyLoginItem();
+  },
+
+  /** knowly-settings.json → launchAtLogin (KnOwly Settings → Запуск). */
+  applyLoginItem() {
+    if (process.platform !== 'win32' && process.platform !== 'darwin') return;
+    const want = prefs.get().launchAtLogin === true;
+    // From source the login item runs electron.exe with the app folder.
+    const target = app.isPackaged ? {} : { path: process.execPath, args: [APP_ROOT] };
+    try {
+      if (app.getLoginItemSettings(target).openAtLogin === want) return;
+      app.setLoginItemSettings({ openAtLogin: want, ...target });
+      logger.info('Launch at login updated', { openAtLogin: want });
+    } catch (error) {
+      logger.warn('Cannot update launch at login', { error: error.message });
+    }
   },
 
   // ── Ghost mode: hidden from screen capture ──────────────────────────────

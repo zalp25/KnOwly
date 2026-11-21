@@ -20,6 +20,7 @@ const { readUserSettings, writeUserSettings } = require('../src/core/user-settin
 const { PromptLoader } = require('../src/core/prompt-loader');
 const config = require('../src/core/config');
 const { normalizeAppearance } = require('../src/core/appearance');
+const { backdropFor, supportsSystemBackdrop } = require('../src/core/backdrop');
 
 app.setName('KnOwly Settings');
 
@@ -47,7 +48,8 @@ const ENV_KEYS = [
   'SPEECH_LANGUAGES', 'SPEECH_VOCAB',
   ...sttCatalog.envKeys()
 ];
-const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode'];
+const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode',
+  'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin'];
 const providers = require('../src/services/providers');
 const Shortcuts = require('../src/core/shortcuts');
 const { createStore } = require('../src/core/knowledge-store');
@@ -59,6 +61,7 @@ const pageArg = (argv) => {
   return hit ? String(hit).slice(7).replace(/[^a-z]/g, '') : null;
 };
 const START_PAGE = pageArg(process.argv);
+let startPage = START_PAGE; // window:reopen keeps the page that was open
 
 // ── HTTP helper ───────────────────────────────────────────────────────────
 
@@ -288,9 +291,10 @@ function loadState() {
     },
     shortcuts: Shortcuts.ACTIONS,
     sttCatalog: sttCatalog.publicCatalog(),
-    startPage: START_PAGE,
+    startPage,
     paths: { env: ENV_PATH, settings: USER_SETTINGS_PATH, knowledge: KNOWLEDGE_DIR, logs: LOGS_DIR },
     platform: process.platform,
+    backdropSupported: supportsSystemBackdrop(), // Acrylic / Mica need Windows 11 22H2+
     version: require('../package.json').version
   };
 }
@@ -514,39 +518,61 @@ app.on('before-quit', () => { if (downloadChild) downloadChild.kill(); });
 
 const TOOLBAR_HEIGHT = 52; // settings-app/styles.css .toolbar
 
-/** Window chrome for a look: theme source, background, caption buttons. */
-function chromeFor(look) {
+/**
+ * Window chrome for a look: theme source, background, caption buttons.
+ * `backdrop` is the material the window was created with: it cannot change
+ * at runtime (a window switched to a backdrop later never clears old frames,
+ * so pages ghost over each other), see window:reopen.
+ */
+function chromeFor(look, backdrop) {
   nativeTheme.themeSource = look.theme; // 'dark' | 'light' | 'system'
   const dark = nativeTheme.shouldUseDarkColors;
   return {
-    backgroundColor: dark ? '#1e1e20' : '#f6f6f8',
+    backgroundColor: backdrop ? '#00000000' : dark ? '#1e1e20' : '#f6f6f8',
     // Transparent: the page's toolbar shows through behind the caption buttons
     titleBarOverlay: { color: '#00000000', symbolColor: dark ? '#e5e5ea' : '#3a3a3c', height: TOOLBAR_HEIGHT }
   };
 }
 
-// The page previews «Вигляд» changes live (before saving).
+// The page previews «Вигляд» changes live (before saving): theme now,
+// material after saving (reopen: true = the window needs another backdrop).
 ipcMain.handle('window:look', (event, prefs) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return null;
   const look = normalizeAppearance(prefs);
-  const chrome = chromeFor(look);
+  const chrome = chromeFor(look, win.knowlyBackdrop);
   try { win.setTitleBarOverlay(chrome.titleBarOverlay); } catch (_) { /* not Windows */ }
-  win.setBackgroundColor(chrome.backgroundColor);
-  return { dark: nativeTheme.shouldUseDarkColors };
+  if (!win.knowlyBackdrop) win.setBackgroundColor(chrome.backgroundColor);
+  return { native: !!win.knowlyBackdrop, reopen: backdropFor(look) !== win.knowlyBackdrop, supported: supportsSystemBackdrop() };
 });
 
-function createWindow() {
-  const chrome = chromeFor(normalizeAppearance(readUserSettings(USER_SETTINGS_PATH)));
+// A saved material change: a new window with the new backdrop replaces this one.
+ipcMain.handle('window:reopen', (event, page) => {
+  const old = BrowserWindow.fromWebContents(event.sender);
+  if (typeof page === 'string' && /^[a-z-]+$/.test(page)) startPage = page;
+  const win = createWindow({ bounds: old && !old.isDestroyed() ? old.getBounds() : null });
+  win.once('show', () => { if (old && !old.isDestroyed()) old.destroy(); });
+  return true;
+});
+
+function createWindow({ bounds } = {}) {
+  let saved = readUserSettings(USER_SETTINGS_PATH);
+  if (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_SETTINGS_CAPTURE_LOOK) {
+    // Dev aid: capture another look without touching the user's settings
+    try { saved = { ...saved, ...JSON.parse(process.env.KNOWLY_SETTINGS_CAPTURE_LOOK) }; } catch (_) { /* ignore */ }
+  }
+  const look = normalizeAppearance(saved);
+  const backdrop = backdropFor(look);
+  const chrome = chromeFor(look, backdrop);
   const win = new BrowserWindow({
-    width: 1060,
-    height: 720,
+    ...(bounds || { width: 1060, height: 720 }),
     minWidth: 880,
     minHeight: 600,
     show: false,
     title: 'KnOwly Settings',
     icon: path.join(__dirname, '..', 'assets', 'icons', 'settings-app.png'),
     backgroundColor: chrome.backgroundColor,
+    ...(backdrop && { backgroundMaterial: backdrop }),
     titleBarStyle: 'hidden',
     titleBarOverlay: chrome.titleBarOverlay,
     webPreferences: {
@@ -557,6 +583,7 @@ function createWindow() {
     }
   });
   win.removeMenu();
+  win.knowlyBackdrop = backdrop; // fixed for this window's life
   // On some Windows setups 'ready-to-show' never fires for a hidden window
   // (the window stayed invisible while only the console was open). Show on
   // whichever comes first, with a timer as a last resort.
@@ -579,6 +606,15 @@ function createWindow() {
   // Dev aid: KNOWLY_SETTINGS_CAPTURE=<dir> saves a screenshot of every page
   // and quits (used to review the design without clicking through).
   const captureDir = process.env.KNOWLY_SETTINGS_CAPTURE;
+  const screenImage = async (target) => {
+    const { desktopCapturer, screen } = require('electron');
+    const b = target.getBounds();
+    const display = screen.getDisplayMatching(b);
+    const k = display.scaleFactor;
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: display.size.width * k, height: display.size.height * k } });
+    const source = sources.find((s) => String(s.display_id) === String(display.id)) || sources[0];
+    return source.thumbnail.crop({ x: Math.round((b.x - display.bounds.x) * k), y: Math.round((b.y - display.bounds.y) * k), width: Math.round(b.width * k), height: Math.round(b.height * k) });
+  };
   if (captureDir) {
     win.webContents.once('did-finish-load', async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -594,11 +630,13 @@ function createWindow() {
           await win.webContents.executeJavaScript(process.env.KNOWLY_SETTINGS_CAPTURE_EVAL);
           await wait(Number(process.env.KNOWLY_SETTINGS_CAPTURE_WAIT || 0));
         }
-        const pages = (process.env.KNOWLY_SETTINGS_CAPTURE_PAGES || 'connections,model,answers,speech,requests,appearance,bar,shortcuts,knowledge,about').split(',');
+        const pages = (process.env.KNOWLY_SETTINGS_CAPTURE_PAGES || 'connections,model,answers,speech,requests,appearance,bar,shortcuts,startup,knowledge,about').split(',');
         for (const page of pages) {
           await win.webContents.executeJavaScript(`document.querySelector('[data-page="${page}"]').click()`);
           await wait(400);
-          const image = await win.webContents.capturePage();
+          // KNOWLY_SETTINGS_CAPTURE_SCREEN=1: grab the screen instead of the page,
+          // so a Windows backdrop (Acrylic / Mica) shows in the picture
+          const image = process.env.KNOWLY_SETTINGS_CAPTURE_SCREEN ? await screenImage(win) : await win.webContents.capturePage();
           fs.writeFileSync(path.join(captureDir, `${page}.png`), image.toPNG());
           log(`saved ${page}`);
           if (process.env.KNOWLY_SETTINGS_CAPTURE_BOTTOM) {
@@ -615,6 +653,7 @@ function createWindow() {
       app.exit(0); // quit() could hang on helper processes; this is a dev-only path
     });
   }
+  return win;
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -629,6 +668,6 @@ if (!app.requestSingleInstanceLock()) {
       if (page) win.webContents.send('go-page', page);
     }
   });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(() => createWindow());
   app.on('window-all-closed', () => app.quit());
 }

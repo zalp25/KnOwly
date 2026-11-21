@@ -138,6 +138,13 @@
     values['pref:accent'] = look.accent;
     values['pref:textScale'] = String(look.textScale);
     values['pref:ghostMode'] = state.prefs.ghostMode === false ? 'false' : 'true'; // on by default
+    values['pref:theme'] = look.theme;
+    values['pref:material'] = look.material;
+    values['pref:radius'] = look.radius;
+    values['pref:density'] = look.density;
+    values['pref:codeTheme'] = look.codeTheme;
+    values['pref:reducedMotion'] = String(look.reducedMotion);
+    values['pref:launchAtLogin'] = state.prefs.launchAtLogin === true ? 'true' : 'false';
     return values;
   }
 
@@ -395,7 +402,7 @@
         const name = key.slice(5);
         prefs[name] = ['favoriteModels', 'shortcuts', 'barLayout'].includes(name) ? JSON.parse(value)
           : name === 'textScale' ? Number(value)
-          : name === 'ghostMode' ? value === 'true' : value;
+          : ['ghostMode', 'reducedMotion', 'launchAtLogin'].includes(name) ? value === 'true' : value;
       } else {
         env[key] = typeof value === 'string' ? value.trim() : value;
         if (key === 'SYSTEM_AUDIO_MODE') env.CAPTURE_SYSTEM_AUDIO = value === 'mic' ? 'false' : 'true';
@@ -880,15 +887,27 @@
   }
 
   // This window previews «Вигляд» live: tokens on <html>, window chrome in main.
+  // nativeOn: main put a Windows backdrop under this window (Acrylic / Mica).
   let chromeKey = '';
+  let nativeOn = false;
+  let needsReopen = false; // the saved material needs a new window (main: window:reopen)
   function applyLook() {
     const prefs = currentLookPrefs();
     const look = Look.normalizeAppearance(prefs);
-    Look.applyToRoot(look, document.documentElement, { nativeMaterial: false });
+    Look.applyToRoot(look, document.documentElement, { nativeMaterial: nativeOn });
     const key = `${look.theme}|${look.material}`;
     if (key !== chromeKey && window.knowly.setLook) {
       chromeKey = key;
-      window.knowly.setLook(prefs).catch(() => {});
+      window.knowly.setLook(prefs).then((res) => {
+        nativeOn = !!(res && res.native);
+        needsReopen = !!(res && res.reopen);
+        Look.applyToRoot(Look.normalizeAppearance(currentLookPrefs()), document.documentElement, { nativeMaterial: nativeOn });
+      }).catch(() => {});
+    }
+    const note = $('#materialNote');
+    if (note && data && !data.backdropSupported) {
+      note.classList.add('bad-hint');
+      note.lastElementChild.textContent = 'Acrylic і Mica потребують Windows 11 22H2 або новішої. У цій системі їх немає, тож вікна будуть суцільними.';
     }
   }
   try {
@@ -1177,6 +1196,12 @@
       original = { ...current };
       updateSavebar();
       renderShortcuts();
+      if (needsReopen && window.knowly.reopen) {
+        // A new material: this window is recreated with it (same page and place)
+        const active = $('.nav-item.active');
+        window.knowly.reopen(active ? active.dataset.page : 'appearance');
+        return;
+      }
       toast('Збережено. Запущений KnOwly підхопить зміни автоматично.');
     }));
     document.addEventListener('keydown', (event) => {

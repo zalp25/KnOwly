@@ -57,6 +57,23 @@ async function runCapture({ windowManager, logger, dir }) {
   const chat = windowManager.getWindow('chat');
   const answer = windowManager.getWindow('llmResponse');
   const js = (win, code) => win.webContents.executeJavaScript(code);
+  const screenShot = async (win, name) => {
+    const { desktopCapturer, screen } = require('electron');
+    const b = win.getBounds();
+    const display = screen.getDisplayMatching(b);
+    const k = display.scaleFactor;
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: display.size.width * k, height: display.size.height * k } });
+    const source = sources.find((s) => String(s.display_id) === String(display.id)) || sources[0];
+    const pad = 24;
+    const crop = {
+      x: Math.max(0, Math.round((b.x - display.bounds.x - pad) * k)),
+      y: Math.max(0, Math.round((b.y - display.bounds.y - pad) * k)),
+      width: Math.round((b.width + pad * 2) * k),
+      height: Math.round((b.height + pad * 2) * k)
+    };
+    fs.writeFileSync(path.join(dir, `${name}.png`), source.thumbnail.crop(crop).toPNG());
+    log(`saved ${name}`);
+  };
   const shot = async (win, name) => {
     const image = await win.webContents.capturePage();
     fs.writeFileSync(path.join(dir, `${name}.png`), image.toPNG());
@@ -73,7 +90,7 @@ async function runCapture({ windowManager, logger, dir }) {
     const { normalizeAppearance } = require('../core/appearance');
     let extra = {};
     try { extra = JSON.parse(process.env.KNOWLY_CAPTURE_LOOK || '{}'); } catch (_) { /* ignore */ }
-    const look = JSON.stringify(normalizeAppearance(extra));
+    const look = JSON.stringify({ ...normalizeAppearance(extra), nativeActive: !!windowManager.backdrop });
     for (const win of [main, chat, answer]) {
       await js(win, `window.knowlyGlass && window.knowlyGlass.applyAppearance(${look})`);
     }
@@ -129,6 +146,17 @@ async function runCapture({ windowManager, logger, dir }) {
     answer.setSize(820, 440); // fit the demo answer instead of the full-height window
     await wait(500);
     await shot(answer, 'response');
+
+    // capturePage() sees only the page: with a Windows backdrop also grab
+    // the real screen under the focused window (design review of materials).
+    if (windowManager.backdrop) {
+      for (const [win, name] of [[chat, 'chat-screen'], [answer, 'response-screen']]) {
+        win.show();
+        win.focus();
+        await wait(1200);
+        await screenShot(win, name);
+      }
+    }
   } catch (error) {
     log(`failed: ${error.message}`);
     if (logger) logger.error('Capture failed', { error: error.message });

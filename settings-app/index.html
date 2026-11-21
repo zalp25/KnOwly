@@ -29,6 +29,7 @@
       <button class="nav-item" data-page="appearance"><span class="tile t-pink"><i class="fa-solid fa-droplet"></i></span><span>Вигляд</span></button>
       <button class="nav-item" data-page="bar"><span class="tile t-gray"><i class="fa-solid fa-grip"></i></span><span>Панель</span></button>
       <button class="nav-item" data-page="shortcuts"><span class="tile t-gray"><i class="fa-solid fa-keyboard"></i></span><span>Гарячі клавіші</span></button>
+      <button class="nav-item" data-page="startup"><span class="tile t-green"><i class="fa-solid fa-power-off"></i></span><span>Запуск</span></button>
 
       <div class="sidebar-spacer"></div>
       <button class="nav-item" data-page="about"><span class="tile t-gray"><i class="fa-solid fa-circle-info"></i></span><span>Про програму</span></button>
@@ -411,40 +412,98 @@
       <!-- ── Вигляд ──────────────────────────────────────────────── -->
       <section class="page" id="page-appearance">
         <h1>Вигляд</h1>
-        <p class="lead">Скляні вікна KnOwly напівпрозорі, щоб не закривати те, що під ними.</p>
+        <p class="lead">Тема, матеріал вікон, акцент і розміри. Тут зміни видно одразу, KnOwly підхопить їх після збереження.</p>
+
         <div class="card">
-          <h2 class="card-title">Непрозорість</h2>
+          <h2 class="card-title">Тема</h2>
+          <div class="segmented theme-picker" data-pref="theme">
+            <button data-value="light"><span class="theme-pv light"></span>Світла</button>
+            <button data-value="dark"><span class="theme-pv dark"></span>Темна</button>
+            <button data-value="system"><span class="theme-pv system"></span>Як у системі</button>
+          </div>
+          <div class="row-line">
+            <div><b>Колір акценту</b><p>Кнопки, перемикачі й виділення</p></div>
+            <div class="swatches" id="accentSwatches"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Матеріал вікон</h2>
+          <div class="segmented material-picker" data-pref="material">
+            <button data-value="acrylic"><span class="mat-pv acrylic"><span></span></span>Acrylic<small>розмите скло</small></button>
+            <button data-value="mica"><span class="mat-pv mica"><span></span></span>Mica<small>відтінок шпалер</small></button>
+            <button data-value="solid"><span class="mat-pv solid"><span></span></span>Суцільний<small>працює всюди</small></button>
+          </div>
+          <p class="hint warn-hint" id="materialNote"><i class="fa-solid fa-triangle-exclamation"></i><span>Acrylic і Mica потребують Windows 11 22H2 або новішої. На інших системах вікна будуть суцільними.</span></p>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Матеріал отримують чат, вікно відповіді й KnOwly Settings; панель лишається напівпрозорою. Тут новий матеріал з'явиться після збереження, у KnOwly — після перезапуску. Acrylic розмиває фон, лише поки вікно активне; Mica завжди тоноване шпалерами.</span></p>
           <div class="glass-preview" id="glassPreview">
             <div class="glass-sample"><i class="fa-solid fa-sliders"></i>Так виглядатимуть панель і чат</div>
           </div>
           <div class="range-row">
-            <span>Прозоро</span>
+            <span>Непрозорість</span>
             <input type="range" data-env="UI_OPACITY" min="0.2" max="1" step="0.01">
             <b id="opacityValue"></b>
           </div>
           <p class="hint"><i class="fa-solid fa-circle-info"></i>У програмі: Ctrl+Alt+↑ / ↓. Кліки крізь вікно: Alt+A.</p>
         </div>
+
         <div class="card">
-          <h2 class="card-title">Режим-привид</h2>
+          <h2 class="card-title">Форма і щільність</h2>
+          <div class="row-line">
+            <div><b>Заокруглення кутів</b></div>
+            <div class="segmented compact" data-pref="radius">
+              <button data-value="small">Малі</button><button data-value="normal">Звичайні</button><button data-value="large">Великі</button>
+            </div>
+          </div>
+          <div class="row-line">
+            <div><b>Щільність</b><p>Висота панелі, кнопок і рядків</p></div>
+            <div class="segmented compact" data-pref="density">
+              <button data-value="compact">Компактна</button><button data-value="normal">Звичайна</button><button data-value="comfortable">Простора</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Текст і код</h2>
+          <div class="range-row" style="margin-top:0">
+            <span>Розмір тексту в чаті й відповідях</span>
+            <input type="range" data-pref="textScale" min="0.8" max="1.5" step="0.05">
+            <b id="textScaleValue"></b>
+          </div>
+          <div class="text-preview" id="textPreview">Приклад відповіді: <b>бінарний пошук</b> працює за <code>O(log n)</code>.</div>
+          <div class="row-line">
+            <div><b>Тема блоків коду</b><p>Підсвітка синтаксису в чаті й у вікні відповіді</p></div>
+            <select data-pref="codeTheme" class="inline-select">
+              <option value="auto">Як інтерфейс</option>
+              <option value="dark">Темна</option>
+              <option value="light">Світла</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Поведінка</h2>
+          <div class="toggle-row">
+            <div><b>Менше анімацій</b><p>Без плавних переходів і пульсації індикаторів.</p></div>
+            <label class="switch"><input type="checkbox" data-pref="reducedMotion"><span></span></label>
+          </div>
           <div class="toggle-row">
             <div><b>Ховати KnOwly з демонстрації екрана</b><p>Панель, чат, відповідь і підказки не видно на скріншотах, у записі екрана й під час демонстрації (Zoom, Teams, Meet, OBS…). Вимкніть, щоб показати KnOwly іншим.</p></div>
             <label class="switch"><input type="checkbox" data-pref="ghostMode"><span></span></label>
           </div>
-          <p class="hint"><i class="fa-solid fa-circle-info"></i>Коли режим вимкнено, на панелі горить <i class="fa-solid fa-circle-exclamation"></i>; клік по ньому вмикає режим знову.</p>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Коли режим вимкнено, на панелі горить <i class="fa-solid fa-circle-exclamation"></i>; клік по ньому вмикає режим знову.</span></p>
         </div>
+      </section>
+
+      <!-- ── Запуск ──────────────────────────────────────────────── -->
+      <section class="page" id="page-startup">
+        <h1>Запуск</h1>
+        <p class="lead">Як KnOwly запускається разом із Windows.</p>
         <div class="card">
-          <h2 class="card-title">Колір акценту</h2>
-          <div class="swatches" id="accentSwatches"></div>
-          <p class="hint"><i class="fa-solid fa-circle-info"></i>Кнопки, підсвітка й індикатори у вікнах KnOwly.</p>
-        </div>
-        <div class="card">
-          <h2 class="card-title">Розмір тексту</h2>
-          <div class="range-row" style="margin-top:0">
-            <span>Чат і відповіді</span>
-            <input type="range" data-pref="textScale" min="0.8" max="1.5" step="0.05">
-            <b id="textScaleValue"></b>
+          <div class="toggle-row">
+            <div><b>Запускати KnOwly під час входу в Windows</b><p>Панель з'явиться одразу після входу в систему. Застосовується, коли KnOwly запущено.</p></div>
+            <label class="switch"><input type="checkbox" data-pref="launchAtLogin"><span></span></label>
           </div>
-          <div class="text-preview" id="textPreview">Приклад відповіді: <b>бінарний пошук</b> працює за O(log n).</div>
         </div>
       </section>
 

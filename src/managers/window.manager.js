@@ -79,6 +79,9 @@ function pinOnTop(win) {
 
 // Created right after the bar is shown, in this order.
 const SECONDARY_WINDOWS = ['chat', 'llmResponse', 'settings'];
+// Panels that fill their window and can sit on a Windows 11 backdrop.
+// (The bar cannot: its window also holds the popovers hanging below it.)
+const BACKDROP_WINDOWS = ['chat', 'llmResponse'];
 
 class WindowManager {
   constructor() {
@@ -94,6 +97,7 @@ class WindowManager {
     this.screenWatcher = null;
     this.hiddenWindowTypes = null;
     this.contentProtection = true; // ghost mode: hidden from screen capture
+    this.backdrop = null; // 'acrylic' | 'mica' | null, chosen before the windows exist (core/backdrop.js)
     this.tooltipWindow = null;
     this.bindWindows = true; // bar + answer window move as one column
     this.windowGap = 10;
@@ -188,6 +192,16 @@ class WindowManager {
     return window;
   }
 
+  /**
+   * KnOwly Settings → Вигляд → Матеріал. A system backdrop needs an opaque
+   * window with a thick frame; Windows then draws the rounded corners and
+   * the shadow too. Fixed at creation (transparency cannot change later).
+   */
+  backdropOptions(type) {
+    if (!this.backdrop || !BACKDROP_WINDOWS.includes(type)) return {};
+    return { transparent: false, thickFrame: true, backgroundColor: '#00000000', backgroundMaterial: this.backdrop };
+  }
+
   async createWindow(type) {
     const windowConfig = WINDOW_CONFIGS[type];
     if (!windowConfig) throw new Error(`Unknown window type: ${type}`);
@@ -210,6 +224,7 @@ class WindowManager {
       visibleOnAllWorkspaces: true,
       ...(IS_MAC && { level: 'floating' }),
       ...typeOptions(type),
+      ...this.backdropOptions(type),
       webPreferences: {
         ...config.get('window.webPreferences'),
         nodeIntegration: false,

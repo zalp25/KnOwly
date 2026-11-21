@@ -18,7 +18,9 @@
     if (!look || !Look) return;
     lastLook = look;
     const native = !!look.nativeActive && root.hasAttribute('data-material-host');
+    const before = root.dataset.density;
     Look.applyToRoot(look, root, { nativeMaterial: native });
+    if (before && before !== root.dataset.density) window.dispatchEvent(new Event('knowly-look-changed'));
   }
   // «Як у системі»: follow Windows switching between light and dark
   try {

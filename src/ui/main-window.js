@@ -47,6 +47,8 @@ class MainWindowUI {
             this.updateSkillIndicator();
             this.updateAllElementStates(); // Update all elements with current state
             this.resizeWindowToContent();
+            // Density changes the bar height (glass.js fires this after a new look)
+            window.addEventListener('knowly-look-changed', () => this.resizeWindowToContent());
             
             logger.info('Main window UI initialized', {
                 component: 'MainWindowUI',
