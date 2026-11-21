@@ -50,7 +50,7 @@ const CODE_ANSWER = [
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function runCapture({ windowManager, logger, dir }) {
+async function runCapture({ windowManager, logger, dir, ctrl }) {
   const log = (msg) => process.stderr.write(`[capture] ${msg}\n`);
   const watchdog = setTimeout(() => { log('timeout, quitting'); process.exit(1); }, 90000);
   const main = windowManager.getWindow('main');
@@ -146,6 +146,21 @@ async function runCapture({ windowManager, logger, dir }) {
     answer.setSize(820, 440); // fit the demo answer instead of the full-height window
     await wait(500);
     await shot(answer, 'response');
+
+    // Transcript history with demo lines (nothing is sent anywhere)
+    if (ctrl && ctrl.logTranscript) {
+      const demo = [['system', 'Що таке стек і де він використовується?', 'answered', ''], ['mic', 'Ага, зрозумів.', 'skipped', 'filler'],
+        ['system', 'Добре, тоді переходимо до наступної теми.', 'skipped', 'model: skip'], ['mic', 'А чим черга відрізняється від стеку?', 'answered', '']];
+      for (const [source, text, status, reason] of demo) {
+        ctrl.logTranscript(source, text);
+        ctrl._dispatchIds = ctrl._pendingTranscriptIds; ctrl._pendingTranscriptIds = [];
+        ctrl.noteVoiceOutcome(status, reason);
+      }
+      await windowManager.toggleTranscripts(true);
+      await wait(1500);
+      const tw = windowManager.getWindow('transcripts');
+      if (tw) await shot(tw, 'transcripts');
+    }
 
     // capturePage() sees only the page: with a Windows backdrop also grab
     // the real screen under the focused window (design review of materials).

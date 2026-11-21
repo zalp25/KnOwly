@@ -23,6 +23,7 @@ const WINDOW_CONFIGS = {
   chat: { width: 500, height: 700, file: 'windows/chat.html', title: 'Chat' },
   llmResponse: { width: 840, height: 480, file: 'windows/llm-response.html', title: 'AI Response' },
   settings: { width: 400, height: 380, file: 'windows/settings.html', title: 'Settings' },
+  transcripts: { width: 380, height: 480, file: 'windows/transcripts.html', title: 'Transcripts' },
   onboarding: { width: 560, height: 680, file: 'windows/onboarding.html', title: 'Welcome to KnOwly' }
 };
 
@@ -59,6 +60,8 @@ function typeOptions(type) {
       };
     case 'settings':
       return { resizable: false, closable: false, hasShadow: false, ...macPanel };
+    case 'transcripts':
+      return { resizable: true, closable: false, hasShadow: true, minWidth: 280, minHeight: 200, ...macHiddenInset };
     case 'onboarding':
       return { resizable: false, closable: true, hasShadow: true, ...macPanel };
     default:
@@ -81,7 +84,7 @@ function pinOnTop(win) {
 const SECONDARY_WINDOWS = ['chat', 'llmResponse', 'settings'];
 // Panels that fill their window and can sit on a Windows 11 backdrop.
 // (The bar cannot: its window also holds the popovers hanging below it.)
-const BACKDROP_WINDOWS = ['chat', 'llmResponse'];
+const BACKDROP_WINDOWS = ['chat', 'llmResponse', 'transcripts'];
 
 class WindowManager {
   constructor() {
@@ -292,6 +295,18 @@ class WindowManager {
       if (Date.now() - this._ownMoveAt < 400) return;
       this.rememberBarPosition();
     });
+  }
+
+  /** Transcript history window: created on first use; show = true / false / toggle. */
+  async toggleTranscripts(show) {
+    let win = this.windows.get('transcripts');
+    if (!win || win.isDestroyed()) {
+      if (show === false) return;
+      win = await this.createAndRegister('transcripts');
+    }
+    const visible = win.isVisible();
+    if (show === false || (show !== true && visible)) { win.hide(); return; }
+    this.showOnCurrentDesktop(win);
   }
 
   /** Whole-window opacity (idle fade); works for translucent and backdrop windows alike. */
@@ -701,11 +716,12 @@ class WindowManager {
       this.positionBoundWindows();
       return;
     }
-    const { x, y, width } = this.workArea();
+    const { x, y, width, height } = this.workArea();
     const [windowWidth] = window.getSize();
     const positions = {
       chat: { x: x + width - windowWidth - 50, y: y + TOP_MARGIN },
-      settings: { x: x + Math.round((width - windowWidth) / 2), y: y + TOP_MARGIN }
+      settings: { x: x + Math.round((width - windowWidth) / 2), y: y + TOP_MARGIN },
+      transcripts: { x: x + 24, y: y + Math.round(height / 3) }
     };
     const position = positions[type] || { x: x + 100, y: y + TOP_MARGIN };
     window.setPosition(position.x, position.y);

@@ -15,6 +15,7 @@
     { id: 'aiChip', title: 'Стан ШІ', icon: 'fa-robot', hint: 'Модель і стан підключення' },
     { id: 'speechChip', title: 'Стан розпізнавання', icon: 'fa-wave-square', hint: 'Whisper / Azure, що слухаю' },
     { id: 'chat', title: 'Чат', icon: 'fa-comments', hint: 'Відкрити вікно чату', defaultHidden: true },
+    { id: 'transcripts', title: 'Історія транскрипцій', icon: 'fa-closed-captioning', hint: 'Усе, що почуло розпізнавання, і що з ним сталося' },
     { id: 'notes', title: 'Конспект', icon: 'fa-thumbtack', hint: 'Зберегти останню відповідь у базу знань', defaultHidden: true },
     { id: 'quick', title: 'Швидкі налаштування', icon: 'fa-sliders', hint: 'Завжди видима: через неї повертаються приховані кнопки', locked: true },
     { id: 'info', title: 'Гарячі клавіші', icon: 'fa-circle-info', hint: 'Список комбінацій' },

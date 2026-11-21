@@ -84,6 +84,9 @@ function registerIpc(ctrl) {
     windowManager.resizeMainWindow(size && size.width, size && size.height, size && size.bar);
     return { success: true };
   });
+  handle('get-transcript-log', () => ctrl.getTranscriptLog());
+  handle('toggle-transcripts', (_e, show) => windowManager.toggleTranscripts(typeof show === 'boolean' ? show : undefined));
+  on('clear-transcript-log', () => ctrl.clearTranscriptLog());
   handle('reset-bar-position', () => {
     windowManager.resetBarPosition();
     return { success: true };

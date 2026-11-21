@@ -229,7 +229,10 @@
           <div class="recording-indicator" id="recordingIndicator"></div>
         </div>
         <div class="header-actions">
-          <button class="icon-button" id="clearHistoryBtn" title="Clear chat history">
+          <button class="icon-button" id="transcriptsBtn" title="Історія транскрипцій" onclick="window.electronAPI &amp;&amp; window.electronAPI.toggleTranscripts()">
+            <i class="fas fa-closed-captioning"></i>
+          </button>
+          <button class="icon-button" id="clearHistoryBtn" title="Очистити історію чату">
             <i class="fas fa-trash"></i>
           </button>
         </div>

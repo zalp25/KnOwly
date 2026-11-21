@@ -341,6 +341,7 @@ module.exports = {
   /** Buttons that exist only on the bar (chat, notes, settings). */
   runBarAction(action) {
     if (action === 'chat') return this.showChatWindow();
+    if (action === 'transcripts') return windowManager.toggleTranscripts();
     if (action === 'notes') return this.saveAnswerToKnowledge();
     if (action === 'settings') return this.openSettingsApp();
     if (action === 'bar') return this.openSettingsApp('bar');

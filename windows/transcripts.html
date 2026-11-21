@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="uk" data-material-host>
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Історія транскрипцій</title>
+  <link href="../src/styles/tokens.css" rel="stylesheet" />
+  <link href="../src/styles/common.css" rel="stylesheet" />
+  <link href="../src/styles/glass.css" rel="stylesheet" />
+  <style>
+    /* Everything speech recognition heard, and what happened to it
+       (src/main/voice.js transcript log). Small, read-only. */
+    html, body { height: 100%; }
+    body { overflow: hidden; }
+    .panel {
+      height: 100vh;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--panel-radius);
+      background: var(--surface);
+      box-shadow: inset 0 0 0 0.5px var(--border-strong), inset 0 1px 0 var(--highlight);
+      color: var(--text);
+      font: var(--fw-body) var(--fs-sm)/1.45 var(--font);
+      overflow: hidden;
+    }
+    header {
+      flex-shrink: 0;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 6px 0 var(--sp-3);
+      border-bottom: 0.5px solid var(--separator);
+      -webkit-app-region: drag;
+    }
+    header i.lead-icon { color: var(--accent); font-size: 12px; }
+    header b { flex: 1; font: var(--fw-strong) var(--fs-sm) var(--font-display); }
+    header button {
+      width: 26px; height: 26px; display: inline-grid; place-items: center;
+      border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2);
+      cursor: pointer; -webkit-app-region: no-drag;
+    }
+    header button:hover { background: var(--hover); color: var(--text); }
+    .filters { display: flex; gap: 2px; padding: 6px var(--sp-3); border-bottom: 0.5px solid var(--separator); }
+    .filters button {
+      height: 24px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: transparent;
+      color: var(--text-2); font: var(--fw-medium) var(--fs-xs) var(--font); cursor: pointer;
+    }
+    .filters button.on { background: var(--control); color: var(--text); box-shadow: var(--shadow-sm), inset 0 0 0 0.5px var(--border); }
+    #list { flex: 1; overflow-y: auto; padding: var(--sp-2) var(--sp-3) var(--sp-3); }
+    .row { padding: 7px 0; border-bottom: 0.5px solid var(--separator); }
+    .row:last-child { border-bottom: 0; }
+    .meta { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; font-size: var(--fs-2xs); color: var(--text-3); }
+    .who { font-weight: var(--fw-strong); color: var(--text-2); }
+    .badge { margin-left: auto; padding: 1px 7px; border-radius: var(--r-pill); font-weight: var(--fw-medium); white-space: nowrap; }
+    .badge.answered { background: var(--ok-soft); color: var(--ok); }
+    .badge.skipped { background: var(--well); color: var(--text-2); }
+    .badge.input { background: var(--accent-soft); color: var(--accent-text); }
+    .badge.pending { background: var(--warn-soft); color: var(--warn); }
+    .text { color: var(--text); word-wrap: break-word; }
+    .row.skipped .text { color: var(--text-2); }
+    .empty { padding: var(--sp-6) var(--sp-4); text-align: center; color: var(--text-3); }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <header>
+      <i class="fas fa-closed-captioning lead-icon"></i>
+      <b>Історія транскрипцій</b>
+      <button id="clearBtn" title="Очистити"><i class="fas fa-trash"></i></button>
+      <button id="closeBtn" title="Закрити"><i class="fas fa-xmark"></i></button>
+    </header>
+    <div class="filters" id="filters">
+      <button data-f="all" class="on">Усе</button>
+      <button data-f="answered">З відповіддю</button>
+      <button data-f="skipped">Пропущене</button>
+    </div>
+    <div id="list"><div class="empty">Тут з'являтиметься все, що почуло розпізнавання, і що з ним сталося.</div></div>
+  </div>
+  <script>
+    (function () {
+      const api = window.electronAPI;
+      const list = document.getElementById('list');
+      const STATUS = { answered: 'Відповідь', skipped: 'Пропущено', input: 'У поле вводу', pending: 'Чекає' };
+      const REASONS = { filler: 'вигук', 'model: skip': 'не питання', empty: 'порожнє' };
+      let entries = [];
+      let filter = 'all';
+
+      const time = (ms) => new Date(ms).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      function render() {
+        const shown = entries.filter((e) => filter === 'all' || e.status === filter);
+        const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+        list.textContent = '';
+        if (!shown.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = entries.length ? 'Нічого з цим фільтром.' : "Тут з'являтиметься все, що почуло розпізнавання, і що з ним сталося.";
+          list.appendChild(empty);
+          return;
+        }
+        shown.forEach((e) => {
+          const row = document.createElement('div');
+          row.className = `row ${e.status}`;
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          const who = document.createElement('span');
+          who.className = 'who';
+          who.textContent = e.source === 'system' ? 'Співрозмовник' : 'Ви';
+          const at = document.createElement('span');
+          at.textContent = time(e.at);
+          const badge = document.createElement('span');
+          badge.className = `badge ${e.status}`;
+          const reason = e.status === 'skipped' && e.reason ? ` · ${REASONS[e.reason] || e.reason}` : '';
+          badge.textContent = (STATUS[e.status] || e.status) + reason;
+          meta.append(who, at, badge);
+          const text = document.createElement('div');
+          text.className = 'text';
+          text.textContent = e.text;
+          row.append(meta, text);
+          list.appendChild(row);
+        });
+        if (atBottom) list.scrollTop = list.scrollHeight;
+      }
+
+      document.getElementById('filters').addEventListener('click', (ev) => {
+        const b = ev.target.closest('button');
+        if (!b) return;
+        filter = b.dataset.f;
+        document.querySelectorAll('#filters button').forEach((x) => x.classList.toggle('on', x === b));
+        render();
+      });
+      document.getElementById('closeBtn').addEventListener('click', () => api && api.toggleTranscripts && api.toggleTranscripts(false));
+      document.getElementById('clearBtn').addEventListener('click', () => api && api.clearTranscriptLog && api.clearTranscriptLog());
+
+      if (!api) return;
+      api.getTranscriptLog().then((all) => { entries = Array.isArray(all) ? all : []; render(); list.scrollTop = list.scrollHeight; }).catch(() => {});
+      api.onTranscriptLog((_e, msg) => {
+        if (!msg) return;
+        if (msg.type === 'reset') entries = Array.isArray(msg.entries) ? msg.entries : [];
+        if (msg.type === 'add' && msg.entry) entries.push(msg.entry);
+        if (msg.type === 'update' && Array.isArray(msg.ids)) {
+          entries.forEach((e) => { if (msg.ids.includes(e.id)) { e.status = msg.status; e.reason = msg.reason || ''; } });
+        }
+        if (entries.length > 300) entries = entries.slice(-300);
+        render();
+      });
+    })();
+  </script>
+  <script src="../src/core/appearance.js"></script>
+  <script src="../src/ui/glass.js"></script>
+  <script src="../src/ui/tooltips.js"></script>
+</body>
+</html>

@@ -122,7 +122,7 @@ class AppController {
       logger.info('Application initialized');
       // Dev aid: KNOWLY_CAPTURE=<dir> saves README screenshots and quits.
       if (process.env.KNOWLY_CAPTURE) {
-        require('./dev-capture').runCapture({ windowManager, logger, dir: path.resolve(process.env.KNOWLY_CAPTURE) });
+        require('./dev-capture').runCapture({ windowManager, logger, dir: path.resolve(process.env.KNOWLY_CAPTURE), ctrl: this });
       }
     } catch (error) {
       this.starting = false;
@@ -245,6 +245,7 @@ class AppController {
       copyAnswer: () => this.copyLastAnswer(),
       saveAnswer: () => this.saveAnswerToKnowledge(),
       chat: () => windowManager.switchToWindow('chat'),
+      transcripts: () => windowManager.toggleTranscripts(),
       quickSettings: () => this.openQuickSettings(),
       settings: () => windowManager.showSettings(),
       toggleVisibility: () => windowManager.toggleVisibility(),

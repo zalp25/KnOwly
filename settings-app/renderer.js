@@ -116,6 +116,7 @@
       CONTEXT_HISTORY: pick('CONTEXT_HISTORY', '10'),
       HISTORY_TRIM: String(env.HISTORY_TRIM || 'true').toLowerCase() === 'false' ? 'false' : 'true',
       VOICE_WITH_SHOTS: String(env.VOICE_WITH_SHOTS || 'true').toLowerCase() === 'false' ? 'false' : 'true',
+      VOICE_ONLY_QUESTIONS: String(env.VOICE_ONLY_QUESTIONS || 'true').toLowerCase() === 'false' ? 'false' : 'true',
       PROMPT_CACHE: String(env.PROMPT_CACHE || 'true').toLowerCase() === 'false' ? 'false' : 'true'
     });
     Object.values(state.sttCatalog || {}).forEach((p) => {

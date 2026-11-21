@@ -33,6 +33,42 @@ module.exports = {
     return process.env.VOICE_SEND_MODE === 'input' ? 'input' : 'auto';
   },
 
+  // ── Transcript history (windows/transcripts.html) ──────────────────────
+
+  /** Everything recognition heard, newest last (max 300, this session only). */
+  getTranscriptLog() {
+    return (this._transcriptLog || []).slice();
+  },
+
+  logTranscript(source, text) {
+    this._transcriptLog = this._transcriptLog || [];
+    this._transcriptSeq = (this._transcriptSeq || 0) + 1;
+    const entry = { id: this._transcriptSeq, at: Date.now(), source, text, status: 'pending', reason: '' };
+    this._transcriptLog.push(entry);
+    if (this._transcriptLog.length > 300) this._transcriptLog.splice(0, this._transcriptLog.length - 300);
+    this._pendingTranscriptIds = [...(this._pendingTranscriptIds || []), entry.id];
+    windowManager.broadcastToAllWindows('transcript-log', { type: 'add', entry });
+  },
+
+  /** What happened to the utterance being dispatched: answered | skipped | input. */
+  noteVoiceOutcome(status, reason = '') {
+    const ids = this._dispatchIds || [];
+    this._dispatchIds = [];
+    if (!ids.length) return;
+    (this._transcriptLog || []).forEach((e) => { if (ids.includes(e.id)) { e.status = status; e.reason = reason; } });
+    windowManager.broadcastToAllWindows('transcript-log', { type: 'update', ids, status, reason });
+  },
+
+  clearTranscriptLog() {
+    this._transcriptLog = [];
+    windowManager.broadcastToAllWindows('transcript-log', { type: 'reset', entries: [] });
+  },
+
+  /** Answer only questions and requests, skip filler and small talk (on unless set to false). */
+  voiceOnlyQuestions() {
+    return String(process.env.VOICE_ONLY_QUESTIONS || 'true').toLowerCase() !== 'false';
+  },
+
   clearUtteranceTimer() {
     if (this._utteranceTimer) {
       clearTimeout(this._utteranceTimer);
@@ -49,6 +85,7 @@ module.exports = {
     const norm = fragment.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     if (this._utteranceBuffer && norm && norm === this._utteranceLastNorm) return;
     this._utteranceLastNorm = norm;
+    this.logTranscript(source === 'system' ? 'system' : 'mic', fragment);
 
     // System sound = the other person, mic = the user.
     const speaker = source === 'system' ? 'system' : 'mic';
@@ -97,6 +134,9 @@ module.exports = {
     if (this._utteranceDispatchInFlight) return;
     const combined = this._utteranceBuffer.trim();
     if (!combined) return;
+    // The lines of this utterance get its outcome (answered / skipped / input)
+    this._dispatchIds = this._pendingTranscriptIds || [];
+    this._pendingTranscriptIds = [];
     this._utteranceBuffer = '';
     this._utteranceLastSource = null;
     this.sendToChatWindow('voice-pending', { text: '' });
@@ -106,6 +146,7 @@ module.exports = {
       const plain = combined.replace(/^\[[^\]]+\]:\s*/gm, '').replace(/\n+/g, ' ').trim();
       this.sendToChatWindow('chat-insert-text', { text: plain });
       this.showChatWindow();
+      this.noteVoiceOutcome('input');
       return;
     }
 

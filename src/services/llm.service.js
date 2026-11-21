@@ -23,6 +23,18 @@ class PartialStreamError extends Error {
   }
 }
 
+// Voice filter (classifyUtterance): a question mark or a question / request
+// word near the start means "answer" without asking the model.
+const QUESTION_HINT = /\?|^(?:\S+\s+){0,4}(що|як|чому|навіщо|нащо|коли|де|куди|звідки|хто|який|яка|яке|які|котр\S*|скільки|чи|поясни\S*|розкаж\S*|напиш\S*|покаж\S*|порівня\S*|наведи|допомож\S*|переклад\S*|розв'?яж\S*|дай|назви|визнач\S*|опиши|можеш|можете|что|как|почему|зачем|какой|какая|какие|сколько|объясн\S*|расскаж\S*|напиши|помоги|what|how|why|when|where|who|which|explain|tell|write|show|compare|solve|help|define|describe|translate|can you|could you|give me|list)(?=[\s,.:;!…]|$)/iu;
+// (\b is ASCII-only in JS, so word ends are spelled out above.) Utterances made
+// only of these words are filler: no call, no answer.
+const FILLER_WORDS = new Set(('ага угу ок окей ok okay так ні ну ясно зрозуміло зрозумів зрозуміла дякую спасибі добре ' +
+  'ладно хм ем еее да понял поняла спасибо yeah yes no right sure thanks ясненько супер класно ну так').split(' '));
+const isFiller = (text) => {
+  const words = text.toLowerCase().split(/[^\p{L}']+/u).filter(Boolean);
+  return words.length > 0 && words.length <= 4 && words.every((w) => FILLER_WORDS.has(w));
+};
+
 class LLMService {
   constructor() {
     this._client = null;
@@ -1027,6 +1039,34 @@ class LLMService {
     } catch (error) {
       logger.warn('Planning request failed; no screenshot, local section match', { error: error.message });
       return { screen: false, knowledgeOpts: fallback };
+    }
+  }
+
+  /**
+   * Voice: is this utterance a question or a request worth answering, or
+   * filler / small talk / thinking aloud? Obvious questions pass without a
+   * call; the rest get one tiny classification request. Any failure =
+   * answer (a missed question is worse than an extra answer).
+   * @returns {Promise<{ answer: boolean, reason: string }>}
+   */
+  async classifyUtterance(text) {
+    const plain = String(text || '').replace(/^\[[^\]]+\]:\s*/gm, '').replace(/\s+/g, ' ').trim();
+    if (!plain) return { answer: false, reason: 'empty' };
+    if (QUESTION_HINT.test(plain)) return { answer: true, reason: 'question words' };
+    if (isFiller(plain)) return { answer: false, reason: 'filler' };
+    const system = 'You filter speech-to-text from a live conversation (a lecture, an interview, a meeting or a call). ' +
+      'Reply with exactly one word: answer or skip.\n' +
+      'answer: the text asks a question or makes a request that an assistant should respond to, explicitly or implicitly ' +
+      '(a task, "tell me about X", a quiz or interview question, a term the speaker wants explained), even if asked by another person.\n' +
+      'skip: filler and acknowledgements ("ага", "зрозумів", "ok"), greetings, small talk, statements or narration that ask for nothing, ' +
+      'thinking aloud, unfinished fragments, noise or recognition garbage.';
+    try {
+      const reply = await this.quickAsk(system, `Text: ${plain.slice(0, 800)}`, 4);
+      const skip = /\bskip\b|пропуст/i.test(reply) && !/\banswer\b/i.test(reply);
+      return { answer: !skip, reason: skip ? 'model: skip' : 'model: answer' };
+    } catch (error) {
+      logger.warn('Utterance check failed; answering', { error: error.message });
+      return { answer: true, reason: 'check failed' };
     }
   }
 

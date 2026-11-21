@@ -266,6 +266,17 @@ module.exports = {
       return;
     }
 
+    // Only questions and requests (KnOwly Settings → Голос і скріншоти → VOICE_ONLY_QUESTIONS)
+    if (this.voiceOnlyQuestions()) {
+      const verdict = await llmService.classifyUtterance(cleanText);
+      if (!verdict.answer) {
+        logger.info('Voice utterance skipped', { reason: verdict.reason, textLength: cleanText.length });
+        if (this.noteVoiceOutcome) this.noteVoiceOutcome('skipped', verdict.reason);
+        return;
+      }
+    }
+    if (this.noteVoiceOutcome) this.noteVoiceOutcome('answered');
+
     try {
       logger.info('Answering voice request', { skill: this.activeSkill, textLength: cleanText.length });
       // The chat shows the question (and its thinking panel) only here, when

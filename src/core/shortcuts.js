@@ -19,6 +19,7 @@
     { id: 'saveAnswer', def: '', title: 'Зберегти останню відповідь у конспект (активна база)', group: 'Запити' },
 
     { id: 'chat', def: 'CommandOrControl+Shift+C', title: 'Чат', group: 'Вікна' },
+    { id: 'transcripts', def: '', title: 'Історія транскрипцій', group: 'Вікна' },
     { id: 'quickSettings', def: 'CommandOrControl+Shift+K', title: 'Швидкі налаштування', group: 'Вікна' },
     { id: 'settings', def: 'CommandOrControl+,', title: 'Усі налаштування', group: 'Вікна' },
     { id: 'toggleVisibility', def: 'CommandOrControl+Shift+V', title: 'Сховати KnOwly повністю / повернути', group: 'Вікна' },
