@@ -137,6 +137,21 @@
       $('qsWhisperModel').value = sp.whisperModel;
     }
     $('qsWhisperRow').style.display = sp.provider === 'whisper' ? '' : 'none';
+    // Cloud recognizer: its own models (from the provider's API when it has a list)
+    const cloudRow = $('qsCloudModelRow');
+    if (cloudRow) {
+      const cloud = sp.cloud;
+      cloudRow.style.display = cloud && sp.provider !== 'whisper' ? '' : 'none';
+      if (cloud) {
+        const sel = $('qsCloudModel');
+        const sig = cloud.models.map((m) => m.id).join('|');
+        if (sel.dataset.sig !== sig) {
+          sel.dataset.sig = sig;
+          sel.innerHTML = cloud.models.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+        }
+        if (document.activeElement !== sel) sel.value = cloud.current;
+      }
+    }
     seg('qsListenMode', sp.listenMode);
     $('qsAppRow').style.display = sp.appAudioSupported && sp.listenMode !== 'mic' ? '' : 'none';
     const appSel = $('qsAudioApp');
@@ -194,6 +209,7 @@
 
   $('qsSpeechProvider').addEventListener('change', (e) => set({ speechProvider: e.target.value }));
   $('qsWhisperModel').addEventListener('change', (e) => set({ whisperModel: e.target.value }));
+  if ($('qsCloudModel')) $('qsCloudModel').addEventListener('change', (e) => set({ sttModel: e.target.value }));
   const segClick = (id, fn) => $(id).querySelectorAll('button').forEach((b) => b.addEventListener('click', () => fn(b.dataset.v)));
   segClick('qsListenMode', (v) => { set({ listenMode: v }); if (v !== 'mic') loadApps(); });
 

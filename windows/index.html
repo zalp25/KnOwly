@@ -355,6 +355,7 @@
     <div class="qs-page" data-page="listen">
       <div class="qs-section">Розпізнавання <span class="qs-status"><span class="dot" id="qsSpeechDot"></span><span id="qsSpeechText">—</span></span></div>
       <div class="qs-row"><label>Рушій</label><select id="qsSpeechProvider"><option value="whisper">Whisper (локально)</option><option value="azure">Azure Speech</option></select></div>
+      <div class="qs-row" id="qsCloudModelRow" style="display:none"><label>Модель</label><select id="qsCloudModel"></select></div>
       <div class="qs-row" id="qsWhisperRow"><label>Модель Whisper</label><select id="qsWhisperModel">
         <option value="auto">★ Авто — найкраща для ПК</option><option value="turbo">turbo — з відеокартою</option><option value="small">small — без відеокарти</option><option value="medium">medium</option><option value="large-v3">large-v3</option></select></div>
       <div class="qs-row qs-row-stack"><label>Що слухати</label>

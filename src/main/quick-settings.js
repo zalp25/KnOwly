@@ -9,6 +9,7 @@ const llmService = require('../services/llm.service');
 const speechService = require('../services/speech.service');
 const providers = require('../services/providers');
 const stt = require('../services/stt');
+const sttCatalog = require('../services/stt/catalog');
 const appAudio = require('../services/app-audio.service');
 const windowManager = require('../managers/window.manager');
 const BarItems = require('../core/bar-items');
@@ -64,6 +65,32 @@ module.exports = {
     ];
   },
 
+  /**
+   * Models of the active cloud recognizer for the quick-settings list: the
+   * catalog list, or the provider's own list when its API has one (Soniox;
+   * fetched once in the background, then broadcast). null for Whisper.
+   */
+  cloudSpeechModels(provider) {
+    const p = sttCatalog.CATALOG[provider];
+    if (!p) return null;
+    const current = process.env[p.modelEnv] || p.defaultModel;
+    this._sttModels = this._sttModels || {};
+    this._sttModelsLoading = this._sttModelsLoading || {};
+    const key = process.env[p.keyEnv];
+    if (p.dynamicModels && key && !this._sttModels[provider] && !this._sttModelsLoading[provider]) {
+      this._sttModelsLoading[provider] = true;
+      p.listModels(key).then((res) => {
+        if (res && res.ok && Array.isArray(res.models) && res.models.length) {
+          this._sttModels[provider] = res.models;
+          this.broadcastQuickState();
+        }
+      }).catch(() => {}).finally(() => { this._sttModelsLoading[provider] = false; });
+    }
+    let list = (this._sttModels[provider] || p.models || []).map(({ id, name }) => ({ id, name: name || id }));
+    if (!list.some((m) => m.id === current)) list = [{ id: current, name: current }, ...list];
+    return { current, models: list };
+  },
+
   getQuickState() {
     const provider = providers.activeProvider();
     const keyEnv = providers.keyEnvFor(provider);
@@ -88,6 +115,7 @@ module.exports = {
         available: this.speechAvailable,
         recording: !!speechService.isRecording,
         whisperModel: process.env.WHISPER_MODEL || 'auto',
+        cloud: this.cloudSpeechModels(process.env.SPEECH_PROVIDER),
         whisperModelInUse: speechService.getWhisperModelInUse ? speechService.getWhisperModelInUse() : null,
         listenMode: speechService.getListenMode(),
         audioApp: process.env.SYSTEM_AUDIO_APP || '',
@@ -151,6 +179,13 @@ module.exports = {
     }
     if (this.speechProviders().some((p) => p.id === patch.speechProvider)) updates.SPEECH_PROVIDER = patch.speechProvider;
     if (typeof patch.whisperModel === 'string' && /^[\w.-]{1,40}$/.test(patch.whisperModel)) updates.WHISPER_MODEL = patch.whisperModel;
+    // Model of the active cloud recognizer (Soniox, ElevenLabs, Speechmatics)
+    let sttModelEnv = null;
+    const cloud = sttCatalog.CATALOG[process.env.SPEECH_PROVIDER];
+    if (cloud && typeof patch.sttModel === 'string' && /^[\w.:-]{1,60}$/.test(patch.sttModel)) {
+      sttModelEnv = cloud.modelEnv;
+      updates[sttModelEnv] = patch.sttModel;
+    }
     if (['mic', 'system', 'both'].includes(patch.listenMode)) {
       updates.SYSTEM_AUDIO_MODE = patch.listenMode;
       updates.CAPTURE_SYSTEM_AUDIO = patch.listenMode === 'mic' ? 'false' : 'true'; // read by KnOwly Settings
@@ -174,7 +209,7 @@ module.exports = {
         try { llmService.initializeClient(); } catch (_) { /* surfaced via the status dot */ }
       }
     }
-    const speechKeys = Object.keys(updates).filter((k) => /^(SPEECH_|WHISPER_)/.test(k));
+    const speechKeys = Object.keys(updates).filter((k) => /^(SPEECH_|WHISPER_)/.test(k) || k === sttModelEnv);
     if (speechKeys.length) this.reinitSpeechWhenIdle(speechKeys);
     if (updates.UI_OPACITY) {
       windowManager.broadcastToAllWindows('appearance-changed', { opacity: this.uiOpacity() });
