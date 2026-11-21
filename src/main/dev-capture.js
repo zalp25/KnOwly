@@ -11,6 +11,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const DEMO = {};
+DEMO.uk = {};
 const QUESTION = 'Чим відрізняється стек від черги? Коротко і з прикладом';
 const ANSWER = [
   '**Стек** — LIFO: останнім поклав, першим взяв (як стопка тарілок).',
@@ -48,9 +50,44 @@ const CODE_ANSWER = [
   '```'
 ].join('\n');
 
+Object.assign(DEMO.uk, { QUESTION, ANSWER, PENDING, CODE_ANSWER,
+  TRANSCRIPTS: [['system', 'Що таке стек і де він використовується?', 'answered', ''], ['mic', 'Ага, зрозумів.', 'skipped', 'filler'],
+    ['system', 'Добре, тоді переходимо до наступної теми.', 'skipped', 'model: skip'], ['mic', 'А чим черга відрізняється від стеку?', 'answered', '']] });
+
+// English demo for the English README screenshots
+DEMO.en = {
+  QUESTION: 'What is the difference between a stack and a queue? Briefly, with an example',
+  ANSWER: [
+    '**Stack**: LIFO, last in, first out (like a pile of plates).',
+    '',
+    '**Queue**: FIFO, first in, first out (like a line at the checkout).',
+    '',
+    '- Stack: `push` / `pop` at the top',
+    '- Queue: `enqueue` at the back, `dequeue` at the front',
+    '- In Python: stack is a `list`, queue is `collections.deque`',
+    '',
+    '**Remember:** stack = "undo", queue = "process in order".'
+  ].join('\n'),
+  PENDING: 'and where is a double-ended queue used',
+  CODE_ANSWER: [
+    '## Binary search',
+    '',
+    'Halves a **sorted** array at every step and drops the half where the answer cannot be.',
+    '',
+    '- Time: `O(log n)`',
+    '- Memory: `O(1)`',
+    '- Requirement: the array is sorted',
+    '',
+    CODE_ANSWER.slice(CODE_ANSWER.indexOf('```python'))
+  ].join('\n'),
+  TRANSCRIPTS: [['system', 'What is a stack and where is it used?', 'answered', ''], ['mic', 'Uh-huh, got it.', 'skipped', 'filler'],
+    ['system', 'Okay, then let us move on to the next topic.', 'skipped', 'model: skip'], ['mic', 'And how is a queue different from a stack?', 'answered', '']]
+};
+
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function runCapture({ windowManager, logger, dir, ctrl }) {
+  const D = DEMO[windowManager.uiLanguage === 'uk' ? 'uk' : 'en'];
   const log = (msg) => process.stderr.write(`[capture] ${msg}\n`);
   const watchdog = setTimeout(() => { log('timeout, quitting'); process.exit(1); }, 90000);
   const main = windowManager.getWindow('main');
@@ -89,7 +126,7 @@ async function runCapture({ windowManager, logger, dir, ctrl }) {
       if (pick) s.value = pick; })()`);
 
     const quick = async (tab, name) => {
-      await js(main, `(() => { const pop = document.getElementById('quickPopover') || document.querySelector('.qs-popover');
+      await js(main, `(() => { window.__knowlyCapture = true; const pop = document.getElementById('quickPopover') || document.querySelector('.qs-popover');
         if (!pop || !pop.classList.contains('is-open')) document.getElementById('quickButton').click();
         document.querySelector('.qs-tab[data-tab="${tab}"]').click(); })()`);
       await wait(700);
@@ -119,16 +156,16 @@ async function runCapture({ windowManager, logger, dir, ctrl }) {
 
     windowManager.showChatWindow();
     await js(chat, "document.getElementById('chatMessages').innerHTML = ''");
-    chat.webContents.send('transcription-received', { text: QUESTION });
+    chat.webContents.send('transcription-received', { text: D.QUESTION });
     await wait(300);
-    chat.webContents.send('transcription-llm-response', { response: ANSWER, isTranscriptionResponse: true, metadata: { timing: { planMs: 280, firstTokenMs: 840, totalMs: 2710 } } });
+    chat.webContents.send('transcription-llm-response', { response: D.ANSWER, isTranscriptionResponse: true, metadata: { timing: { planMs: 280, firstTokenMs: 840, totalMs: 2710 } } });
     await wait(300);
     await js(chat, "document.querySelectorAll('#thinking-indicator').forEach((n) => n.remove())");
-    chat.webContents.send('voice-pending', { text: PENDING, pauseMs: 1200, mode: 'input' });
+    chat.webContents.send('voice-pending', { text: D.PENDING, pauseMs: 1200, mode: 'input' });
     await wait(900);
     await shot(chat, 'chat');
 
-    windowManager.showLLMResponse(CODE_ANSWER, { skill: 'DSA', processingTime: 840, timing: { planMs: 310, firstTokenMs: 920, thinkingMs: 640, totalMs: 3410 } });
+    windowManager.showLLMResponse(D.CODE_ANSWER, { skill: 'DSA', processingTime: 840, timing: { planMs: 310, firstTokenMs: 920, thinkingMs: 640, totalMs: 3410 } });
     await wait(1200);
     answer.setSize(820, 440); // fit the demo answer instead of the full-height window
     await wait(500);
@@ -136,8 +173,7 @@ async function runCapture({ windowManager, logger, dir, ctrl }) {
 
     // Transcript history with demo lines (nothing is sent anywhere)
     if (ctrl && ctrl.logTranscript) {
-      const demo = [['system', 'Що таке стек і де він використовується?', 'answered', ''], ['mic', 'Ага, зрозумів.', 'skipped', 'filler'],
-        ['system', 'Добре, тоді переходимо до наступної теми.', 'skipped', 'model: skip'], ['mic', 'А чим черга відрізняється від стеку?', 'answered', '']];
+      const demo = D.TRANSCRIPTS;
       for (const [source, text, status, reason] of demo) {
         ctrl.logTranscript(source, text);
         ctrl._dispatchIds = ctrl._pendingTranscriptIds; ctrl._pendingTranscriptIds = [];

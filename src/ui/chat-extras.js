@@ -111,7 +111,14 @@
       if (pendingAnim) { pendingAnim.cancel(); pendingAnim = null; }
       if (!text) { pendingEl.classList.remove('show'); return; }
       const where = data.mode === 'input' ? 'у поле вводу' : 'до ШІ';
-      pendingText.textContent = `${text}  ·  ${where} через ${(data.pauseMs / 1000).toFixed(1)} с`;
+      // The spoken text stays as is; the countdown is interface text (translated)
+      const said = document.createElement('span');
+      said.className = 'vp-said';
+      said.textContent = text;
+      const when = document.createElement('span');
+      when.className = 'vp-when';
+      when.textContent = `${where} через ${(data.pauseMs / 1000).toFixed(1)} с`;
+      pendingText.replaceChildren(said, when);
       pendingEl.classList.add('show');
       pendingAnim = pendingBar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
         { duration: data.pauseMs || 1000, fill: 'forwards' });

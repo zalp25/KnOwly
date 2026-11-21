@@ -30,7 +30,8 @@ app.setName('KnOwly Settings');
 const MAIN_USER_DATA = path.join(app.getPath('appData'), MAIN_APP_DIR_NAME);
 const ENV_PATH = resolveEnvPath({ userDataDir: MAIN_USER_DATA, projectDir: PROJECT_DIR });
 const USER_SETTINGS_PATH = userSettingsPathFor(ENV_PATH);
-const KNOWLEDGE_DIR = path.join(PROJECT_DIR, 'knowledge');
+// Dev aid: README screenshots use a demo folder instead of the user's notes
+const KNOWLEDGE_DIR = (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_CAPTURE_KNOWLEDGE) || path.join(PROJECT_DIR, 'knowledge');
 const LOGS_DIR = path.join(require('os').homedir(), '.KnOwly', 'logs');
 
 // Only these .env keys are read/written by this app.

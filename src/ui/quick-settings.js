@@ -51,6 +51,7 @@
   // A click in another program never reaches this page, but the bar window
   // loses focus: close the popovers then, so they do not hang around.
   window.addEventListener('blur', () => {
+    if (window.__knowlyCapture) return; // dev screenshots run without focus
     if (pop.classList.contains('is-open')) closeQuick();
     if (keysPop && keysPop.classList.contains('is-open') && ui() && ui().hideShortcutsPopover) ui().hideShortcutsPopover();
   });

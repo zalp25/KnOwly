@@ -17,7 +17,7 @@
   const CYR = /[А-ЯІЇЄҐа-яіїєґ]/;
   const ATTRS = ['title', 'placeholder', 'aria-label', 'data-tip', 'alt'];
   const SKIP = 'script, style, code, pre, textarea, [data-no-i18n], [contenteditable], ' +
-    '.message:not(.system) .message-text, .markdown-content, .vp-text, .row .text, .interim-overlay, .kselect-native';
+    '.message:not(.system) .message-text, .markdown-content, .vp-said, .row .text, .interim-overlay, .kselect-native';
   const textOrig = new WeakMap(); // Text → { src, out }
   const attrOrig = new WeakMap(); // Element → { [attr]: { src, out } }
 
@@ -34,7 +34,9 @@
   }
 
   function doAttrs(el) {
-    if (!el.getAttribute || skipped(el)) return;
+    if (!el.getAttribute) return;
+    const field = /^(TEXTAREA|INPUT)$/.test(el.tagName) && !el.closest('[data-no-i18n]');
+    if (field ? skipped(el.parentElement) : skipped(el)) return;
     let recs = attrOrig.get(el);
     for (const name of ATTRS) {
       const value = el.getAttribute(name);
