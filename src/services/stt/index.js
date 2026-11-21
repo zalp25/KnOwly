@@ -11,7 +11,8 @@ const { TECH_TERMS } = require('../../core/language');
 const { CATALOG } = require('./catalog');
 
 const STREAMS = {
-  soniox: () => require('./soniox').SonioxStream
+  soniox: () => require('./soniox').SonioxStream,
+  elevenlabs: () => require('./elevenlabs').ElevenLabsStream
 };
 
 const PROVIDERS = {

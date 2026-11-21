@@ -289,7 +289,7 @@
       const p = data.sttCatalog[button.dataset.sttTest];
       const status = $(`#status-stt-${p.id}`);
       setStatus(status, 'busy', 'Перевірка…');
-      const result = await window.knowly.sttTest(p.id, current[p.keyEnv]);
+      const result = await window.knowly.sttTest(p.id, current[p.keyEnv], current[p.modelEnv]);
       setStatus(status, result.ok ? 'ok' : 'bad', result.message, result.message);
     })));
     $$('[data-stt-models]').forEach((button) => button.addEventListener('click', (event) => withBusy(event.currentTarget, async () => {

@@ -76,6 +76,29 @@ const CATALOG = {
         .map((m) => ({ id: m.id, name: m.aliased_model_id ? `${m.id} → ${m.aliased_model_id}` : (m.name && m.name !== m.id ? `${m.id} · ${m.name}` : m.id) }));
       return { ok: true, models };
     }
+  },
+
+  // elevenlabs.io/docs: wss://api.elevenlabs.io/v1/speech-to-text/realtime,
+  // header xi-api-key; model_id scribe_v3_live | scribe_v2_realtime.
+  elevenlabs: {
+    label: 'ElevenLabs',
+    keyEnv: 'ELEVENLABS_API_KEY',
+    modelEnv: 'ELEVENLABS_STT_MODEL',
+    defaultModel: 'scribe_v3_live',
+    models: [
+      { id: 'scribe_v3_live', name: 'Scribe v3 Live · кінець репліки за змістом, кілька мов у фразі' },
+      { id: 'scribe_v2_realtime', name: 'Scribe v2 Realtime · кінець фрази за паузою' }
+    ],
+    extraEnv: [{
+      env: 'ELEVENLABS_KEYTERMS', setting: 'keyterms', default: 'on', label: 'Словник термінів',
+      options: [{ id: 'on', name: 'Увімкнено (+$0,08/год)' }, { id: 'off', name: 'Вимкнено' }]
+    }],
+    keyUrl: 'https://elevenlabs.io/app/settings/api-keys',
+    pricing: '$0,22 за годину звуку (Scribe v3 Live і v2 Realtime), словник термінів +$0,08/год. Безкоштовний план має невеликий місячний ліміт (див. elevenlabs.io/pricing/api).',
+    hint: 'Ключу потрібен дозвіл «Speech to Text». Мова визначається автоматично; v3 Live розуміє кілька мов в одній фразі.',
+    test(key, model) {
+      return require('./elevenlabs').probe(key, model);
+    }
   }
 };
 

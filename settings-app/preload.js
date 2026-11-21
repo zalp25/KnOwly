@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld('knowly', {
   listModels: (provider, key, baseUrl) => ipcRenderer.invoke('models:list', provider, key, baseUrl),
   probeModel: (provider, key, model, baseUrl) => ipcRenderer.invoke('models:probe', provider, key, model, baseUrl),
   azureTest: (key, region) => ipcRenderer.invoke('azure:test', key, region),
-  sttTest: (provider, key) => ipcRenderer.invoke('stt:test', provider, key),
+  sttTest: (provider, key, model) => ipcRenderer.invoke('stt:test', provider, key, model),
   sttModels: (provider, key) => ipcRenderer.invoke('stt:models', provider, key),
   listApps: () => ipcRenderer.invoke('apps:list'),
   listKnowledge: () => ipcRenderer.invoke('kb:list'),

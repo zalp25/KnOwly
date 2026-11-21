@@ -323,12 +323,12 @@ ipcMain.handle('state:save', (_e, payload) => {
   }
 });
 ipcMain.handle('azure:test', (_e, key, region) => testAzure(String(key || '').trim(), String(region || '').trim()));
-ipcMain.handle('stt:test', async (_e, provider, key) => {
+ipcMain.handle('stt:test', async (_e, provider, key, model) => {
   const p = sttCatalog.CATALOG[provider];
   const k = String(key || '').trim();
   if (!p) return { ok: false, message: 'Невідомий провайдер' };
   if (!k) return { ok: false, message: 'Вкажіть ключ' };
-  try { return await p.test(k); } catch (error) { return { ok: false, message: error.message }; }
+  try { return await p.test(k, String(model || '') || p.defaultModel); } catch (error) { return { ok: false, message: error.message }; }
 });
 ipcMain.handle('stt:models', async (_e, provider, key) => {
   const p = sttCatalog.CATALOG[provider];
