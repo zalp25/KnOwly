@@ -87,6 +87,7 @@ function registerIpc(ctrl) {
   handle('get-transcript-log', () => ctrl.getTranscriptLog());
   handle('toggle-transcripts', (_e, show) => windowManager.toggleTranscripts(typeof show === 'boolean' ? show : undefined));
   on('clear-transcript-log', () => ctrl.clearTranscriptLog());
+  handle('transcript-action', (_e, payload) => ctrl.transcriptAction(payload || {}));
   handle('reset-bar-position', () => {
     windowManager.resetBarPosition();
     return { success: true };

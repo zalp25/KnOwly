@@ -59,6 +59,30 @@ module.exports = {
     windowManager.broadcastToAllWindows('transcript-log', { type: 'update', ids, status, reason });
   },
 
+  /**
+   * Transcript history actions: 'insert' puts the text into the chat input,
+   * 'ask' sends it to the AI (no question filter: the user chose it).
+   * Without an id the text is the user's own question (logged as typed).
+   */
+  async transcriptAction({ action, id, text } = {}) {
+    const entry = id ? (this._transcriptLog || []).find((e) => e.id === id) : null;
+    const question = String((entry ? entry.text : text) || '').trim();
+    if (!question) return { ok: false };
+    if (action === 'insert') {
+      this.sendToChatWindow('chat-insert-text', { text: question });
+      this.showChatWindow();
+      return { ok: true };
+    }
+    if (action !== 'ask') return { ok: false };
+    if (!entry) this.logTranscript('typed', question);
+    const ids = entry ? [entry.id] : this._pendingTranscriptIds.slice(-1);
+    if (!entry) this._pendingTranscriptIds = this._pendingTranscriptIds.slice(0, -1);
+    this._dispatchIds = ids;
+    if (this.getResponseTarget() !== 'overlay') this.showChatWindow();
+    await this.processTranscriptionWithLLM(question, sessionManager.getOptimizedHistory(), { skipFilter: true });
+    return { ok: true };
+  },
+
   clearTranscriptLog() {
     this._transcriptLog = [];
     windowManager.broadcastToAllWindows('transcript-log', { type: 'reset', entries: [] });

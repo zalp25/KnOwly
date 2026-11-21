@@ -89,6 +89,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getTranscriptLog: () => ipcRenderer.invoke('get-transcript-log'),
   toggleTranscripts: (show) => ipcRenderer.invoke('toggle-transcripts', show),
   clearTranscriptLog: () => ipcRenderer.send('clear-transcript-log'),
+  transcriptAction: (payload) => ipcRenderer.invoke('transcript-action', payload),
   onOpenQuickSettings: listen('open-quick-settings'),
   onChatInsertText: listen('chat-insert-text'),
   onChatAttachImage: listen('chat-attach-image'),

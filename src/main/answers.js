@@ -290,7 +290,7 @@ module.exports = {
 
   // ── Voice ───────────────────────────────────────────────────────────────
 
-  async processTranscriptionWithLLM(text, sessionHistory) {
+  async processTranscriptionWithLLM(text, sessionHistory, { skipFilter = false } = {}) {
     // Hoisted so a fallback answer replaces the same streamed bubble instead
     // of leaving it empty next to a duplicate.
     let messageId = null;
@@ -301,7 +301,7 @@ module.exports = {
     }
 
     // Only questions and requests (KnOwly Settings → Голос і скріншоти → VOICE_ONLY_QUESTIONS)
-    if (this.voiceOnlyQuestions()) {
+    if (this.voiceOnlyQuestions() && !skipFilter) {
       const verdict = await llmService.classifyUtterance(cleanText);
       if (!verdict.answer) {
         logger.info('Voice utterance skipped', { reason: verdict.reason, textLength: cleanText.length });

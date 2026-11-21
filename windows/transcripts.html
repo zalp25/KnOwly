@@ -64,6 +64,29 @@
     .text { color: var(--text); word-wrap: break-word; }
     .row.skipped .text { color: var(--text-2); }
     .empty { padding: var(--sp-6) var(--sp-4); text-align: center; color: var(--text-3); }
+    /* Row actions: on hover */
+    .row { position: relative; }
+    .acts { position: absolute; top: 5px; right: 0; display: flex; gap: 4px; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease); }
+    /* On hover the actions take the badge's place (no extra row height) */
+    .row:hover .acts, .row:focus-within .acts { opacity: 1; pointer-events: auto; }
+    .row:hover .badge, .row:focus-within .badge { visibility: hidden; }
+    .acts button {
+      height: 22px; padding: 0 9px; display: inline-flex; align-items: center; gap: 5px;
+      border: 0; border-radius: var(--r-pill); background: var(--control); box-shadow: inset 0 0 0 0.5px var(--border);
+      color: var(--text-2); font: var(--fw-medium) var(--fs-2xs) var(--font); cursor: pointer;
+    }
+    .acts button:hover { color: var(--text); background: var(--control-hover); }
+    .acts button.ask { color: var(--accent-text); }
+    /* Own question */
+    .ask-own { flex-shrink: 0; display: flex; gap: 6px; padding: var(--sp-2) var(--sp-3) var(--sp-3); border-top: 0.5px solid var(--separator); }
+    .ask-own input {
+      flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 0; border-radius: var(--r-pill);
+      background: var(--well); box-shadow: inset 0 0 0 0.5px var(--border); color: var(--text);
+      font: var(--fw-body) var(--fs-sm) var(--font); outline: none;
+    }
+    .ask-own input:focus { box-shadow: inset 0 0 0 1px var(--accent-line), var(--focus-ring); }
+    .ask-own button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+    .ask-own button:disabled { opacity: 0.4; cursor: default; }
   </style>
 </head>
 <body>
@@ -80,6 +103,10 @@
       <button data-f="skipped">Пропущене</button>
     </div>
     <div id="list"><div class="empty">Тут з'являтиметься все, що почуло розпізнавання, і що з ним сталося.</div></div>
+    <form class="ask-own" id="askOwn">
+      <input id="askText" placeholder="Своє питання до ШІ…" autocomplete="off" spellcheck="true">
+      <button id="askSend" title="Запитати ШІ (Enter)" disabled><i class="fas fa-paper-plane"></i></button>
+    </form>
   </div>
   <script>
     (function () {
@@ -109,7 +136,7 @@
           meta.className = 'meta';
           const who = document.createElement('span');
           who.className = 'who';
-          who.textContent = e.source === 'system' ? 'Співрозмовник' : 'Ви';
+          who.textContent = e.source === 'system' ? 'Співрозмовник' : e.source === 'typed' ? 'Ви (написано)' : 'Ви';
           const at = document.createElement('span');
           at.textContent = time(e.at);
           const badge = document.createElement('span');
@@ -120,7 +147,19 @@
           const text = document.createElement('div');
           text.className = 'text';
           text.textContent = e.text;
-          row.append(meta, text);
+          const acts = document.createElement('div');
+          acts.className = 'acts';
+          const mk = (label, icon, action, cls) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            if (cls) b.className = cls;
+            b.innerHTML = `<i class="fas ${icon}"></i>`;
+            b.append(label);
+            b.addEventListener('click', () => api && api.transcriptAction({ action, id: e.id }));
+            return b;
+          };
+          acts.append(mk('У поле вводу', 'fa-i-cursor', 'insert'), mk('Запитати ШІ', 'fa-paper-plane', 'ask', 'ask'));
+          row.append(meta, text, acts);
           list.appendChild(row);
         });
         if (atBottom) list.scrollTop = list.scrollHeight;
@@ -135,6 +174,18 @@
       });
       document.getElementById('closeBtn').addEventListener('click', () => api && api.toggleTranscripts && api.toggleTranscripts(false));
       document.getElementById('clearBtn').addEventListener('click', () => api && api.clearTranscriptLog && api.clearTranscriptLog());
+      // Own question: goes to the history (as typed) and to the AI
+      const askText = document.getElementById('askText');
+      const askSend = document.getElementById('askSend');
+      askText.addEventListener('input', () => { askSend.disabled = !askText.value.trim(); });
+      document.getElementById('askOwn').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const text = askText.value.trim();
+        if (!text || !api || !api.transcriptAction) return;
+        askText.value = '';
+        askSend.disabled = true;
+        api.transcriptAction({ action: 'ask', text });
+      });
 
       if (!api) return;
       api.getTranscriptLog().then((all) => { entries = Array.isArray(all) ? all : []; render(); list.scrollTop = list.scrollHeight; }).catch(() => {});
