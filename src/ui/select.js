@@ -56,6 +56,8 @@
     function sync() {
       const opt = select.options[select.selectedIndex];
       label.textContent = opt ? opt.textContent : '';
+      // Options that must not be translated (e.g. language names) stay as they are
+      label.toggleAttribute('data-no-i18n', !!(opt && opt.hasAttribute('data-no-i18n')));
       button.disabled = select.disabled;
       wrap.classList.toggle('is-disabled', select.disabled);
       if (menu.classList.contains('is-open')) renderItems();
@@ -83,6 +85,7 @@
         item.setAttribute('role', 'option');
         item.dataset.index = String(i);
         item.textContent = opt.textContent;
+        if (opt.hasAttribute('data-no-i18n')) item.setAttribute('data-no-i18n', '');
         if (opt.disabled) item.classList.add('is-disabled');
         if (i === select.selectedIndex) { item.classList.add('is-selected'); item.setAttribute('aria-selected', 'true'); }
         if (i === active) item.classList.add('is-active');

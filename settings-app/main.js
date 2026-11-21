@@ -20,6 +20,8 @@ const { readUserSettings, writeUserSettings } = require('../src/core/user-settin
 const { PromptLoader } = require('../src/core/prompt-loader');
 const config = require('../src/core/config');
 const { normalizeAppearance } = require('../src/core/appearance');
+const I18n = require('../src/i18n');
+const { t } = I18n;
 const { backdropFor, supportsSystemBackdrop } = require('../src/core/backdrop');
 
 app.setName('KnOwly Settings');
@@ -49,7 +51,7 @@ const ENV_KEYS = [
   ...sttCatalog.envKeys()
 ];
 const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode',
-  'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin', 'idleFade', 'idleOpacity'];
+  'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin', 'idleFade', 'idleOpacity', 'uiLanguage'];
 const providers = require('../src/services/providers');
 const Shortcuts = require('../src/core/shortcuts');
 const { createStore } = require('../src/core/knowledge-store');
@@ -383,9 +385,9 @@ ipcMain.handle('kb:delete', async (_e, id) => {
 ipcMain.handle('kb:pick', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const res = await dialog.showOpenDialog(win, {
-    title: 'Імпорт конспектів',
+    title: t('Імпорт конспектів'),
     properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'Текст і Markdown', extensions: ['md', 'markdown', 'txt'] }]
+    filters: [{ name: t('Текст і Markdown'), extensions: ['md', 'markdown', 'txt'] }]
   });
   if (res.canceled) return { ok: true, results: [] };
   const files = res.filePaths.map((f) => ({ name: path.basename(f), content: fs.readFileSync(f, 'utf8') }));
@@ -625,7 +627,9 @@ function createWindow({ bounds } = {}) {
   // Never navigate away or open new windows from the settings page.
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.loadFile(path.join(__dirname, 'index.html'));
+  // ?lang=: the page starts in the saved interface language
+  I18n.setLanguage(saved.uiLanguage);
+  win.loadFile(path.join(__dirname, 'index.html'), { query: { lang: I18n.getLanguage() } });
 
   // Dev aid: KNOWLY_SETTINGS_CAPTURE=<dir> saves a screenshot of every page
   // and quits (used to review the design without clicking through).
@@ -663,6 +667,11 @@ function createWindow({ bounds } = {}) {
           const image = process.env.KNOWLY_SETTINGS_CAPTURE_SCREEN ? await screenImage(win) : await win.webContents.capturePage();
           fs.writeFileSync(path.join(captureDir, `${page}.png`), image.toPNG());
           log(`saved ${page}`);
+          // KNOWLY_CAPTURE_DUMP=1: list interface text left untranslated (src/ui/i18n-audit.js)
+          if (process.env.KNOWLY_CAPTURE_DUMP) {
+            const left = await win.webContents.executeJavaScript(require('../src/ui/i18n-audit').AUDIT_JS);
+            fs.appendFileSync(path.join(captureDir, 'untranslated.txt'), left.map((s) => `${page}\t${s}`).join('\n') + '\n');
+          }
           if (process.env.KNOWLY_SETTINGS_CAPTURE_BOTTOM) {
             await win.webContents.executeJavaScript("document.querySelector('.content').scrollTop = 1e6");
             await wait(250);

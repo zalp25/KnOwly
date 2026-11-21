@@ -146,6 +146,7 @@
     values['pref:codeTheme'] = look.codeTheme;
     values['pref:reducedMotion'] = String(look.reducedMotion);
     values['pref:idleFade'] = String(look.idleFade);
+    values['pref:uiLanguage'] = window.KnowlyI18n.normalizeLang(state.prefs.uiLanguage);
     values['pref:idleOpacity'] = String(look.idleOpacity);
     values['pref:launchAtLogin'] = state.prefs.launchAtLogin === true ? 'true' : 'false';
     return values;
@@ -911,6 +912,9 @@
     const prefs = currentLookPrefs();
     const look = Look.normalizeAppearance(prefs);
     Look.applyToRoot(look, document.documentElement, { nativeMaterial: nativeOn });
+    // Interface language previews live, like the look
+    const lang = current['pref:uiLanguage'];
+    if (lang && window.KnowlyI18nDom && window.KnowlyI18n.getLanguage() !== lang) window.KnowlyI18nDom.setLanguage(lang);
     // Dark logo on light surfaces (assets/icons/logo-mark-dark.png)
     const logo = document.documentElement.dataset.theme === 'light' ? 'logo-mark-dark.png' : 'logo-mark.png';
     $$('img[data-logo]').forEach((img) => { if (!img.src.endsWith(logo)) img.src = '../assets/icons/' + logo; });

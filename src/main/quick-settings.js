@@ -14,6 +14,8 @@ const windowManager = require('../managers/window.manager');
 const BarItems = require('../core/bar-items');
 const AnswerStyle = require('../core/answer-style');
 const { normalizeAppearance } = require('../core/appearance');
+const I18n = require('../i18n');
+const { t } = I18n;
 const { APP_ROOT, persistEnv, prefs } = require('./env');
 const logger = require('../core/logger').createServiceLogger('QUICK');
 
@@ -99,6 +101,7 @@ module.exports = {
       opacity: this.uiOpacity(),
       barLayout: BarItems.normalize(settings.barLayout),
       appearance: normalizeAppearance(settings),
+      uiLanguage: I18n.getLanguage(), // set from prefs in prepareLook / applyLook
       ghostMode: windowManager.contentProtection,
       hotkeys: this.hotkeys.list()
     };
@@ -247,12 +250,15 @@ module.exports = {
     }
     const look = normalizeAppearance(saved);
     nativeTheme.themeSource = look.theme;
+    // Interface language: native menus here, ?lang= for the pages (window.manager)
+    windowManager.uiLanguage = I18n.setLanguage(saved.uiLanguage);
   },
 
   /** KnOwly Settings changed the look on disk (preferences.js live reload). */
   applyLook() {
     const look = normalizeAppearance(prefs.get());
     nativeTheme.themeSource = look.theme;
+    windowManager.uiLanguage = I18n.setLanguage(prefs.get().uiLanguage);
     this.applyLoginItem();
   },
 
@@ -314,20 +320,20 @@ module.exports = {
     const layout = BarItems.normalize(prefs.get().barLayout);
     const template = [];
     if (item && !item.locked) {
-      template.push({ label: `Сховати «${item.title}»`, click: () => this.updateBarLayout({ hide: item.id }) });
+      template.push({ label: t('Сховати «{0}»', t(item.title)), click: () => this.updateBarLayout({ hide: item.id }) });
     } else if (item && item.locked) {
-      template.push({ label: `«${item.title}» завжди видима`, enabled: false });
+      template.push({ label: t('«{0}» завжди видима', t(item.title)), enabled: false });
     }
     if (layout.hidden.length) {
       template.push({
-        label: 'Повернути кнопку',
-        submenu: layout.hidden.map((id) => ({ label: BarItems.byId(id).title, click: () => this.updateBarLayout({ show: id }) }))
+        label: t('Повернути кнопку'),
+        submenu: layout.hidden.map((id) => ({ label: t(BarItems.byId(id).title), click: () => this.updateBarLayout({ show: id }) }))
       });
-      template.push({ label: 'Показати всі кнопки', click: () => this.updateBarLayout({ showAll: true }) });
+      template.push({ label: t('Показати всі кнопки'), click: () => this.updateBarLayout({ showAll: true }) });
     }
     template.push({ type: 'separator' });
-    template.push({ label: 'Налаштувати панель…', click: () => this.openSettingsApp('bar') });
-    template.push({ label: 'Скинути панель', click: () => this.updateBarLayout({ reset: true }) });
+    template.push({ label: t('Налаштувати панель…'), click: () => this.openSettingsApp('bar') });
+    template.push({ label: t('Скинути панель'), click: () => this.updateBarLayout({ reset: true }) });
     Menu.buildFromTemplate(template).popup({ window: BrowserWindow.fromWebContents(sender) || undefined });
     return true;
   },

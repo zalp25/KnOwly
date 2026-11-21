@@ -145,6 +145,15 @@ async function runCapture({ windowManager, logger, dir, ctrl }) {
       if (tw) await shot(tw, 'transcripts');
     }
 
+    // KNOWLY_CAPTURE_DUMP=1: list interface text left untranslated (src/ui/i18n-audit.js)
+    if (process.env.KNOWLY_CAPTURE_DUMP) {
+      const { AUDIT_JS } = require('../ui/i18n-audit');
+      for (const [name, win] of [['bar', main], ['chat', chat], ['answer', answer], ['transcripts', windowManager.getWindow('transcripts')]]) {
+        if (!win || win.isDestroyed()) continue;
+        const left = await win.webContents.executeJavaScript(AUDIT_JS);
+        fs.appendFileSync(path.join(dir, 'untranslated.txt'), left.map((s) => `${name}\t${s}`).join('\n') + '\n');
+      }
+    }
   } catch (error) {
     log(`failed: ${error.message}`);
     if (logger) logger.error('Capture failed', { error: error.message });

@@ -251,7 +251,9 @@ class WindowManager {
     // cursor and swallow clicks); this remembers whether to turn it back on.
     window._knowlyResizable = !!options.resizable;
 
-    await trace.spanAsync(`window ${type}: loadFile (did-finish-load)`, () => window.loadFile(path.join(app.getAppPath(), windowConfig.file)));
+    // ?lang=: the page starts in the interface language (no flash of Ukrainian)
+    const query = { lang: this.uiLanguage || 'uk' };
+    await trace.spanAsync(`window ${type}: loadFile (did-finish-load)`, () => window.loadFile(path.join(app.getAppPath(), windowConfig.file), { query }));
 
     this.positionWindow(window, type);
     this.applyStealthMeasures(window);

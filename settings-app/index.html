@@ -420,6 +420,18 @@
         <p class="lead">Тема, матеріал вікон, акцент і розміри. Тут зміни видно одразу, KnOwly підхопить їх після збереження.</p>
 
         <div class="card">
+          <h2 class="card-title">Мова інтерфейсу</h2>
+          <div class="row-line">
+            <div><b>Мова інтерфейсу</b><p>Мова написів у KnOwly і KnOwly Settings. Відповіді ШІ лишаються українською.</p></div>
+            <select data-pref="uiLanguage" class="inline-select">
+              <option value="uk" data-no-i18n>Українська</option>
+              <option value="en" data-no-i18n>English</option>
+              <option value="ru" data-no-i18n>Русский</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
           <h2 class="card-title">Тема</h2>
           <div class="segmented theme-picker" data-pref="theme">
             <button data-value="light"><span class="theme-pv light"></span>Світла</button>
@@ -607,6 +619,11 @@
 
   <script src="../src/core/shortcuts.js"></script>
   <script src="../src/core/bar-items.js"></script>
+  <script src="../src/core/i18n.js"></script>
+  <script src="../src/i18n/dict-1.js"></script>
+  <script src="../src/i18n/dict-2.js"></script>
+  <script src="../src/i18n/dict-3.js"></script>
+  <script src="../src/ui/i18n-dom.js"></script>
   <script src="../src/core/appearance.js"></script>
   <script src="../src/ui/select.js"></script>
   <script src="../src/core/whisper-models.js"></script>

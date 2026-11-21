@@ -58,6 +58,15 @@
   document.documentElement.addEventListener('mouseleave', () => { hovered = false; scheduleIdle(); });
   window.addEventListener('focus', () => { hovered = true; scheduleIdle(); });
 
+  // Interface language (KnOwly Settings → Вигляд → Мова інтерфейсу; src/ui/i18n-dom.js)
+  function applyLanguage(lang) {
+    if (!lang || !window.KnowlyI18nDom || !window.KnowlyI18n) return;
+    if (window.KnowlyI18n.getLanguage() === lang) return;
+    window.KnowlyI18nDom.setLanguage(lang);
+    // Labels changed width: the bar re-measures itself
+    window.dispatchEvent(new Event('knowly-look-changed'));
+  }
+
   let toastEl = null;
   let toastTimer = null;
   function toast(text, ms = 2200) {
@@ -79,10 +88,10 @@
   if (!api) return;
 
   if (api.getQuickState) {
-    api.getQuickState().then((s) => { if (s) { applyOpacity(s.opacity); applyAppearance(s.appearance); } }).catch(() => {});
+    api.getQuickState().then((s) => { if (s) { applyOpacity(s.opacity); applyAppearance(s.appearance); applyLanguage(s.uiLanguage); } }).catch(() => {});
   }
   if (api.onAppearanceChanged) api.onAppearanceChanged((_e, data) => applyOpacity(data && data.opacity));
-  if (api.onQuickStateChanged) api.onQuickStateChanged((_e, s) => { if (s) { applyOpacity(s.opacity); applyAppearance(s.appearance); } });
+  if (api.onQuickStateChanged) api.onQuickStateChanged((_e, s) => { if (s) { applyOpacity(s.opacity); applyAppearance(s.appearance); applyLanguage(s.uiLanguage); } });
   // The overlay bar shows toasts inline (quick-settings.js); other windows float them.
   if (api.onToast && !document.getElementById('barToast')) api.onToast((_e, data) => toast(data && data.text));
 })();
