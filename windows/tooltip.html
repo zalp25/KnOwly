@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+  <title>KnOwly tooltip</title>
+  <!-- Tooltips of KnOwly's windows (src/managers/window.manager.js → showTooltip).
+       A protected window of its own: native tooltips leaked into screen shares. -->
+  <style>
+    html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+    #tip {
+      /* Sized by its text, not by the window: the window starts tiny and is
+         resized to this box afterwards, so a width taken from the viewport
+         wrapped every word onto its own line. */
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: max-content;
+      box-sizing: border-box;
+      max-width: 360px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: rgba(24, 24, 30, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.92);
+      font: 12px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <div id="tip"></div>
+  <script>
+    window.renderTip = (text) => {
+      const tip = document.getElementById('tip');
+      tip.textContent = text;
+      const r = tip.getBoundingClientRect();
+      return { width: r.width, height: r.height };
+    };
+  </script>
+</body>
+</html>

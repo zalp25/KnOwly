@@ -131,6 +131,7 @@
     const look = window.KnowlyAppearance.normalizeAppearance(state.prefs);
     values['pref:accent'] = look.accent;
     values['pref:textScale'] = String(look.textScale);
+    values['pref:ghostMode'] = state.prefs.ghostMode === false ? 'false' : 'true'; // on by default
     return values;
   }
 
@@ -316,7 +317,8 @@
       if (key.startsWith('pref:')) {
         const name = key.slice(5);
         prefs[name] = ['favoriteModels', 'shortcuts', 'barLayout'].includes(name) ? JSON.parse(value)
-          : name === 'textScale' ? Number(value) : value;
+          : name === 'textScale' ? Number(value)
+          : name === 'ghostMode' ? value === 'true' : value;
       } else {
         env[key] = typeof value === 'string' ? value.trim() : value;
         if (key === 'SYSTEM_AUDIO_MODE') env.CAPTURE_SYSTEM_AUDIO = value === 'mic' ? 'false' : 'true';

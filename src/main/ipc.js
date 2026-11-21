@@ -88,6 +88,14 @@ function registerIpc(ctrl) {
     return { success: true };
   });
   handle('get-window-stats', () => windowManager.getWindowStats());
+  // Tooltips drawn in a capture-protected window (src/ui/glass.js)
+  on('tooltip-show', (event, data) => {
+    const r = data && data.rect;
+    if (!r || typeof data.text !== 'string') return;
+    const rect = { left: Number(r.left) || 0, top: Number(r.top) || 0, width: Number(r.width) || 0, height: Number(r.height) || 0 };
+    windowManager.showTooltip(event.sender, data.text, rect).catch(() => {});
+  });
+  on('tooltip-hide', () => windowManager.hideTooltip());
   handle('close-window', (event) => {
     windowManager.windows.forEach((win) => {
       if (!win.isDestroyed() && win.webContents === event.sender) win.hide();

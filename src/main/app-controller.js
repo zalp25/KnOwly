@@ -81,6 +81,9 @@ class AppController {
       }
       this.isFirstRun = status.needsOnboarding;
 
+      // Ghost mode (KnOwly Settings → Вигляд): decided before the windows
+      // exist, so they never flash into a screen share.
+      windowManager.contentProtection = this.savedGhostMode();
       // Creates and shows the bar; the other windows follow in the background.
       await trace.spanAsync('initializeWindows (bar)', () => windowManager.initializeWindows({ showMainWindow: !this.isFirstRun }));
       // Hotkeys work right away: window actions wait for their window.
@@ -95,7 +98,6 @@ class AppController {
       this.startDeferredServices();
 
       // Requests (screenshots, AI, voice) need the chat and answer windows.
-
       this.starting = false;
       this.isReady = true;
 

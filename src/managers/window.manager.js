@@ -93,6 +93,8 @@ class WindowManager {
     this.currentDisplay = null;
     this.screenWatcher = null;
     this.hiddenWindowTypes = null;
+    this.contentProtection = true; // ghost mode: hidden from screen capture
+    this.tooltipWindow = null;
     this.bindWindows = true; // bar + answer window move as one column
     this.windowGap = 10;
     this.windowConfigs = WINDOW_CONFIGS;
@@ -227,7 +229,6 @@ class WindowManager {
       }
     }
 
-
     if (process.platform === 'win32') {
       // Electron's default 'floating' level on Windows keeps the window
       // behind the taskbar and re-inserts it there on every call, so after
@@ -291,7 +292,7 @@ class WindowManager {
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     window.setSkipTaskbar(true);
     try {
-      window.setContentProtection(true);
+      window.setContentProtection(this.contentProtection);
       if (process.platform === 'linux' && !this._warnedNoContentProtection) {
         this._warnedNoContentProtection = true;
         logger.warn('Screen-capture protection is unavailable on Linux (Electron limitation): the overlay is visible in screen shares.');
@@ -316,10 +317,106 @@ class WindowManager {
     }, ON_TOP_INTERVAL_MS);
   }
 
+  /** Ghost mode on / off: KnOwly hidden from (or shown in) screenshots and screen shares. */
+  setContentProtection(on) {
+    this.contentProtection = !!on;
+    const all = [...this.windows.values(), this.tooltipWindow];
+    all.forEach((win) => {
+      if (!win || win.isDestroyed()) return;
+      try { win.setContentProtection(this.contentProtection); } catch (_) { /* unsupported platform */ }
+    });
+    logger.info('Content protection changed', { on: this.contentProtection });
+  }
+
+  // ── Tooltips ────────────────────────────────────────────────────────────
+  // Native `title` tooltips are separate OS windows without content
+  // protection: they showed up in screen shares even in ghost mode. The
+  // pages hand their tooltips over (src/ui/glass.js) and this window, which
+  // is protected like the rest, draws them. It is a window of its own because
+  // the bar is only 35px tall.
+
+  async ensureTooltipWindow() {
+    if (this.tooltipWindow && !this.tooltipWindow.isDestroyed()) return this.tooltipWindow;
+    if (this._tooltipLoading) return this._tooltipLoading;
+    this._tooltipLoading = (async () => {
+      const win = new BrowserWindow({
+        width: 10, height: 10, show: false, frame: false, transparent: true,
+        backgroundColor: '#00000000', resizable: false, movable: false, focusable: false,
+        skipTaskbar: true, alwaysOnTop: true, hasShadow: false, thickFrame: false,
+        minimizable: false, maximizable: false, fullscreenable: false,
+        ...(IS_MAC && { type: 'panel' }),
+        webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false }
+      });
+      win.setIgnoreMouseEvents(true);
+      try { win.setContentProtection(this.contentProtection); } catch (_) { /* unsupported platform */ }
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      await win.loadFile(path.join(app.getAppPath(), 'windows/tooltip.html'));
+      this.tooltipWindow = win;
+      win.on('closed', () => { this.tooltipWindow = null; });
+      return win;
+    })();
+    try {
+      return await this._tooltipLoading;
+    } finally {
+      this._tooltipLoading = null;
+    }
+  }
+
+  /**
+   * Show `text` next to an element of the window that owns `sender`.
+   * rect: the element's bounding box in CSS pixels of that page.
+   */
+  async showTooltip(sender, text, rect) {
+    const token = (this._tooltipToken = (this._tooltipToken || 0) + 1);
+    const owner = BrowserWindow.fromWebContents(sender);
+    if (!owner || owner.isDestroyed() || !owner.isVisible() || !text) return this.hideTooltip();
+    const tip = await this.ensureTooltipWindow();
+    if (token !== this._tooltipToken || tip.isDestroyed() || owner.isDestroyed()) return;
+
+    let size;
+    try {
+      size = await tip.webContents.executeJavaScript(`window.renderTip(${JSON.stringify(String(text).slice(0, 2000))})`);
+    } catch (_) {
+      return;
+    }
+    if (token !== this._tooltipToken || tip.isDestroyed() || owner.isDestroyed()) return;
+
+    const zoom = sender.getZoomFactor ? sender.getZoomFactor() : 1;
+    const content = owner.getContentBounds();
+    const anchor = {
+      x: content.x + rect.left * zoom,
+      y: content.y + rect.top * zoom,
+      width: rect.width * zoom,
+      height: rect.height * zoom
+    };
+    const area = screen.getDisplayMatching({
+      x: Math.round(anchor.x), y: Math.round(anchor.y), width: Math.max(1, Math.round(anchor.width)), height: Math.max(1, Math.round(anchor.height))
+    }).workArea;
+    const width = Math.ceil(size.width);
+    const height = Math.ceil(size.height);
+    const GAP = 6;
+    let x = anchor.x + anchor.width / 2 - width / 2;
+    let y = anchor.y + anchor.height + GAP;
+    if (y + height > area.y + area.height) y = anchor.y - height - GAP; // no room below: above
+    x = Math.max(area.x + 4, Math.min(area.x + area.width - width - 4, x));
+    y = Math.max(area.y, y);
+
+    tip.setBounds({ x: Math.round(x), y: Math.round(y), width, height });
+    pinOnTop(tip);
+    tip.showInactive();
+  }
+
+  hideTooltip() {
+    this._tooltipToken = (this._tooltipToken || 0) + 1;
+    const tip = this.tooltipWindow;
+    if (tip && !tip.isDestroyed() && tip.isVisible()) tip.hide();
+  }
+
   setupWindowEventHandlers(window, type) {
     window.on('closed', () => {
       if (this.windows.get(type) === window) this.windows.delete(type);
     });
+    window.on('hide', () => this.hideTooltip());
     window.on('focus', () => { this.activeWindow = type; });
     window.on('minimize', (event) => event.preventDefault());
   }
@@ -401,6 +498,7 @@ class WindowManager {
 
   hideAllWindows() {
     // Hide everything (the answer window too) and remember what was open.
+    this.hideTooltip();
     const visible = [];
     this.windows.forEach((window, type) => {
       if (!window.isDestroyed() && window.isVisible()) {
@@ -502,7 +600,12 @@ class WindowManager {
       // A resizable frameless window keeps its resize border even when it
       // ignores mouse events: the edges would swallow clicks.
       window.setResizable(false);
-      window.setIgnoreMouseEvents(true, { forward: true });
+      // No forwarding: forwarded mouse moves make the page react to hover,
+      // so the cursor turned into a hand / text cursor over buttons and
+      // fields, and native `title` tooltips popped up. Those tooltips are
+      // separate OS windows without content protection, so they showed up
+      // in screen shares. Without forwarding the window is fully inert.
+      window.setIgnoreMouseEvents(true);
     }
   }
 
@@ -712,6 +815,8 @@ class WindowManager {
       if (!window.isDestroyed()) window.destroy();
     });
     this.windows.clear();
+    if (this.tooltipWindow && !this.tooltipWindow.isDestroyed()) this.tooltipWindow.destroy();
+    this.tooltipWindow = null;
     if (this.screenWatcher) {
       clearInterval(this.screenWatcher);
       this.screenWatcher = null;

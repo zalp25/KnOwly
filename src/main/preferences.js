@@ -269,6 +269,9 @@ module.exports = {
       this.setupGlobalShortcuts();
     }
     this.applyTextScale();
+    // Ghost mode switched in KnOwly Settings → Вигляд.
+    const ghost = saved.ghostMode !== false;
+    if (ghost !== windowManager.contentProtection) this.setGhostMode(ghost, { persist: false });
     this.broadcastQuickState(); // starred models, bar layout, accent, shortcuts
     const patch = {};
     if (saved.codingLanguage && saved.codingLanguage !== this.codingLanguage) patch.codingLanguage = saved.codingLanguage;

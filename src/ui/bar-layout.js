@@ -62,9 +62,21 @@
     });
   }
 
+  // "!" next to the status dot while ghost mode is off (KnOwly shows in screen shares)
+  const ghostBadge = document.getElementById('ghostOffBadge');
+  if (ghostBadge) ghostBadge.addEventListener('click', () => { if (interactive()) api.barAction('ghostOn'); });
+  function renderGhost(on) {
+    if (!ghostBadge || typeof on !== 'boolean' || ghostBadge.hidden === on) return;
+    ghostBadge.hidden = on;
+    if (window.mainWindowUI && window.mainWindowUI.resizeWindowToContent) {
+      setTimeout(() => window.mainWindowUI.resizeWindowToContent(), 30);
+    }
+  }
+
   function render(state) {
     if (!state) return;
     apply(state.barLayout);
+    renderGhost(state.ghostMode);
     applyHotkeys(state.hotkeys);
     if (styleSelect && state.answerStyle && document.activeElement !== styleSelect) {
       styleSelect.value = state.answerStyle;
