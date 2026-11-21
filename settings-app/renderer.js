@@ -23,6 +23,9 @@
 
   // ── Helpers ─────────────────────────────────────────────────────────
 
+  /** Provider logo (src/core/provider-icons.js); falls back to nothing for unknown ids. */
+  const providerIcon = (id, className) => (window.KnowlyProviderIcons && window.KnowlyProviderIcons.element(id, '../assets/providers/', className)) || null;
+
   function el(tag, props = {}, children = []) {
     const node = document.createElement(tag);
     Object.entries(props).forEach(([key, value]) => {
@@ -229,6 +232,9 @@
     // OpenAI-compatible: the key field edits the key of the selected service
     const name = presetName(current.OPENAI_BASE_URL);
     $('#openaiPreset').value = name || '__custom';
+    const cardIcon = document.querySelector('#page-connections .card-icon [data-provider-icon="openai"], #page-connections .card-icon [data-provider-icon="openrouter"], #page-connections .card-icon [data-provider-icon="deepseek"], #page-connections .card-icon [data-provider-icon="groq"], #page-connections .card-icon [data-provider-icon="ollama"], #page-connections .card-icon [data-provider-icon="lmstudio"]');
+    const nextIcon = providerIcon(name || 'openai');
+    if (cardIcon && nextIcon && cardIcon.dataset.providerIcon !== nextIcon.dataset.providerIcon) cardIcon.replaceWith(nextIcon);
     const keyEnv = openaiKeyEnv();
     $('#openaiKeyRow').style.display = keyEnv ? '' : 'none';
     $('#key-openai').value = keyEnv ? current[keyEnv] || '' : '';
@@ -258,7 +264,7 @@
     const host = $('#cloudSttFields');
     Object.values(data.sttCatalog || {}).forEach((p) => {
       $('#speechProviders').appendChild(el('button', { 'data-value': p.id }, [
-        icon('fa-solid fa-tower-broadcast'), p.label, el('small', { text: 'хмара, потоково' })
+        providerIcon(p.id, 'seg-logo'), p.label, el('small', { text: 'хмара, потоково' })
       ]));
       const keyId = `stt-key-${p.id}`;
       const extra = (p.extraEnv || []).map((e) => el('label', { class: 'field' }, [
@@ -271,7 +277,7 @@
       const connections = $('#page-connections');
       connections.appendChild(el('div', { class: 'card', id: `conn-stt-${p.id}` }, [
         el('div', { class: 'card-head' }, [
-          el('div', { class: 'card-icon stt' }, [icon('fa-solid fa-tower-broadcast')]),
+          el('div', { class: 'card-icon' }, [providerIcon(p.id)]),
           el('div', {}, [el('h2', { text: p.label }), el('p', { text: 'Потокове розпізнавання мовлення в хмарі.' })]),
           el('span', { class: 'status', 'data-stt-status': p.id })
         ]),
@@ -1067,7 +1073,7 @@
 
     // OpenAI-compatible service picker + per-service key
     const presetSelect = $('#openaiPreset');
-    Object.keys(presets()).forEach((name) => presetSelect.appendChild(el('option', { value: name, text: name })));
+    Object.keys(presets()).forEach((name) => presetSelect.appendChild(el('option', { value: name, text: name, 'data-icon': name })));
     presetSelect.appendChild(el('option', { value: '__custom', text: 'Інший сервер (вкажіть адресу)' }));
     presetSelect.addEventListener('change', () => {
       const name = presetSelect.value;
@@ -1334,6 +1340,8 @@
     for (const [key, r] of list) {
       const { model, provider } = name(key);
       const row = usageEl('div', 'model-row');
+      const logo = providerIcon(key.split('|')[1], 'usage-logo');
+      if (logo) row.append(logo);
       const text = usageEl('div', 'model-text');
       text.append(usageEl('div', 'model-id', model), usageEl('div', 'model-name', provider));
       const meta = usageEl('div', 'model-meta');
@@ -1409,6 +1417,7 @@
   }
 
   async function init() {
+    if (window.KnowlyProviderIcons) window.KnowlyProviderIcons.hydrate(document, '../assets/providers/');
     data = await window.knowly.load();
     data.envKeys = Object.keys(data.env);
     original = effective(data);

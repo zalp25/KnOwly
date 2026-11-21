@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="../assets/vendor/fontawesome/all.min.css">
   <link rel="stylesheet" href="../src/styles/tokens.css">
   <link rel="stylesheet" href="../src/styles/select.css">
+  <link rel="stylesheet" href="../src/styles/provider-icons.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -47,7 +48,7 @@
 
         <div class="card">
           <div class="card-head">
-            <div class="card-icon gemini"><img src="../assets/providers/gemini.svg" alt="Gemini"></div>
+            <div class="card-icon"><span data-provider-icon="gemini"></span></div>
             <div><h2>Google Gemini</h2><p>Безкоштовний ключ, швидкі моделі Flash.</p></div>
             <span class="status" id="status-gemini"></span>
           </div>
@@ -61,7 +62,7 @@
 
         <div class="card">
           <div class="card-head">
-            <div class="card-icon claude"><img src="../assets/providers/claude.svg" alt="Claude"></div>
+            <div class="card-icon"><span data-provider-icon="anthropic"></span></div>
             <div><h2>Anthropic Claude</h2><p>Haiku — швидкий і дешевий, Sonnet і Opus — розумніші.</p></div>
             <span class="status" id="status-anthropic"></span>
           </div>
@@ -75,7 +76,7 @@
 
         <div class="card">
           <div class="card-head">
-            <div class="card-icon openai"><img src="../assets/providers/openai.svg" alt="OpenAI"></div>
+            <div class="card-icon"><span data-provider-icon="openai" id="openaiCardIcon"></span></div>
             <div><h2>OpenAI-сумісні сервіси</h2><p>OpenAI, OpenRouter, DeepSeek, Groq або локальні Ollama / LM Studio.</p></div>
             <span class="status" id="status-openai"></span>
           </div>
@@ -93,7 +94,7 @@
 
         <div class="card">
           <div class="card-head">
-            <div class="card-icon azure"><i class="fa-solid fa-wave-square"></i></div>
+            <div class="card-icon"><span data-provider-icon="azure"></span></div>
             <div><h2>Azure Speech</h2><p>Хмарне розпізнавання мови. Потрібне, лише якщо обрано Azure.</p></div>
             <span class="status" id="status-azure"></span>
           </div>
@@ -124,18 +125,18 @@
         <div class="card">
           <h2 class="card-title">Активний провайдер</h2>
           <div class="segmented three" data-env="LLM_PROVIDER">
-            <button data-value="gemini"><img class="seg-logo" src="../assets/providers/gemini.svg" alt="">Gemini<small id="sub-gemini"></small></button>
-            <button data-value="anthropic"><img class="seg-logo" src="../assets/providers/claude.svg" alt="">Claude<small id="sub-anthropic"></small></button>
-            <button data-value="openai"><img class="seg-logo" src="../assets/providers/openai.svg" alt="">OpenAI-сумісний<small id="sub-openai"></small></button>
+            <button data-value="gemini"><span class="seg-logo" data-provider-icon="gemini"></span>Gemini<small id="sub-gemini"></small></button>
+            <button data-value="anthropic"><span class="seg-logo" data-provider-icon="anthropic"></span>Claude<small id="sub-anthropic"></small></button>
+            <button data-value="openai"><span class="seg-logo" data-provider-icon="openai"></span>OpenAI-сумісний<small id="sub-openai"></small></button>
           </div>
         </div>
 
         <div class="card">
           <div class="card-head">
             <div class="tabs" id="catalogTabs">
-              <button data-provider="gemini" class="active"><img class="tab-logo" src="../assets/providers/gemini.svg" alt="">Gemini</button>
-              <button data-provider="anthropic"><img class="tab-logo" src="../assets/providers/claude.svg" alt="">Claude</button>
-              <button data-provider="openai"><img class="tab-logo" src="../assets/providers/openai.svg" alt="">OpenAI-сумісні</button>
+              <button data-provider="gemini" class="active"><span class="tab-logo" data-provider-icon="gemini"></span>Gemini</button>
+              <button data-provider="anthropic"><span class="tab-logo" data-provider-icon="anthropic"></span>Claude</button>
+              <button data-provider="openai"><span class="tab-logo" data-provider-icon="openai"></span>OpenAI-сумісні</button>
             </div>
             <div class="head-actions">
               <button class="btn ghost small" id="modelsRefresh"><i class="fa-solid fa-rotate"></i>Оновити</button>
@@ -272,8 +273,8 @@
         <div class="card">
           <h2 class="card-title">Розпізнавання</h2>
           <div class="segmented wrap" data-env="SPEECH_PROVIDER" id="speechProviders">
-            <button data-value="whisper"><i class="fa-solid fa-laptop"></i>Whisper<small>локально, безкоштовно</small></button>
-            <button data-value="azure"><i class="fa-solid fa-cloud"></i>Azure<small>хмара, ключ на «Підключення»</small></button>
+            <button data-value="whisper"><span class="seg-logo" data-provider-icon="whisper"></span>Whisper<small>локально, безкоштовно</small></button>
+            <button data-value="azure"><span class="seg-logo" data-provider-icon="azure"></span>Azure<small>хмара, ключ на «Підключення»</small></button>
           </div>
           <div id="cloudSttFields"></div>
           <div id="streamFields" class="grid-2" style="margin-top:16px">
@@ -675,6 +676,7 @@
   <script src="../src/i18n/dict-3.js"></script>
   <script src="../src/ui/i18n-dom.js"></script>
   <script src="../src/core/appearance.js"></script>
+  <script src="../src/core/provider-icons.js"></script>
   <script src="../src/ui/select.js"></script>
   <script src="../src/core/whisper-models.js"></script>
   <script src="renderer.js"></script>

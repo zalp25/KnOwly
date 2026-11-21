@@ -173,5 +173,3 @@ pre:hover > .copy-btn, .copy-btn:focus-visible, .copy-btn.copied { opacity: 1; }
 .katex-display { margin: 0.6em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .markdown-content sup, .markdown-content sub, .message-text sup, .message-text sub { font-size: 0.72em; line-height: 0; }
 
-/* The OpenAI mark is drawn light grey (assets/providers/openai.svg) */
-html[data-theme="light"] img[src$="openai.svg"] { filter: invert(0.85); }

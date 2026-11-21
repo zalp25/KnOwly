@@ -1,0 +1,19 @@
+/* Provider logos (src/core/provider-icons.js). Size follows the font size
+   unless a context sets width/height. Single-colour marks take the text colour. */
+.prov-icon {
+  display: inline-block;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  object-fit: contain;
+  vertical-align: -0.2em;
+}
+.prov-icon.mono {
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+/* Icons inside the styled dropdowns (src/ui/select.js) */
+.kselect-item .prov-icon,
+.kselect-label .prov-icon { margin-right: 7px; }

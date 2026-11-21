@@ -56,6 +56,7 @@
     function sync() {
       const opt = select.options[select.selectedIndex];
       label.textContent = opt ? opt.textContent : '';
+      addIcon(label, opt);
       // Options that must not be translated (e.g. language names) stay as they are
       label.toggleAttribute('data-no-i18n', !!(opt && opt.hasAttribute('data-no-i18n')));
       button.disabled = select.disabled;
@@ -85,6 +86,14 @@
       else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight + 4;
     }
 
+    /** Provider logo before the text: <option data-icon="<provider id>"> (src/core/provider-icons.js). */
+    function addIcon(target, opt) {
+      const icons = root.KnowlyProviderIcons;
+      if (!opt || !opt.dataset.icon || !icons) return;
+      const node = icons.element(opt.dataset.icon);
+      if (node) target.prepend(node);
+    }
+
     function renderItems() {
       menu.textContent = '';
       Array.from(select.options).forEach((opt, i) => {
@@ -94,6 +103,7 @@
         item.setAttribute('role', 'option');
         item.dataset.index = String(i);
         item.textContent = opt.textContent;
+        addIcon(item, opt);
         if (opt.hasAttribute('data-no-i18n')) item.setAttribute('data-no-i18n', '');
         if (opt.disabled) item.classList.add('is-disabled');
         if (i === select.selectedIndex) { item.classList.add('is-selected'); item.setAttribute('aria-selected', 'true'); }

@@ -8,6 +8,7 @@
     <link href="../src/styles/common.css" rel="stylesheet" />
     <link href="../src/styles/glass.css" rel="stylesheet" />
     <link href="../src/styles/select.css" rel="stylesheet" />
+    <link href="../src/styles/provider-icons.css" rel="stylesheet" />
     <style>
       /* Overlay bar. The window is sized to .command-tab (main-window.js),
          so nothing may paint outside it: depth comes from inner hairlines. */
@@ -138,7 +139,9 @@
       .ghost-off:hover { filter: brightness(1.15); }
 
       [data-bar].bar-hidden { display: none !important; }
-      .chip-logo { width: 13px; height: 13px; flex: none; }
+      .chip-logo { display: inline-flex; flex: none; }
+      .chip-logo[hidden] { display: none; }
+      .chip-logo .prov-icon { width: 13px; height: 13px; }
 
       /* Inline toast on the bar (quick-settings.js knowlyBarToast) */
       /* Hangs under the bar (absolute), so a message never changes the bar's
@@ -287,10 +290,10 @@
         </select>
       </div>
       <div class="status-chip" id="aiChip" data-bar="aiChip" title="Стан ШІ — клік: швидкі налаштування">
-        <img class="chip-logo" id="aiChipLogo" alt="" hidden><span class="dot" id="aiChipDot"></span><span id="aiChipText">ШІ</span>
+        <span class="chip-logo" id="aiChipLogo" hidden></span><span class="dot" id="aiChipDot"></span><span id="aiChipText">ШІ</span>
       </div>
       <div class="status-chip" id="speechChip" data-bar="speechChip" title="Розпізнавання мови — клік: налаштування слухання">
-        <span class="dot" id="speechChipDot"></span><span id="speechChipText">Мова</span>
+        <span class="chip-logo" id="speechChipLogo" hidden></span><span class="dot" id="speechChipDot"></span><span id="speechChipText">Мова</span>
       </div>
       <div class="command-item" id="chatButton" data-bar="chat" title="Чат">
         <i class="fas fa-comments"></i>
@@ -410,6 +413,7 @@
     </div>
   </div>
 
+    <script src="../src/core/provider-icons.js"></script>
     <script src="../src/ui/select.js"></script>
     <script>
       // Styled dropdowns: pickers on the bar are text + chevron, quick settings use fields.

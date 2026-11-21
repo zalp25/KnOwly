@@ -5,7 +5,19 @@
   const $ = (id) => document.getElementById(id);
 
   // Shortcut list (ℹ) comes from the main process: the user's combinations + status.
-  const LOGOS = { gemini: '../assets/providers/gemini.svg', anthropic: '../assets/providers/claude.svg', openai: '../assets/providers/openai.svg' };
+  // Provider logos (src/core/provider-icons.js) in the chips
+  function setChipLogo(id, iconId) {
+    const holder = $(id);
+    const icons = window.KnowlyProviderIcons;
+    if (!holder || !icons) return;
+    const key = icons.resolve(iconId) || '';
+    if (holder.dataset.icon === key) return;
+    holder.dataset.icon = key;
+    holder.textContent = '';
+    const node = key ? icons.element(key, '../assets/providers/') : null;
+    if (node) holder.appendChild(node);
+    holder.hidden = !node;
+  }
 
   const pop = $('quickPopover');
   const keysPop = $('shortcutsPopover');
@@ -75,12 +87,10 @@
     // Chips on the bar
     setDot($('aiChipDot'), s.aiStatus.state);
     $('aiChipText').textContent = shortModel(s.model) || 'ШІ';
-    const logo = $('aiChipLogo');
-    if (logo) {
-      if (LOGOS[s.provider]) { logo.src = LOGOS[s.provider]; logo.hidden = false; } else logo.hidden = true;
-    }
+    setChipLogo('aiChipLogo', s.provider === 'openai' ? (s.openaiPreset || 'openai') : s.provider);
     $('aiChip').title = `${s.providers[s.provider]} · ${s.model}\nСтан: ${s.aiStatus.text}${s.aiStatus.detail ? ' — ' + s.aiStatus.detail : ''}\nКлік — швидкі налаштування`;
     const sp = s.speech;
+    setChipLogo('speechChipLogo', sp.provider);
     const speechState = sp.recording ? 'rec' : sp.available ? 'ok' : 'error';
     const speechText = sp.recording ? 'Слухаю' : sp.available ? 'Готово' : 'Недоступно';
     setDot($('speechChipDot'), speechState);
@@ -94,13 +104,13 @@
     // AI tab
     const prov = $('qsProvider');
     if (prov.options.length !== Object.keys(s.providers).length) {
-      prov.innerHTML = Object.entries(s.providers).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+      prov.innerHTML = Object.entries(s.providers).map(([k, v]) => `<option value="${k}" data-icon="${k}">${v}</option>`).join('');
     }
     prov.value = s.provider;
     $('qsPresetRow').style.display = s.provider === 'openai' ? '' : 'none';
     const preset = $('qsPreset');
     if (preset.options.length !== s.openaiPresets.length + 1) {
-      preset.innerHTML = s.openaiPresets.map((n) => `<option>${n}</option>`).join('') + '<option value="__custom">Інший сервер (OPENAI_BASE_URL)</option>';
+      preset.innerHTML = s.openaiPresets.map((n) => `<option data-icon="${esc(n)}">${n}</option>`).join('') + '<option value="__custom">Інший сервер (OPENAI_BASE_URL)</option>';
     }
     preset.value = s.openaiPreset || '__custom';
     $('qsModel').innerHTML = s.models.map((m) => `<option value="${esc(m)}">${esc(m)}${m === s.model ? '' : ''}</option>`).join('');
@@ -127,6 +137,7 @@
       sp.providers.forEach((p) => {
         const option = document.createElement('option');
         option.value = p.id;
+        option.dataset.icon = p.id;
         option.textContent = p.ready ? p.label : `${p.label} · немає ключа`;
         select.appendChild(option);
       });
