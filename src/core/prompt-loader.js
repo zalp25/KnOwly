@@ -21,9 +21,9 @@ const NONE_SKILL = 'None';
 // "none" in the language selector means: don't force any programming language.
 const NO_LANGUAGE_VALUES = new Set(['', 'none', 'null', 'off']);
 
-const NO_LANGUAGE_RULE = `## Мова програмування: не задана
-- Користувач не обрав мову програмування. Якщо мову названо в запиті або вона видна з умови/шаблону коду — використовуй її.
-- Інакше обирай мову, найдоречнішу для задачі, і не продовжуй автоматично мову з попередніх відповідей у цій розмові — налаштування мови могло змінитися.`;
+const NO_LANGUAGE_RULE = `## Programming language: not set
+- The user has not chosen a programming language. If the request names one, or it is clear from the task or a code template, use it.
+- Otherwise pick the language that suits the task best, and do not just continue the language of earlier answers in this conversation: the setting may have changed.`;
 
 const LANGUAGE_TITLES ={ cpp: 'C++', c: 'C', python: 'Python', java: 'Java', javascript: 'JavaScript', js: 'JavaScript' };
 const LANGUAGE_FENCE_TAGS = { cpp: 'cpp', c: 'c', python: 'python', java: 'java', javascript: 'javascript', js: 'javascript' };
@@ -167,9 +167,9 @@ class PromptLoader extends EventEmitter {
     const fenceTag = PromptLoader.getLanguageFenceTag(programmingLanguage);
     if (!title) return promptContent || '';
 
-    const rule = `## Мова програмування: ${title}
-- Якщо у відповіді є код — пиши його ТІЛЬКИ мовою ${title}, без альтернатив іншими мовами (якщо прямо не просять).
-- Усі блоки коду — у потрійних зворотних лапках з тегом мови: \`\`\`${fenceTag}\`\`\`.`;
+    const rule = `## Programming language: ${title}
+- If the answer contains code, write it ONLY in ${title}, with no alternatives in other languages (unless explicitly asked).
+- Put every code block in triple backticks with the language tag: \`\`\`${fenceTag}\`\`\`.`;
 
     return promptContent ? `${promptContent}\n\n${rule}` : rule;
   }

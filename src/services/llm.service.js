@@ -3,7 +3,7 @@ const net = require('net');
 const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
 const { promptLoader, PromptLoader } = require('../core/prompt-loader');
-const { RESPONSE_LANGUAGE_DIRECTIVE, SPEAKER_SOURCES_DIRECTIVE, TRANSCRIPTION_ERRORS_DIRECTIVE } = require('../core/language');
+const { responseLanguageDirective, SPEAKER_SOURCES_DIRECTIVE, TRANSCRIPTION_ERRORS_DIRECTIVE } = require('../core/language');
 const providers = require('./providers');
 const { buildAnswerStyleDirective, answerStyleReminder, REMINDER_MARK } = require('../core/answer-style');
 const knowledgeSelect = require('../core/knowledge-select');
@@ -356,7 +356,7 @@ class LLMService {
     if (options.userText && options.userText.trim()) {
       text += `
 
-Питання користувача до зображення: ${options.userText.trim()}`;
+The user's question about the image: ${options.userText.trim()}`;
     }
     const parts = [{ text }, { inlineData: { data: base64, mimeType } }];
     for (const img of options.extraImages || []) {
@@ -369,10 +369,10 @@ class LLMService {
 
   formatImageInstruction(activeSkill, programmingLanguage) {
     const languageTitle = PromptLoader.getLanguageTitle(programmingLanguage);
-    const langNote = languageTitle ? ` Для коду використовуй лише ${languageTitle}.` : '';
+    const langNote = languageTitle ? ` Use only ${languageTitle} for code.` : '';
     const topic = promptLoader.getSkillTopic(activeSkill);
-    const task = topic ? ` як задачу з теми ${topic}` : '';
-    return `Проаналізуй це зображення${task}. Стисло виділи умову чи запитання і дай найкращу відповідь з поясненням українською (і фінальним кодом, якщо це задача з програмування).${langNote}`;
+    const task = topic ? ` as a task on the topic «${topic}»` : '';
+    return `Analyze this image${task}. Briefly state the problem or question it shows and give the best answer with an explanation (and the final code if it is a programming task).${langNote}`;
   }
 
   async processTextWithSkill(text, activeSkill, sessionMemory = [], programmingLanguage = null, knowledgeOpts = undefined) {
@@ -833,34 +833,25 @@ class LLMService {
   getIntelligentTranscriptionPrompt(activeSkill, programmingLanguage, knowledgeOpts = null) {
     const topic = promptLoader.getSkillTopic(activeSkill);
 
-    const sections = [`# Відповіді на голосові запитання (транскрипція)
+    const sections = [`# Answering voice questions (transcript)
 
-Вхідний текст — транскрипція мовлення. Відповідай по суті, з доречною стислістю, не повторюй запитання.
-Якщо надиктовано умову задачі з програмування без коду — одразу дай повне робоче рішення, не перепитуючи; фінальну реалізацію став у блок коду з тегом мови.
-Транскрипція може містити помилки розпізнавання: див. розділ «Помилки розпізнавання мови» нижче.`];
+The input is a transcript of speech. Answer to the point, with sensible brevity, and do not repeat the question.
+If a programming task is dictated without code, give a complete working solution right away without asking back; put the final implementation in a code block with a language tag.
+The transcript contains speech recognition errors: see «Speech recognition errors» below.`];
 
     if (topic) {
-      sections.push(`## Тема: ${topic}
-
-### Якщо це побутова розмова, привітання або НЕ стосується теми «${topic}»:
-- Відповідай коротко: "Слухаю. Постав запитання з теми ${topic}."
-
-### Якщо це стосується теми «${topic}» або це уточнення до попередньої відповіді:
-- Дай повну, детальну відповідь: списки, приклади, пояснення
-- Не обрізай і не скорочуй відповідь
-
-Приклади нерелевантного: "Привіт", "Як справи?", "Я просто перевіряю, чи працює".`);
+      sections.push(`## Topic: ${topic}
+- If the text is small talk, a greeting or a microphone check and is not about «${topic}», reply with one short line inviting a question on this topic.
+- If it is about «${topic}» or follows up an earlier answer, give a full answer: lists, examples, explanations; do not cut it short.`);
     } else {
-      sections.push(`### Якщо це лише привітання чи перевірка мікрофона ("Привіт", "Перевірка"):
-- Відповідай коротко: "Слухаю."
-### Інакше:
-- Дай повну, корисну відповідь на запитання.`);
+      sections.push(`- If the text is only a greeting or a microphone check, reply with one short line.
+- Otherwise give a full, useful answer to the question.`);
     }
 
     // Knowledge base content (+ language rule), exactly as for typed chat.
     const knowledge = promptLoader.getSkillPrompt(activeSkill, programmingLanguage, knowledgeOpts);
     if (knowledge) {
-      sections.push(topic ? `## База знань «${topic}»\n\n${knowledge}` : knowledge);
+      sections.push(topic ? `## Knowledge base «${topic}»\n\n${knowledge}` : knowledge);
     }
 
     // After the knowledge base: it is the main reference for fixing misheard terms.
@@ -871,7 +862,7 @@ class LLMService {
 
   formatUserMessage(text, activeSkill) {
     const topic = promptLoader.getSkillTopic(activeSkill);
-    return topic ? `Контекст: запит у режимі ${topic}\n\nТекст для аналізу:\n${text}` : text;
+    return topic ? `Topic: ${topic}\n\nRequest:\n${text}` : text;
   }
 
   /**
@@ -880,16 +871,18 @@ class LLMService {
    * object through several execute* methods.
    */
   applyResponseLanguage(request) {
-    if (!request || !RESPONSE_LANGUAGE_DIRECTIVE) return request;
+    // Answer language (ANSWER_LANGUAGE, read on every request)
+    const directive = responseLanguageDirective();
+    if (!request || !directive) return request;
     const parts = (request.systemInstruction && request.systemInstruction.parts) || [];
-    const alreadyApplied = parts.some(p => typeof p.text === 'string' && p.text.includes(RESPONSE_LANGUAGE_DIRECTIVE));
+    const alreadyApplied = parts.some(p => typeof p.text === 'string' && p.text.startsWith('## Response language'));
     if (!alreadyApplied) {
-      request.systemInstruction = { parts: [...parts, { text: RESPONSE_LANGUAGE_DIRECTIVE }] };
+      request.systemInstruction = { parts: [...parts, { text: directive }] };
     }
     // Difficulty / self-check mode / length / specialization (KnOwly Settings → «Відповіді»)
     const style = buildAnswerStyleDirective();
     const current = request.systemInstruction.parts;
-    if (style && !current.some((p) => typeof p.text === 'string' && p.text.startsWith('## Стиль відповіді'))) {
+    if (style && !current.some((p) => typeof p.text === 'string' && p.text.startsWith('## Answer style'))) {
       request.systemInstruction = { parts: [...current, { text: style }] };
     }
     // The quick style also goes at the end of the current user message, where
@@ -935,7 +928,7 @@ class LLMService {
       let text = event.content.trim();
       const isOld = i < recent.length - 2; // the last question + answer stay whole
       if (trim && isOld && event.role === 'model' && text.length > MAX_OLD) {
-        text = `${text.slice(0, MAX_OLD)}\n…[відповідь скорочено]`;
+        text = `${text.slice(0, MAX_OLD)}\n…[answer shortened]`;
       }
       return { role: event.role === 'model' ? 'model' : 'user', parts: [{ text }] };
     });

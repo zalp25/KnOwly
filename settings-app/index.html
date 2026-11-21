@@ -157,6 +157,16 @@
         <p class="lead">Як ШІ відповідає: однаково для голосу, чату й скріншотів. Діє з наступного запиту, перезапуск не потрібен.</p>
 
         <div class="card">
+          <h2 class="card-title">Мова відповідей</h2>
+          <div class="segmented three" data-env="ANSWER_LANGUAGE">
+            <button data-value="uk"><i class="fa-solid fa-language"></i>Українська<small>завжди українською</small></button>
+            <button data-value="en"><i class="fa-solid fa-language"></i>English<small>завжди англійською</small></button>
+            <button data-value="auto"><i class="fa-solid fa-wand-magic-sparkles"></i>Як у питанні<small>мовою останнього питання</small></button>
+          </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Внутрішні інструкції для ШІ англійською (так дешевше), але відповідь завжди обраною мовою. Мова інтерфейсу — окремо, у «Вигляді».</span></p>
+        </div>
+
+        <div class="card">
           <h2 class="card-title">Як відповідати</h2>
           <div class="segmented five" data-env="ANSWER_STYLE">
             <button data-value="normal"><i class="fa-solid fa-align-left"></i>Звичайно<small>за налаштуваннями нижче</small></button>
@@ -422,7 +432,7 @@
         <div class="card">
           <h2 class="card-title">Мова інтерфейсу</h2>
           <div class="row-line">
-            <div><b>Мова інтерфейсу</b><p>Мова написів у KnOwly і KnOwly Settings. Відповіді ШІ лишаються українською.</p></div>
+            <div><b>Мова інтерфейсу</b><p>Мова написів у KnOwly і KnOwly Settings. Мова відповідей ШІ — у «Відповідях».</p></div>
             <select data-pref="uiLanguage" class="inline-select">
               <option value="uk" data-no-i18n>Українська</option>
               <option value="en" data-no-i18n>English</option>

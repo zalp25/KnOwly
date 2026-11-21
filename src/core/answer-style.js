@@ -15,34 +15,34 @@
  */
 const STYLE = {
   normal: '',
-  brief: 'Як відповідати: максимально коротко. Лише сама відповідь у 1–3 реченнях або кілька рядків коду, ' +
-    'без вступу, пояснень і підсумку. Детальніше — тільки якщо попросять.',
-  simple: 'Як відповідати: максимально просто, ніби людині без підготовки. Повсякденні слова замість термінів ' +
-    '(а якщо термін потрібен — одразу поясни його), коротка аналогія або життєвий приклад, без формальних визначень.',
-  exam: 'Як відповідати: як на іспиті. Структурована відповідь на пів сторінки: визначення або суть, ' +
-    'ключові положення (формули, властивості, алгоритм), короткий приклад і висновок в одне речення. ' +
-    'Точні терміни, без зайвих відступів.',
-  full: 'Як відповідати: максимально детально. Повне пояснення крок за кроком, кілька прикладів, ' +
-    'граничні випадки й типові помилки, порівняння з альтернативами, де доречно, і підсумок.'
+  brief: 'How to answer: as briefly as possible. Only the answer itself in 1–3 sentences or a few lines of code, ' +
+    'no introduction, explanation or summary. More detail only if asked.',
+  simple: 'How to answer: as simply as possible, as if to someone with no background. Everyday words instead of terms ' +
+    '(explain a term right away if it is needed), a short analogy or real-life example, no formal definitions.',
+  exam: 'How to answer: like at an exam. A structured answer of about half a page: the definition or gist, ' +
+    'the key points (formulas, properties, the algorithm), a short example and a one-sentence conclusion. ' +
+    'Precise terms, no digressions.',
+  full: 'How to answer: in full detail. A step-by-step explanation, several examples, ' +
+    'edge cases and common mistakes, a comparison with alternatives where relevant, and a summary.'
 };
 const STYLE_IDS = Object.keys(STYLE);
 
 const DIFFICULTY = {
-  basic: 'Рівень: базовий. Пояснюй простими словами, без зайвого жаргону, з простим прикладом.',
+  basic: 'Level: basic. Explain in plain words without unnecessary jargon, with a simple example.',
   intermediate: '',
-  advanced: 'Рівень: поглиблений. Будь строгим і повним: формальні визначення, граничні випадки, типові пастки та складність, де доречно.'
+  advanced: 'Level: advanced. Be rigorous and complete: formal definitions, edge cases, common pitfalls and complexity where relevant.'
 };
 
 const MODE = {
   explain: '',
-  tutor: 'Режим самоперевірки: не давай готову відповідь одразу. Спершу 2–3 навідні підказки або ключові ідеї, ' +
-    'щоб людина дійшла до відповіді сама; повну відповідь дай у кінці під заголовком «Перевір себе».'
+  tutor: 'Self-check mode: do not give the answer right away. First give 2–3 guiding hints or key ideas ' +
+    'so the person can reach the answer on their own; give the full answer at the end under a heading meaning "Check yourself" (in the answer language).'
 };
 
 const LENGTH = {
-  short: 'Довжина: стисло — 3–6 речень або короткий список, без вступів і повторень.',
+  short: 'Length: concise — 3–6 sentences or a short list, no introductions or repetition.',
   normal: '',
-  detailed: 'Довжина: розгорнуто — з поясненням кроків, прикладом і коротким підсумком.'
+  detailed: 'Length: extended — explain the steps, give an example and a short summary.'
 };
 
 function pick(table, value) {
@@ -65,23 +65,23 @@ function buildAnswerStyleDirective(env = process.env) {
     style === 'normal' ? pick(LENGTH, env.ANSWER_LENGTH) : ''
   ].filter(Boolean);
   const specialization = String(env.SPECIALIZATION || '').trim().slice(0, 200);
-  if (specialization) lines.push(`Контекст користувача: ${specialization}. Добирай приклади й терміни з цієї галузі.`);
+  if (specialization) lines.push(`User context: ${specialization}. Take examples and terms from this field.`);
   if (!lines.length) return '';
   // The quick style is the user's choice right now: it must beat format rules
   // from the knowledge base ("answer briefly, like at an oral exam") and the
   // shape of earlier answers in the conversation, which the model otherwise copies.
-  const priority = style === 'normal' ? '' : '\n\nЦей стиль користувач обрав щойно перемикачем. Він має пріоритет над ' +
-    'вказівками щодо довжини й формату відповіді з бази знань і над форматом твоїх попередніх відповідей у розмові: ' +
-    'не копіюй їхню структуру, якщо вона не відповідає стилю.';
-  return `## Стиль відповіді\n- ${lines.join('\n- ')}${priority}`;
+  const priority = style === 'normal' ? '' : '\n\nThe user has just chosen this style with the switch. It overrides ' +
+    'length and format instructions from the knowledge base and the format of your earlier answers in the conversation: ' +
+    'do not copy their structure if it does not match the style.';
+  return `## Answer style\n- ${lines.join('\n- ')}${priority}`;
 }
 
-const REMINDER_MARK = '[Стиль відповіді:';
+const REMINDER_MARK = '[Answer style:';
 const REMINDER = {
-  brief: 'максимально коротко, 1–3 речення',
-  simple: 'максимально просто, без термінів',
-  exam: 'як на іспиті: суть, ключові положення, приклад, висновок',
-  full: 'максимально детально, крок за кроком, з прикладами'
+  brief: 'as brief as possible, 1–3 sentences',
+  simple: 'as simple as possible, no jargon',
+  exam: 'exam-style: gist, key points, example, conclusion',
+  full: 'in full detail, step by step, with examples'
 };
 
 /**

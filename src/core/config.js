@@ -60,8 +60,8 @@ class ConfigManager {
           // KnOwly Settings → Слухання → Мова changes it.
           language: 'en',
           // Biases decoding towards Ukrainian spelling + English tech terms.
-          // Override with WHISPER_INITIAL_PROMPT; set it to "none" to disable.
-          initialPrompt: require('./language').WHISPER_INITIAL_PROMPT,
+          // The hint follows the Whisper language (core/language.js whisperInitialPrompt);
+          // override with WHISPER_INITIAL_PROMPT, "none" disables it.
           // segmentMs is the legacy fixed-window size and now acts as the
           // hard upper bound for a single utterance when VAD is enabled.
           segmentMs: 4000,

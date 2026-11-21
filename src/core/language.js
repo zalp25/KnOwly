@@ -9,17 +9,55 @@
  *   silence/noise for uk/ru audio; they are dropped like the English ones.
  */
 
-const RESPONSE_LANGUAGE_DIRECTIVE = `## Мова відповіді (обов'язково)
-- Завжди відповідай українською мовою: пояснення, кроки, висновки.
-- Код, назви функцій/змінних, ключові слова мов програмування та усталені англійські терміни (Big O, two pointers, sliding window тощо) залишай англійською.
-- Вхідний текст часто є автоматичною транскрипцією мовлення: можливі помилки розпізнавання, відсутність розділових знаків, зрідка російські слова або англійські терміни, записані кирилицею (наприклад «бінарі сьорч», «хеш мапа», «лінкед ліст»). Розумій зміст за контекстом і мовчки виправляй такі помилки, не коментуючи їх.
-- Навіть якщо запит частково російською чи англійською — відповідай українською.`;
+/**
+ * Answer language (KnOwly Settings → Відповіді → Мова відповідей, .env
+ * ANSWER_LANGUAGE = uk | en | auto). The system prompt is English to save
+ * tokens; this section, placed last, is what sets the language of the answer.
+ */
+const ANSWER_LANGUAGES = ['uk', 'en', 'auto'];
+function answerLanguage(env = process.env) {
+  const v = String(env.ANSWER_LANGUAGE || '').trim().toLowerCase();
+  return ANSWER_LANGUAGES.includes(v) ? v : 'en';
+}
+const LANGUAGE_NAMES = { uk: 'Ukrainian', en: 'English' };
+function responseLanguageDirective(env = process.env) {
+  const lang = answerLanguage(env);
+  const keep = '- Keep code, identifiers, commands and established English technical terms (Big O, two pointers, sliding window…) as they are.';
+  const note = '- These instructions and the knowledge base may be in another language; that never changes the language of the answer.';
+  if (lang === 'auto') {
+    return `## Response language (mandatory)
+- Answer in the language of the user's latest question (Ukrainian, English, Russian…). If it mixes languages, use the dominant one.
+- Speech recognition may spell English terms in Cyrillic or mishear a few words; that does not change the language of the question.
+${note}
+${keep}`;
+  }
+  return `## Response language (mandatory)
+- Always answer in ${LANGUAGE_NAMES[lang]}: explanations, steps and conclusions, whatever language the question is in.
+${note}
+${keep}`;
+}
+// Kept for callers that want the current directive as a value
+const RESPONSE_LANGUAGE_DIRECTIVE = responseLanguageDirective();
 
-const WHISPER_INITIAL_PROMPT =
-  'Розмова українською мовою про програмування та алгоритми. ' +
-  'Масив, рядок, хеш-таблиця, стек, черга, зв\'язний список, дерево, граф, рекурсія, ' +
-  'динамічне програмування, binary search, two pointers, sliding window, ' +
-  'Python, C++, Java, JavaScript, O(n log n).';
+// Whisper initial prompt: biases spelling towards the subject's terms. It must
+// match the recognition language (a Ukrainian hint pulls English speech
+// towards Ukrainian spelling), see whisperInitialPrompt().
+const WHISPER_INITIAL_PROMPTS = {
+  uk: 'Розмова українською мовою про програмування та алгоритми. ' +
+    'Масив, рядок, хеш-таблиця, стек, черга, зв\'язний список, дерево, граф, рекурсія, ' +
+    'динамічне програмування, binary search, two pointers, sliding window, ' +
+    'Python, C++, Java, JavaScript, O(n log n).',
+  en: 'A conversation about programming and algorithms. Array, string, hash table, stack, queue, ' +
+    'linked list, tree, graph, recursion, dynamic programming, binary search, two pointers, ' +
+    'sliding window, Python, C++, Java, JavaScript, O(n log n).'
+};
+const WHISPER_INITIAL_PROMPT = WHISPER_INITIAL_PROMPTS.uk;
+function whisperInitialPrompt(language) {
+  const l = String(language || '').toLowerCase();
+  if (l === 'uk' || l === 'ua' || l === 'ru') return WHISPER_INITIAL_PROMPTS.uk;
+  if (l === 'auto') return ''; // no bias when the language is detected
+  return WHISPER_INITIAL_PROMPTS.en;
+}
 
 /**
  * English tech terms that come up inside Ukrainian speech. Streaming
@@ -60,15 +98,15 @@ const SOURCE_LABELS = {
   mic: 'Користувач'
 };
 
-const SPEAKER_SOURCES_DIRECTIVE = `## Хто говорить
-Транскрипція розмічена за джерелом звуку:
-- [${SOURCE_LABELS.system}] — системний звук комп'ютера: інша людина у дзвінку, лектор, відео тощо.
-- [${SOURCE_LABELS.mic}] — мікрофон: людина, яка сидить за комп'ютером і якій ти допомагаєш.
-Правила:
-- Ти допомагаєш саме користувачеві. Репліки співрозмовника — це контекст: запитання, умови задач, пояснення, на які користувачеві треба зреагувати.
-- Якщо співрозмовник ставить запитання чи дає задачу — допоможи користувачеві з відповіддю на неї.
-- Якщо користувач звертається з власним запитанням — відповідай на нього.
-- Розмітка за джерелом, а не за голосом: якщо репліка користувача майже дослівно повторює щойно сказане співрозмовником, це луна з динаміків у мікрофон — ігноруй її.`;
+const SPEAKER_SOURCES_DIRECTIVE = `## Who is speaking
+The transcript is labelled by audio source, not by voice:
+- [${SOURCE_LABELS.system}] — the computer's system audio: the other person in a call, a lecturer, a video.
+- [${SOURCE_LABELS.mic}] — the microphone: the person at the computer, whom you are helping.
+Rules:
+- You help the user. The other speaker's lines are context: questions, task statements and explanations the user has to respond to.
+- If the other speaker asks a question or sets a task, help the user answer it.
+- If the user asks their own question, answer it.
+- If a user line nearly repeats what the other speaker just said, it is echo from the speakers into the microphone: ignore it.`;
 
 /**
  * Voice requests: the text comes from speech recognition (Whisper / Azure)
@@ -76,17 +114,20 @@ const SPEAKER_SOURCES_DIRECTIVE = `## Хто говорить
  * knowledge base and the conversation, inside the same request: no extra
  * round trip, so the answer is not slower.
  */
-const TRANSCRIPTION_ERRORS_DIRECTIVE = `## Помилки розпізнавання мови
-Текст запитання отримано автоматичним розпізнаванням мовлення, тож окремі слова можуть бути розпізнані неправильно: схожі за звучанням слова, терміни й позначення, записані кирилицею або «на слух» («ес зал» замість S_зал, «хеш меп» замість hash map, «пі вел'ю» замість p-value), пропущені чи злиті слова, неточні числа.
-Перед відповіддю подумки (без окремого розбору у відповіді):
-- знайди слова, які погано вписуються в зміст запитання;
-- звір їх із термінами, формулами й позначеннями з бази знань (якщо вона є), з попередніх реплік розмови та з теми, і обери найімовірніше значення;
-- відповідай на виправлене запитання.
-Якщо заміна змінює суть запитання (інший термін чи показник), почни відповідь одним коротким рядком: «Розумію як: …». Якщо зміст однозначний, нічого про розпізнавання не пиши. Якщо варіантів кілька й вони рівноймовірні, відповідай на найімовірніший і одним реченням назви інший.`;
+const TRANSCRIPTION_ERRORS_DIRECTIVE = `## Speech recognition errors (important)
+The question was produced by automatic speech recognition and is often garbled. Expect:
+- misheard and similar-sounding words; terms, formulas and symbols spelled by ear, often in Cyrillic ("хеш меп" = hash map, "пі вел'ю" = p-value, "ес зал" = S_зал);
+- split, merged or missing words, wrong numbers and units, no punctuation, sentences cut in the middle;
+- a few words from another speaker, speaker echo or background noise mixed in.
+Treat the text as a noisy hint of what was asked. Before answering, silently:
+- find the words that do not fit the meaning of the question;
+- match them against the terms, formulas and symbols of the knowledge base (if any), the earlier conversation and the topic, and pick the most likely intended meaning;
+- answer the corrected question.
+Do not quote or discuss recognition errors. Only if your correction changes what is asked (another term or quantity), start with one short line "Understood as: …" written in the answer language. If two readings are equally likely, answer the more likely one and name the other in one sentence.`;
 
 const normalizeSpeech = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim();
 const PROMPT_TERMS = new Set(
-  WHISPER_INITIAL_PROMPT.split(/[.,]/).map(normalizeSpeech).filter((t) => t && t.split(' ').length <= 3)
+  Object.values(WHISPER_INITIAL_PROMPTS).join('. ').split(/[.,]/).map(normalizeSpeech).filter((t) => t && t.split(' ').length <= 3)
 );
 
 /**
@@ -119,7 +160,12 @@ module.exports = {
   SPEAKER_SOURCES_DIRECTIVE,
   TRANSCRIPTION_ERRORS_DIRECTIVE,
   RESPONSE_LANGUAGE_DIRECTIVE,
+  responseLanguageDirective,
+  answerLanguage,
+  ANSWER_LANGUAGES,
   WHISPER_INITIAL_PROMPT,
+  WHISPER_INITIAL_PROMPTS,
+  whisperInitialPrompt,
   TECH_TERMS,
   TRANSCRIPTION_HALLUCINATIONS
 };

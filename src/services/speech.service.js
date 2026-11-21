@@ -1342,7 +1342,8 @@ class SpeechService extends EventEmitter {
   }
 
   _getWhisperInitialPrompt() {
-    const value = process.env.WHISPER_INITIAL_PROMPT || config.get('speech.whisper.initialPrompt') || '';
+    // An explicit WHISPER_INITIAL_PROMPT wins; otherwise the hint matches the language
+    const value = process.env.WHISPER_INITIAL_PROMPT || require('../core/language').whisperInitialPrompt(this._getWhisperLanguage()) || '';
     return value.trim().toLowerCase() === 'none' ? '' : value.trim();
   }
 

@@ -122,7 +122,7 @@ function assemble(preamble, sections, chosen) {
   const skipped = sections.filter((s) => !keep.has(s.index)).map((s) => s.title);
   if (skipped.length) {
     const list = skipped.length > 30 ? `${skipped.slice(0, 30).join('; ')}; …` : skipped.join('; ');
-    parts.push(`_(Інші розділи цієї бази знань до запиту не додано: ${list}.)_`);
+    parts.push(`_(Other sections of this knowledge base were not included: ${list}.)_`);
   }
   return parts.join('\n\n');
 }

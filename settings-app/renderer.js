@@ -107,6 +107,7 @@
       VOICE_PAUSE_MS: pick('VOICE_PAUSE_MS', '800'),
       SCREENSHOT_SEND_MODE: pick('SCREENSHOT_SEND_MODE', 'auto', ['auto', 'input']),
       UI_OPACITY: pick('UI_OPACITY', '0.72'),
+      ANSWER_LANGUAGE: pick('ANSWER_LANGUAGE', 'en', ['uk', 'en', 'auto']),
       ANSWER_STYLE: pick('ANSWER_STYLE', 'normal', ['normal', 'brief', 'simple', 'exam', 'full']),
       ANSWER_DIFFICULTY: pick('ANSWER_DIFFICULTY', 'intermediate', ['basic', 'intermediate', 'advanced']),
       ANSWER_MODE: pick('ANSWER_MODE', 'explain', ['explain', 'tutor']),
