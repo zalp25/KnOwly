@@ -10,7 +10,7 @@
  */
 const path = require('path');
 const { app } = require('electron');
-const { resolveEnvPath, userSettingsPathFor } = require('../core/paths');
+const { resolveEnvPath, userSettingsPathFor, knowledgeDirFor, ensureKnowledgeDir } = require('../core/paths');
 const { readEnvFile, writeEnvUpdates } = require('../core/env-file');
 const { readUserSettings, writeUserSettings } = require('../core/user-settings');
 
@@ -36,6 +36,11 @@ function resolveMainEnvPath() {
 const ENV_PATH = resolveMainEnvPath();
 require('dotenv').config({ path: ENV_PATH });
 const USER_SETTINGS_PATH = userSettingsPathFor(ENV_PATH);
+// Notes folder (writable in the installed build); read by core/prompt-loader.js
+if (!process.env.KNOWLY_KNOWLEDGE_DIR) {
+  process.env.KNOWLY_KNOWLEDGE_DIR = knowledgeDirFor({ isPackaged: app.isPackaged, userDataDir: app.getPath('userData'), appRoot: APP_ROOT });
+}
+ensureKnowledgeDir(process.env.KNOWLY_KNOWLEDGE_DIR, require('path').join(APP_ROOT, 'knowledge'));
 // API usage for «Витрати» (KnOwly Settings) lives next to .env
 require('../core/usage').configure(require('path').join(require('path').dirname(ENV_PATH), 'usage.json'));
 

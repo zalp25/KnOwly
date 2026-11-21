@@ -119,13 +119,8 @@ function registerIpc(ctrl) {
   });
 
   // ── Settings window, AI key, knowledge base ──
-  handle('show-settings', () => {
-    windowManager.showSettings();
-    windowManager.withWindow('settings', (settingsWindow) => {
-      setTimeout(() => {
-        if (!settingsWindow.isDestroyed()) settingsWindow.webContents.send('load-settings', ctrl.getSettings());
-      }, 100);
-    });
+  handle('show-settings', (_e, page) => {
+    ctrl.openSettingsApp(typeof page === 'string' ? page : undefined);
     return { success: true };
   });
   handle('get-settings', () => ctrl.getSettings());
@@ -143,7 +138,6 @@ function registerIpc(ctrl) {
   handle('test-gemini-connection', () => llmService.testConnection());
 
   // Send-style channels (preload `api` / electronAPI.quit).
-  on('close-settings', () => windowManager.hideSettings());
   on('quit-app', () => ctrl.quit());
 
 }

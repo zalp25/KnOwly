@@ -15,7 +15,9 @@ const { selectKnowledge } = require('./knowledge-select');
  * every window gets the updated list right away. Files are read on every
  * request, so editing a .md file takes effect on the next question.
  */
-const KNOWLEDGE_DIR = path.join(__dirname, '..', '..', 'knowledge');
+// The main process sets KNOWLY_KNOWLEDGE_DIR (env.js) before this module loads:
+// %APPDATA%\Knowly\knowledge in the installed build, <repo>/knowledge from source.
+const KNOWLEDGE_DIR = process.env.KNOWLY_KNOWLEDGE_DIR || path.join(__dirname, '..', '..', 'knowledge');
 const NONE_SKILL = 'None';
 
 // "none" in the language selector means: don't force any programming language.

@@ -1,8 +1,8 @@
 {
   "name": "Knowly",
-  "version": "0.3.1-alpha.16",
+  "version": "0.4.0-alpha.1",
   "description": "KnOwly — AI study assistant (fork of OpenCluely)",
-  "main": "src/main/index.js",
+  "main": "src/main/boot.js",
   "scripts": {
     "start": "node scripts/start.js",
     "dev": "node scripts/start.js --no-sandbox --disable-gpu",
@@ -65,6 +65,7 @@
       "!eng.traineddata",
       "!knowly-settings.json",
       "!archive/**/*",
+      "settings-app/**/*",
       "!usage.json",
       "!.knowly-firstrun-completed",
       "!**/.env",

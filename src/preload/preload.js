@@ -15,7 +15,7 @@ const listen = (channel) => (callback) => {
 };
 
 // Channels pages may subscribe to by name (electronAPI.receive / removeAllListeners).
-const RECEIVE_CHANNELS = new Set(['settings-window-shown']);
+const RECEIVE_CHANNELS = new Set([]);
 
 contextBridge.exposeInMainWorld('electronAPI', {
   // Answers
@@ -112,9 +112,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   }
 });
 
-// Legacy bridge used by the built-in settings window.
-const LEGACY_SEND = new Set(['close-settings', 'quit-app']);
-const LEGACY_RECEIVE = new Set(['load-settings']);
+// Legacy bridge (the answer window's quit button).
+const LEGACY_SEND = new Set(['quit-app']);
+const LEGACY_RECEIVE = new Set([]);
 
 contextBridge.exposeInMainWorld('api', {
   send: (channel, data) => {

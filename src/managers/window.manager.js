@@ -1,6 +1,7 @@
 /**
  * KnOwly's windows: the overlay bar (main), the answer window under it
- * (llmResponse), the chat, the built-in settings and the transcript history.
+ * (llmResponse), the chat and the transcript history. Settings are the
+ * separate KnOwly Settings app (the old built-in window is in archive/settings-window/).
  * (The onboarding wizard is archived in archive/onboarding/ and never opens.)
  *
  * All windows are frameless, always on top, hidden from the taskbar and
@@ -23,7 +24,6 @@ const WINDOW_CONFIGS = {
   main: { width: 900, height: 35, file: 'windows/index.html', title: 'KnOwly' }, // width = max; sized to its buttons
   chat: { width: 500, height: 700, file: 'windows/chat.html', title: 'Chat' },
   llmResponse: { width: 840, height: 480, file: 'windows/llm-response.html', title: 'AI Response' },
-  settings: { width: 400, height: 380, file: 'windows/settings.html', title: 'Settings' },
   transcripts: { width: 380, height: 480, file: 'windows/transcripts.html', title: 'Transcripts' }
 };
 
@@ -57,8 +57,6 @@ function typeOptions(type) {
         hasShadow: true,
         ...macHiddenInset
       };
-    case 'settings':
-      return { resizable: false, closable: false, hasShadow: false, ...macPanel };
     case 'transcripts':
       return { resizable: true, closable: false, hasShadow: true, minWidth: 280, minHeight: 200, ...macHiddenInset };
     default:
@@ -78,7 +76,7 @@ function pinOnTop(win) {
 }
 
 // Created right after the bar is shown, in this order.
-const SECONDARY_WINDOWS = ['chat', 'llmResponse', 'settings'];
+const SECONDARY_WINDOWS = ['chat', 'llmResponse'];
 
 class WindowManager {
   constructor() {
@@ -645,21 +643,6 @@ class WindowManager {
   hideLLMResponse() {
     const llmWindow = this.windows.get('llmResponse');
     if (llmWindow && !llmWindow.isDestroyed()) llmWindow.hide();
-  }
-
-  showSettings() {
-    this.withWindow('settings', (settingsWindow) => {
-      this.showOnCurrentDesktop(settingsWindow);
-      this.centerWindow(settingsWindow);
-      setTimeout(() => {
-        if (!settingsWindow.isDestroyed()) settingsWindow.webContents.send('settings-window-shown');
-      }, 50);
-    });
-  }
-
-  hideSettings() {
-    const settingsWindow = this.windows.get('settings');
-    if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.hide();
   }
 
   // ── Click-through and always-on-top ─────────────────────────────────────

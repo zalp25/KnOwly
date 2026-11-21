@@ -100,6 +100,7 @@ class AppController {
       // Icon and title for the windows created after the bar.
       this.updateAppIcon(this.appIcon);
       this.startDeferredServices();
+      this.promptForKeyOnce();
 
       // Requests (screenshots, AI, voice) need the chat and answer windows.
       this.starting = false;
@@ -117,6 +118,26 @@ class AppController {
       this.starting = false;
       logger.error('Application initialization failed', { error: error.message, stack: error.stack });
       app.quit();
+    }
+  }
+
+  /**
+   * First start without an AI key: open KnOwly Settings → Connections once
+   * (a normal settings page; the old onboarding wizard stays archived).
+   * Remembered in knowly-settings.json, so it never opens by itself again.
+   */
+  promptForKeyOnce() {
+    if (process.env.KNOWLY_CAPTURE) return; // dev screenshots
+    try {
+      if (prefs.get().firstKeyPromptShown) return;
+      const providers = require('../services/providers');
+      const keyEnv = providers.keyEnvFor();
+      const hasKey = !keyEnv || String(process.env[keyEnv] || '').trim() && !/^your_/i.test(process.env[keyEnv]);
+      if (hasKey) return;
+      prefs.set({ firstKeyPromptShown: true });
+      setTimeout(() => this.openSettingsApp('connections'), 1200);
+    } catch (error) {
+      logger.warn('First key prompt failed', { error: error.message });
     }
   }
 
@@ -195,7 +216,7 @@ class AppController {
       chat: () => windowManager.switchToWindow('chat'),
       transcripts: () => windowManager.toggleTranscripts(),
       quickSettings: () => this.openQuickSettings(),
-      settings: () => windowManager.showSettings(),
+      settings: () => this.openSettingsApp(),
       toggleVisibility: () => windowManager.toggleVisibility(),
       clickThrough: () => windowManager.toggleInteraction(),
       opacityMore: () => this.nudgeOpacity(0.1),

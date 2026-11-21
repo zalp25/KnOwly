@@ -316,24 +316,25 @@ module.exports = {
   },
 
   /**
-   * The separate KnOwly Settings app (only when running from source; the
-   * packaged build uses the built-in settings window).
+   * KnOwly Settings. From source it is the settings-app folder run by
+   * electron; in the installed build it is this same exe with
+   * --knowly-settings (src/main/boot.js). It is single-instance: a second
+   * launch only focuses it and switches the page.
    */
   openSettingsApp(page) {
-    const settingsDir = path.join(APP_ROOT, 'settings-app');
-    if (app.isPackaged || !fs.existsSync(settingsDir)) {
-      windowManager.showSettings();
+    const args = app.isPackaged ? ['--knowly-settings'] : [path.join(APP_ROOT, 'settings-app')];
+    if (!app.isPackaged && !fs.existsSync(args[0])) {
+      logger.warn('KnOwly Settings folder not found', { path: args[0] });
       return;
     }
+    if (typeof page === 'string' && /^[a-z-]+$/.test(page)) args.push(`--page=${page}`);
     try {
       const env = { ...process.env };
       delete env.ELECTRON_RUN_AS_NODE;
-      const args = [settingsDir];
-      if (typeof page === 'string' && /^[a-z-]+$/.test(page)) args.push(`--page=${page}`);
       spawn(process.execPath, args, { env, detached: true, stdio: 'ignore' }).unref();
     } catch (error) {
       logger.warn('Cannot start KnOwly Settings', { error: error.message });
-      windowManager.showSettings();
+      this.toast('Не вдалося відкрити KnOwly Settings');
     }
   }
 };

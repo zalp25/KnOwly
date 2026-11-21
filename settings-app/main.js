@@ -14,7 +14,7 @@ const https = require('https');
 const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut, nativeTheme } = require('electron');
 
 const PROJECT_DIR = path.join(__dirname, '..');
-const { MAIN_APP_DIR_NAME, resolveEnvPath, userSettingsPathFor } = require('../src/core/paths');
+const { MAIN_APP_DIR_NAME, resolveEnvPath, userSettingsPathFor, knowledgeDirFor, ensureKnowledgeDir } = require('../src/core/paths');
 const { readEnvFile, writeEnvUpdates } = require('../src/core/env-file');
 const { readUserSettings, writeUserSettings } = require('../src/core/user-settings');
 const { PromptLoader } = require('../src/core/prompt-loader');
@@ -25,13 +25,18 @@ const { t } = I18n;
 const { backdropFor, supportsSystemBackdrop } = require('../src/core/backdrop');
 
 app.setName('KnOwly Settings');
+// Installed build: this app runs from KnOwly's own exe (src/main/boot.js), so it
+// needs its own userData folder, or its single-instance lock would be KnOwly's.
+if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'KnOwly Settings'));
 
 // Same files as the main KnOwly app (its userData folder is "Knowly").
 const MAIN_USER_DATA = path.join(app.getPath('appData'), MAIN_APP_DIR_NAME);
 const ENV_PATH = resolveEnvPath({ userDataDir: MAIN_USER_DATA, projectDir: PROJECT_DIR });
 const USER_SETTINGS_PATH = userSettingsPathFor(ENV_PATH);
 // Dev aid: README screenshots use a demo folder instead of the user's notes
-const KNOWLEDGE_DIR = (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_CAPTURE_KNOWLEDGE) || path.join(PROJECT_DIR, 'knowledge');
+const KNOWLEDGE_DIR = (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_CAPTURE_KNOWLEDGE) ||
+  knowledgeDirFor({ isPackaged: app.isPackaged, userDataDir: MAIN_USER_DATA, appRoot: PROJECT_DIR });
+ensureKnowledgeDir(KNOWLEDGE_DIR, path.join(PROJECT_DIR, 'knowledge'));
 const LOGS_DIR = path.join(require('os').homedir(), '.KnOwly', 'logs');
 
 // Only these .env keys are read/written by this app.
