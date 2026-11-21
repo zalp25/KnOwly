@@ -294,6 +294,13 @@ class WindowManager {
     });
   }
 
+  /** Whole-window opacity (idle fade); works for translucent and backdrop windows alike. */
+  setWindowOpacity(sender, value) {
+    const win = BrowserWindow.fromWebContents(sender);
+    if (!win || win.isDestroyed() || !Number.isFinite(value)) return;
+    try { win.setOpacity(Math.min(1, Math.max(0.1, value))); } catch (_) { /* platform without it */ }
+  }
+
   /** Moves a window without it counting as the user's drag. */
   placeWindow(win, x, y) {
     this._ownMoveAt = Date.now();

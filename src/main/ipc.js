@@ -101,6 +101,8 @@ function registerIpc(ctrl) {
     windowManager.showTooltip(event.sender, data.text, rect).catch(() => {});
   });
   on('tooltip-hide', () => windowManager.hideTooltip());
+  // Idle fade (KnOwly Settings → Вигляд): the page says how opaque its window should be
+  on('window-opacity', (event, value) => windowManager.setWindowOpacity(event.sender, Number(value)));
   handle('close-window', (event) => {
     windowManager.windows.forEach((win) => {
       if (!win.isDestroyed() && win.webContents === event.sender) win.hide();

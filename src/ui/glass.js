@@ -20,6 +20,7 @@
     const native = !!look.nativeActive && root.hasAttribute('data-material-host');
     const before = root.dataset.density;
     Look.applyToRoot(look, root, { nativeMaterial: native });
+    if (typeof scheduleIdle === 'function') scheduleIdle();
     if (before && before !== root.dataset.density) window.dispatchEvent(new Event('knowly-look-changed'));
   }
   // «Як у системі»: follow Windows switching between light and dark
@@ -28,6 +29,35 @@
       if (lastLook && lastLook.theme === 'system') applyAppearance(lastLook);
     });
   } catch (_) { /* old engine */ }
+
+  // Idle fade: the window fades to look.idleOpacity a moment after the cursor
+  // leaves it, and comes back at once when it returns. Never while a popover
+  // or menu is open or while typing in it.
+  let idleTimer = null;
+  let idleState = 1;
+  let hovered = true;
+  function setOpacity(v) {
+    if (v === idleState || !api || !api.setWindowOpacity) return;
+    idleState = v;
+    api.setWindowOpacity(v);
+  }
+  function busy() {
+    const a = document.activeElement;
+    return !!document.querySelector('.is-open, .kselect-menu.is-open') || (document.hasFocus() && a && /^(INPUT|TEXTAREA)$/.test(a.tagName));
+  }
+  function scheduleIdle() {
+    clearTimeout(idleTimer);
+    if (!lastLook || !lastLook.idleFade) { setOpacity(1); return; }
+    if (hovered) { setOpacity(1); return; }
+    idleTimer = setTimeout(() => {
+      if (hovered || !lastLook || !lastLook.idleFade) return;
+      if (busy()) { scheduleIdle(); return; }
+      setOpacity(lastLook.idleOpacity || 0.35);
+    }, 1400);
+  }
+  document.documentElement.addEventListener('mouseenter', () => { hovered = true; scheduleIdle(); });
+  document.documentElement.addEventListener('mouseleave', () => { hovered = false; scheduleIdle(); });
+  window.addEventListener('focus', () => { hovered = true; scheduleIdle(); });
 
   let toastEl = null;
   let toastTimer = null;

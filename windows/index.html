@@ -34,6 +34,9 @@
         box-shadow: inset 0 0 0 0.5px var(--border-strong), inset 0 1px 0 var(--highlight);
         color: var(--text);
         font: var(--fw-medium) var(--fs-sm) var(--font);
+        /* A soft halo in the surface colour keeps text and icons readable when
+           the bar is very transparent over busy content */
+        text-shadow: 0 0 1px rgba(var(--surface-rgb), 0.9), 0 0 6px rgba(var(--surface-rgb), 0.85);
         flex-wrap: nowrap;
         overflow: visible;
         -webkit-app-region: drag;

@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getWindowStats: invoke('get-window-stats'),
   showTooltip: (text, rect) => ipcRenderer.send('tooltip-show', { text: String(text ?? ''), rect }),
   hideTooltip: () => ipcRenderer.send('tooltip-hide'),
+  setWindowOpacity: (value) => ipcRenderer.send('window-opacity', Number(value)),
   closeWindow: invoke('close-window'),
   resizeLlmWindowForContent: invoke('resize-llm-window-for-content'),
   quit: () => ipcRenderer.send('quit-app'),

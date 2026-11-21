@@ -34,6 +34,8 @@
     codeTheme: { values: ['auto', 'dark', 'light'], def: 'auto' },
   };
   const TEXT_SCALE = { min: 0.8, max: 1.5, def: 1 };
+  // Fade when the cursor is elsewhere: opacity of an idle window
+  const IDLE_OPACITY = { min: 0.1, max: 0.9, def: 0.35 };
 
   const pick = (name, value) => (OPTIONS[name].values.includes(value) ? value : OPTIONS[name].def);
 
@@ -52,6 +54,11 @@
       density: pick('density', p.density),
       codeTheme: pick('codeTheme', p.codeTheme),
       reducedMotion: p.reducedMotion === true,
+      idleFade: p.idleFade === true,
+      idleOpacity: (() => {
+        const v = Number(p.idleOpacity);
+        return Number.isFinite(v) && p.idleOpacity !== null && p.idleOpacity !== '' ? Math.min(IDLE_OPACITY.max, Math.max(IDLE_OPACITY.min, v)) : IDLE_OPACITY.def;
+      })(),
       textScale,
     };
   }
@@ -88,7 +95,7 @@
     el.style.setProperty('--accent', theme === 'light' ? colors.light : colors.dark);
   }
 
-  const api = { ACCENTS, LEGACY_ACCENTS, OPTIONS, TEXT_SCALE, normalizeAppearance, resolveTheme, applyToRoot };
+  const api = { ACCENTS, LEGACY_ACCENTS, OPTIONS, TEXT_SCALE, IDLE_OPACITY, normalizeAppearance, resolveTheme, applyToRoot };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.KnowlyAppearance = api;
 })(typeof window !== 'undefined' ? window : null);

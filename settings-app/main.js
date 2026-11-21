@@ -49,7 +49,7 @@ const ENV_KEYS = [
   ...sttCatalog.envKeys()
 ];
 const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode',
-  'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin'];
+  'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin', 'idleFade', 'idleOpacity'];
 const providers = require('../src/services/providers');
 const Shortcuts = require('../src/core/shortcuts');
 const { createStore } = require('../src/core/knowledge-store');

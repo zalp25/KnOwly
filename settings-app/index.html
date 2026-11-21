@@ -485,6 +485,15 @@
         <div class="card">
           <h2 class="card-title">Поведінка</h2>
           <div class="toggle-row">
+            <div><b>Притухати, коли курсор не на KnOwly</b><p>Панель, чат і вікно відповіді стають напівпрозорими й менше відволікають; наведіть курсор — і вони повертаються.</p></div>
+            <label class="switch"><input type="checkbox" data-pref="idleFade"><span></span></label>
+          </div>
+          <div class="range-row" id="idleOpacityRow">
+            <span>Непрозорість у спокої</span>
+            <input type="range" data-pref="idleOpacity" min="0.1" max="0.9" step="0.05">
+            <b id="idleOpacityValue"></b>
+          </div>
+          <div class="toggle-row">
             <div><b>Менше анімацій</b><p>Без плавних переходів і пульсації індикаторів.</p></div>
             <label class="switch"><input type="checkbox" data-pref="reducedMotion"><span></span></label>
           </div>

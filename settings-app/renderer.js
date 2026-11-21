@@ -144,6 +144,8 @@
     values['pref:density'] = look.density;
     values['pref:codeTheme'] = look.codeTheme;
     values['pref:reducedMotion'] = String(look.reducedMotion);
+    values['pref:idleFade'] = String(look.idleFade);
+    values['pref:idleOpacity'] = String(look.idleOpacity);
     values['pref:launchAtLogin'] = state.prefs.launchAtLogin === true ? 'true' : 'false';
     return values;
   }
@@ -235,6 +237,9 @@
 
     const history = Number(current.CONTEXT_HISTORY);
     $('#historyValue').textContent = history ? `${history} повід.` : 'вимк.';
+    const idle = Number(current['pref:idleOpacity']) || 0.35;
+    if ($('#idleOpacityValue')) $('#idleOpacityValue').textContent = `${Math.round(idle * 100)}%`;
+    if ($('#idleOpacityRow')) $('#idleOpacityRow').style.display = current['pref:idleFade'] === 'true' ? '' : 'none';
     const scale = Number(current['pref:textScale']) || 1;
     $('#textScaleValue').textContent = `${Math.round(scale * 100)}%`;
     $('#textPreview').style.fontSize = `${(13.5 * scale).toFixed(1)}px`;
@@ -411,8 +416,8 @@
       if (key.startsWith('pref:')) {
         const name = key.slice(5);
         prefs[name] = ['favoriteModels', 'shortcuts', 'barLayout'].includes(name) ? JSON.parse(value)
-          : name === 'textScale' ? Number(value)
-          : ['ghostMode', 'reducedMotion', 'launchAtLogin'].includes(name) ? value === 'true' : value;
+          : ['textScale', 'idleOpacity'].includes(name) ? Number(value)
+          : ['ghostMode', 'reducedMotion', 'launchAtLogin', 'idleFade'].includes(name) ? value === 'true' : value;
       } else {
         env[key] = typeof value === 'string' ? value.trim() : value;
         if (key === 'SYSTEM_AUDIO_MODE') env.CAPTURE_SYSTEM_AUDIO = value === 'mic' ? 'false' : 'true';
