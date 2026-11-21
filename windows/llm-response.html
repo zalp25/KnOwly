@@ -100,6 +100,10 @@
         @keyframes bounce { 0%, 80%, 100% { opacity: 0.3; transform: scale(0.75); } 40% { opacity: 1; transform: scale(1); } }
 
         .llm-error-text { margin: 0; color: var(--err); font-weight: var(--fw-strong); }
+        /* A new answer fades in */
+        #response-content:not(.hidden) { animation: answer-in var(--dur) var(--ease); }
+        @keyframes answer-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+        .answer-metrics { transition: opacity var(--dur) var(--ease); }
         .hidden { display: none !important; }
         .visible { display: block !important; }
         .text-sm { font-size: var(--fs-sm); }

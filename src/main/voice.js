@@ -144,6 +144,16 @@ module.exports = {
     // "Into the chat input": the user edits / adds to it and sends it themselves.
     if (!forceSend && this.voiceSendMode() === 'input') {
       const plain = combined.replace(/^\[[^\]]+\]:\s*/gm, '').replace(/\n+/g, ' ').trim();
+      // The same filter as for answers: filler and small talk stay out of the input box
+      if (this.voiceOnlyQuestions()) {
+        const ids = this._dispatchIds;
+        const verdict = await require('../services/llm.service').classifyUtterance(combined);
+        this._dispatchIds = ids;
+        if (!verdict.answer) {
+          this.noteVoiceOutcome('skipped', verdict.reason);
+          return;
+        }
+      }
       this.sendToChatWindow('chat-insert-text', { text: plain });
       this.showChatWindow();
       this.noteVoiceOutcome('input');

@@ -63,7 +63,12 @@
       .command-item i { font-size: 13px; }
       .command-item span { color: var(--text-2); font-size: var(--fs-xs); }
       .command-item.active { color: var(--accent-text); }
-      .command-item.recording { background: var(--rec); color: #fff; }
+      .command-item.recording { background: var(--rec); color: #fff; animation: rec-breathe 2s ease-in-out infinite; }
+      @keyframes rec-breathe { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--rec) 22%, transparent); } }
+      .command-item i { transition: transform var(--dur-fast) var(--ease); }
+      .command-item:active i { transform: scale(0.9); }
+      #barToast.show { animation: toast-in var(--dur) var(--ease); }
+      @keyframes toast-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
       .command-item.recording:hover { background: color-mix(in srgb, var(--rec) 88%, #000); color: #fff; }
 
       /* Pickers (knowledge base, language, answer style): KnowlySelect "plain"
@@ -163,8 +168,9 @@
         pointer-events: none;
         opacity: 0;
         visibility: hidden;
-        transform: translateY(-4px);
-        transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), visibility var(--dur-fast);
+        transform: translateY(-6px) scale(0.98);
+        transform-origin: top right;
+        transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), visibility var(--dur);
       }
       .shortcuts-popover.is-open { pointer-events: auto; opacity: 1; visibility: visible; transform: none; }
       .shortcuts-popover:not(.quick-popover) { width: 430px; min-width: 0; }
@@ -197,7 +203,9 @@
       .qs-tab:hover { color: var(--text); }
       .qs-tab.active { background: var(--control); color: var(--text); box-shadow: var(--shadow-sm), inset 0 0 0 0.5px var(--border); }
       .qs-page { display: none; }
-      .qs-page.active { display: block; }
+      .qs-page.active { display: block; animation: qs-page-in var(--dur) var(--ease); }
+      @keyframes qs-page-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+      .qs-tab, .qs-seg button { transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
       .qs-section { display: flex; justify-content: space-between; align-items: center; margin: 2px 2px 8px; font: var(--fw-strong) var(--fs-xs) var(--font); color: var(--text-2); }
       .qs-row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; margin-bottom: 8px; font-size: var(--fs-sm); }
       .qs-row label { color: var(--text-2); }

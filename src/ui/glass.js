@@ -38,6 +38,7 @@
   let hovered = true;
   function setOpacity(v) {
     if (v === idleState || !api || !api.setWindowOpacity) return;
+    // («Менше анімацій» is honoured in main: the fade is short either way)
     idleState = v;
     api.setWindowOpacity(v);
   }
@@ -53,7 +54,7 @@
       if (hovered || !lastLook || !lastLook.idleFade) return;
       if (busy()) { scheduleIdle(); return; }
       setOpacity(lastLook.idleOpacity || 0.35);
-    }, 1400);
+    }, 900);
   }
   document.documentElement.addEventListener('mouseenter', () => { hovered = true; scheduleIdle(); });
   document.documentElement.addEventListener('mouseleave', () => { hovered = false; scheduleIdle(); });

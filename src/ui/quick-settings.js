@@ -48,6 +48,12 @@
     if (pop.classList.contains('is-open') && !pop.contains(e.target) && !quickBtn.contains(e.target)) closeQuick();
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeQuick(); });
+  // A click in another program never reaches this page, but the bar window
+  // loses focus: close the popovers then, so they do not hang around.
+  window.addEventListener('blur', () => {
+    if (pop.classList.contains('is-open')) closeQuick();
+    if (keysPop && keysPop.classList.contains('is-open') && ui() && ui().hideShortcutsPopover) ui().hideShortcutsPopover();
+  });
   if (api.onOpenQuickSettings) api.onOpenQuickSettings(() => openQuick());
 
   // ───────── render ─────────

@@ -38,7 +38,6 @@ function typeOptions(type) {
       return {
         resizable: true, // width only, see lockMainWindowHeight()
         minWidth: MAIN_MIN_WIDTH,
-        maxWidth: WINDOW_CONFIGS.main.width,
         closable: false,
         hasShadow: false,
         useContentSize: true,
@@ -110,7 +109,6 @@ class WindowManager {
     this.barAnchor = null;
     this.onBarMoved = null; // (anchor | null) => void, set by the controller
     this.barSize = null; // { width, height } of the bar itself, without popovers
-    this._ownMoveAt = 0;
     this.windowGap = 10;
     this.windowConfigs = WINDOW_CONFIGS;
   }
@@ -288,11 +286,19 @@ class WindowManager {
       window.setContentSize(this.clampMainWidth(newBounds.width), Math.max(1, height));
     });
     window.on('resize', () => {
+      // Our own moves/resizes re-enter here synchronously: ignore those
+      if (this._placing || this._sizingBar) return;
       if (this.bindWindows) this.positionBoundWindows();
     });
-    // A drag by the user (not our own setPosition): remember the place
+    // A drag by the user (not our own moves): follow it while it happens,
+    // so a resize in the middle of a drag cannot pull the bar back, and
+    // save the place when it ends.
+    window.on('move', () => {
+      if (this._placing) return;
+      this.rememberBarPosition({ save: false });
+    });
     window.on('moved', () => {
-      if (Date.now() - this._ownMoveAt < 400) return;
+      if (this._placing) return;
       this.rememberBarPosition();
     });
   }
@@ -313,24 +319,51 @@ class WindowManager {
   setWindowOpacity(sender, value) {
     const win = BrowserWindow.fromWebContents(sender);
     if (!win || win.isDestroyed() || !Number.isFinite(value)) return;
-    try { win.setOpacity(Math.min(1, Math.max(0.1, value))); } catch (_) { /* platform without it */ }
+    const target = Math.min(1, Math.max(0.1, value));
+    // ~16 ms steps with an ease-out curve: fading in is quick (it reacts to
+    // the cursor), fading out is slower and calmer. A few setOpacity calls,
+    // no rendering work.
+    clearInterval(win._knowlyFade);
+    let from;
+    try { from = win.getOpacity(); } catch (_) { return; }
+    const duration = target > from ? 140 : 320;
+    const started = Date.now();
+    win._knowlyFade = setInterval(() => {
+      if (win.isDestroyed()) { clearInterval(win._knowlyFade); return; }
+      const t = Math.min(1, (Date.now() - started) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      try { win.setOpacity(from + (target - from) * eased); } catch (_) { clearInterval(win._knowlyFade); return; }
+      if (t >= 1) clearInterval(win._knowlyFade);
+    }, 16);
   }
 
-  /** Moves a window without it counting as the user's drag. */
+  /**
+   * Moves a window without it counting as the user's drag. Never setPosition:
+   * on a frameless thickFrame:false window (Windows, fractional scaling) it
+   * re-applies the outer size as the content size, so every move made the
+   * window 1 px wider. The bar crept up to its 900 px cap that way and then
+   * ignored every smaller size (popovers hung past it, the bar was cut).
+   */
   placeWindow(win, x, y) {
-    this._ownMoveAt = Date.now();
-    win.setPosition(Math.round(x), Math.round(y));
+    if (!win || win.isDestroyed() || this._placing) return;
+    const c = win.getContentBounds();
+    // Within a pixel is "there" (fractional scaling rounds both ways)
+    if (Math.abs(c.x - x) <= 1 && Math.abs(c.y - y) <= 1) return;
+    this._placing = true;
+    try { win.setContentBounds({ x: Math.round(x), y: Math.round(y), width: c.width, height: c.height }); }
+    finally { this._placing = false; }
   }
 
   /** The bar is where the user left it (relative to its display's work area). */
-  rememberBarPosition() {
+  rememberBarPosition({ save = true } = {}) {
     const mainWindow = this.windows.get('main');
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    const [x, y] = mainWindow.getPosition();
+    const { x, y } = mainWindow.getContentBounds();
     this.currentDisplay = screen.getDisplayNearestPoint({ x, y });
     const area = this.workArea();
     this.barAnchor = { dx: x - area.x, dy: y - area.y };
-    if (this.onBarMoved) this.onBarMoved(this.barAnchor);
+    if (save && this.onBarMoved) this.onBarMoved(this.barAnchor);
+    // The answer window follows the bar
     if (this.bindWindows) this.positionBoundWindows();
   }
 
@@ -353,14 +386,17 @@ class WindowManager {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (bar && Number(bar.width) > 0) this.barSize = { width: Math.round(bar.width), height: Math.round(bar.height) || 0 };
     const h = Math.max(1, Math.round(Number(height) || 1));
-    mainWindow.setContentSize(this.clampMainWidth(Number(width)), h);
+    this._sizingBar = true;
+    try { mainWindow.setContentSize(this.clampMainWidth(Number(width)), h); }
+    finally { this._sizingBar = false; }
+    if (this.bindWindows) this.positionBoundWindows();
   }
 
   /** Dragging the bar by its handle. */
   moveMainWindow(deltaX, deltaY) {
     const mainWindow = this.windows.get('main');
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    const [x, y] = mainWindow.getPosition();
+    const { x, y } = mainWindow.getContentBounds();
     this.placeWindow(mainWindow, x + deltaX, y + deltaY);
     this.rememberBarPosition();
   }
@@ -724,7 +760,7 @@ class WindowManager {
       transcripts: { x: x + 24, y: y + Math.round(height / 3) }
     };
     const position = positions[type] || { x: x + 100, y: y + TOP_MARGIN };
-    window.setPosition(position.x, position.y);
+    this.placeWindow(window, position.x, position.y);
   }
 
   /**
@@ -746,8 +782,7 @@ class WindowManager {
     let y = this.barAnchor ? areaY + this.barAnchor.dy : areaY + TOP_MARGIN;
     x = clamp(x, areaX, areaX + areaWidth - barWidth);
     y = clamp(y, areaY, areaY + areaHeight - barHeight);
-    const [curX, curY] = mainWindow.getPosition();
-    if (curX !== x || curY !== y) this.placeWindow(mainWindow, x, y);
+    this.placeWindow(mainWindow, x, y);
 
     if (!llmWindow || llmWindow.isDestroyed()) return;
     const [llmWidth] = llmWindow.getSize();
@@ -805,7 +840,7 @@ class WindowManager {
   centerWindow(window) {
     const { x, y, width } = this.workArea();
     const [windowWidth] = window.getSize();
-    window.setPosition(x + Math.round((width - windowWidth) / 2), y + TOP_MARGIN);
+    this.placeWindow(window, x + Math.round((width - windowWidth) / 2), y + TOP_MARGIN);
   }
 
   // ── Following the active display ────────────────────────────────────────
@@ -839,7 +874,7 @@ class WindowManager {
       const newX = type === 'chat'
         ? x + width - windowWidth - 50
         : x + Math.round((width - windowWidth) / 2);
-      window.setPosition(Math.round(newX), y + TOP_MARGIN);
+      this.placeWindow(window, newX, y + TOP_MARGIN);
       pinOnTop(window);
       if (window.isVisible()) this.showOnCurrentDesktop(window);
     });
