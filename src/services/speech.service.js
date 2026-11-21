@@ -400,11 +400,10 @@ const whisperModels = require('../core/whisper-models');
 const APP_ROOT = path.resolve(__dirname, '..', '..');
 const SystemAudioChannel = require('./system-audio-channel');
 
-const { loadAzureSpeechSdk } = require('./azure-sdk');
+const stt = require('./stt');
 
 // Both are loaded on first use, not at startup: the Azure SDK only when Azure
 // is the provider, the recorder only when the native mic path records.
-let sdk = null;
 let recorder;
 function loadRecorder() {
   if (recorder === undefined) {
@@ -462,14 +461,12 @@ const WORKER_START_DELAY_MS = 2000;
 class SpeechService extends EventEmitter {
   constructor() {
     super();
-    this.recognizer = null;
     this.isRecording = false;
-    this.audioConfig = null;
-    this.speechConfig = null;
+    this.streams = {};
+    this._streamText = {};
     this.sessionStartTime = null;
     this.retryCount = 0;
     this.maxRetries = 3;
-    this.pushStream = null;
     this.recording = null;
     this.available = false;
     this.provider = 'disabled';
@@ -508,16 +505,15 @@ class SpeechService extends EventEmitter {
     this._cleanup();
     this.provider = 'disabled';
     this.available = false;
-    this.speechConfig = null;
     this.whisperCommand = null;
 
     const provider = this._getConfiguredProvider();
     this.provider = provider;
 
-    if (provider === 'azure') {
-      // Free the Whisper process (Python + torch, ~0.5 GB RAM) when Azure takes over.
+    if (stt.isStreamingProvider(provider)) {
+      // Free the Whisper process (Python + torch, ~0.5 GB RAM) when a cloud provider takes over.
       this.whisperWorker.close();
-      this._initializeAzureClient();
+      this._initializeStreamingClient();
       return;
     }
 
@@ -526,63 +522,35 @@ class SpeechService extends EventEmitter {
       return;
     }
 
-    const reason = 'Speech recognition disabled. Configure Azure or local Whisper.';
+    const reason = 'Speech recognition disabled. Configure a speech provider or local Whisper.';
     logger.warn(reason);
     this.emit('status', reason);
   }
 
-  _initializeAzureClient() {
-    try {
-      sdk = loadAzureSpeechSdk();
-      if (!sdk) {
-        throw new Error('Azure Speech SDK dependency is not installed');
-      }
-
-      if (!loadRecorder() || typeof recorder.record !== 'function') {
-        throw new Error('Local microphone recorder dependency is not installed');
-      }
-
-      const subscriptionKey = this._getSetting('azureKey') || process.env.AZURE_SPEECH_KEY;
-      const region = this._getSetting('azureRegion') || process.env.AZURE_SPEECH_REGION;
-
-      if (!subscriptionKey || !region) {
-        const reason = 'Azure Speech credentials not found. Speech recognition disabled.';
-        logger.warn('Speech service disabled (missing Azure credentials)');
-        this.emit('status', reason);
-        return;
-      }
-
-      this.speechConfig = sdk.SpeechConfig.fromSubscription(subscriptionKey, region);
-
-      const azureConfig = config.get('speech.azure') || {};
-      this.speechConfig.speechRecognitionLanguage = azureConfig.language || 'en-US';
-      this.speechConfig.outputFormat = sdk.OutputFormat.Detailed;
-      this.speechConfig.setProperty(sdk.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, '5000');
-      this.speechConfig.setProperty(sdk.PropertyId.SpeechServiceConnection_EndSilenceTimeoutMs, '2000');
-      this.speechConfig.setProperty(sdk.PropertyId.Speech_SegmentationSilenceTimeoutMs, '2000');
-
-      if (azureConfig.enableDictation) {
-        this.speechConfig.enableDictation();
-      }
-
-      if (azureConfig.enableAudioLogging) {
-        this.speechConfig.enableAudioLogging();
-      }
-
-      this.available = true;
-      logger.info('Azure Speech service initialized successfully', {
-        region,
-        language: azureConfig.language || 'en-US'
-      });
-      this.emit('status', 'Azure Speech Services ready');
-    } catch (error) {
-      logger.error('Failed to initialize Azure Speech client', {
-        error: error.message,
-        stack: error.stack
-      });
-      this.available = false;
-      this.emit('status', 'Azure speech unavailable');
+  /**
+   * Cloud streaming providers (src/services/stt): nothing to probe at startup,
+   * the key is checked when listening starts (and with "Перевірити" in
+   * KnOwly Settings). Available = credentials present.
+   */
+  _initializeStreamingClient() {
+    const name = stt.label(this.provider);
+    if (!stt.hasCredentials(this.provider, this._streamEnv())) {
+      logger.warn('Speech provider has no credentials', { provider: this.provider });
+      this.emit('status', `${name}: немає ключа API. Додайте його в KnOwly Settings → Слухання.`);
+      return;
     }
+    this.available = true;
+    logger.info('Streaming speech provider ready', { provider: this.provider });
+    this.emit('status', `${name} ready`);
+  }
+
+  /** process.env plus values typed in the old built-in settings window. */
+  _streamEnv() {
+    return {
+      ...process.env,
+      AZURE_SPEECH_KEY: this._getSetting('azureKey') || process.env.AZURE_SPEECH_KEY,
+      AZURE_SPEECH_REGION: this._getSetting('azureRegion') || process.env.AZURE_SPEECH_REGION
+    };
   }
 
   /**
@@ -659,8 +627,8 @@ class SpeechService extends EventEmitter {
       this.sessionStartTime = Date.now();
       this.retryCount = 0;
 
-      if (this.provider === 'azure') {
-        this._startAzureRecording();
+      if (stt.isStreamingProvider(this.provider)) {
+        this._startStreamingRecording();
         return;
       }
 
@@ -677,119 +645,110 @@ class SpeechService extends EventEmitter {
     }
   }
 
-  _startAzureRecording() {
-    if (!this.speechConfig) {
-      throw new Error('Azure Speech client not initialized');
-    }
+  // ── Streaming providers (Azure, Soniox, ElevenLabs, Speechmatics) ───────
 
+  /**
+   * One stream per audio source (mic, system sound). Each stream's final
+   * text is collected until the provider signals the end of an utterance,
+   * then emitted as one 'transcription' (voice.js coalesces further).
+   * 'recording-started' goes out at once: audio is buffered by the stream
+   * until the provider accepts it, so the first words are not lost.
+   */
+  _startStreamingRecording() {
     this._cleanup();
     this.isRecording = true;
+    this.useRendererCapture = process.platform === 'win32' || process.platform === 'darwin';
+    const mode = this.getListenMode();
+    const sources = [];
+    if (mode !== 'system') sources.push('mic');
+    if (mode !== 'mic' && this.isSystemAudioCaptureEnabled()) sources.push('system');
 
-    try {
-      // Push stream default format is 16 kHz / 16-bit / mono PCM, which is
-      // exactly what the renderer's Web Audio capture sends.
-      this.pushStream = sdk.AudioInputStream.createPushStream();
-      this.audioConfig = sdk.AudioConfig.fromStreamInput(this.pushStream);
-      // On Windows/macOS there is no sox/arecord, so (like the Whisper path)
-      // audio comes from the renderer via getUserMedia -> 'audio-chunk' IPC.
-      // Previously Azure always used the native recorder and failed on
-      // Windows with "Microphone capture needs sox or arecord".
-      this.useRendererCapture = process.platform === 'win32' || process.platform === 'darwin';
-      if (!this.useRendererCapture) {
-        this._startMicrophoneCapture();
+    const name = stt.label(this.provider);
+    const env = this._streamEnv();
+    this.streams = {};
+    this._streamText = {};
+    for (const source of sources) {
+      let stream;
+      try {
+        stream = stt.createStream(this.provider, { source, logger, env });
+      } catch (error) {
+        this.emit('error', `${name}: ${error.message}`);
+        continue;
       }
-      this.recognizer = new sdk.SpeechRecognizer(this.speechConfig, this.audioConfig);
-    } catch (error) {
-      logger.error('Failed to start Azure recording session', { error: error.message });
-      this.emit('error', `Audio configuration failed: ${error.message}`);
+      this.streams[source] = stream;
+      this._streamText[source] = '';
+      this._wireStream(stream, source);
+      stream.start().then(
+        () => logger.info('Speech stream started', { provider: this.provider, source }),
+        (error) => {
+          logger.error('Speech stream failed to start', { provider: this.provider, source, error: error.message });
+          this.emit('error', error.message);
+          this._onStreamGone(source);
+        }
+      );
+    }
+    if (!Object.keys(this.streams).length) {
       this.isRecording = false;
-      this._cleanup();
       return;
     }
-
-    // Emit only once the push stream exists, so the renderer starts sending
-    // audio into a ready pipeline (and doesn't start at all on failure).
+    if (!this.useRendererCapture && this.streams.mic) this._startMicrophoneCapture();
     this.emit('recording-started', this._recordingStartedPayload());
-    this.emit('status', 'Azure recording started');
+    this.emit('status', `${name} recording started`);
+  }
 
-    this.recognizer.recognizing = (s, e) => {
-      try {
-        if (e.result.reason === sdk.ResultReason.RecognizingSpeech) {
-          this.emit('interim-transcription', e.result.text, { source: 'mic' });
-        }
-      } catch (error) {
-        logger.error('Error in recognizing handler', { error: error.message });
+  _wireStream(stream, source) {
+    const join = (a, b) => {
+      if (!a) return String(b || '').replace(/^\s+/, '');
+      if (!b) return a;
+      return /^[\s,.!?;:)»]/.test(b) || /\s$/.test(a) ? a + b : `${a} ${b}`;
+    };
+    stream.on('partial', (text) => {
+      const shown = join(this._streamText[source] || '', text).trim();
+      if (shown) this.emit('interim-transcription', shown, { source });
+    });
+    stream.on('final', (text) => {
+      this._streamText[source] = join(this._streamText[source] || '', text);
+    });
+    stream.on('turn', () => this._flushStreamText(source));
+    stream.on('reconnecting', (attempt) => {
+      this.emit('status', `${stream.label}: з'єднання втрачено, перепідключення (${attempt})…`);
+    });
+    stream.on('error', (error) => {
+      logger.warn('Speech stream error', { provider: this.provider, source, error: error.message, fatal: !!error.fatal });
+      this.emit('error', error.message);
+      if (error.fatal) this._onStreamGone(source);
+    });
+  }
+
+  _flushStreamText(source) {
+    const text = String((this._streamText && this._streamText[source]) || '').trim();
+    if (this._streamText) this._streamText[source] = '';
+    if (text) this.emit('transcription', text, { source });
+  }
+
+  /** A stream died (bad key, lost connection): stop when none is left. */
+  _onStreamGone(source) {
+    if (!this.streams || !this.streams[source]) return;
+    this._flushStreamText(source);
+    const stream = this.streams[source];
+    delete this.streams[source];
+    stream.stop().catch(() => {});
+    if (this.isRecording && !Object.keys(this.streams).length) this.stopRecording();
+  }
+
+  async _stopStreaming() {
+    const streams = this.streams || {};
+    this.streams = {};
+    if (this.recording) {
+      try { this.recording.stop(); } catch (_) { /* stopped */ }
+      this.recording = null;
+    }
+    await Promise.all(Object.entries(streams).map(async ([source, stream]) => {
+      try { await stream.stop(); } catch (error) {
+        logger.warn('Speech stream stop failed', { source, error: error.message });
       }
-    };
-
-    this.recognizer.recognized = (s, e) => {
-      try {
-        if (e.result.reason === sdk.ResultReason.RecognizedSpeech && e.result.text && e.result.text.trim()) {
-          this.emit('transcription', e.result.text, { source: 'mic' });
-        }
-      } catch (error) {
-        logger.error('Error in recognized handler', { error: error.message });
-      }
-    };
-
-    this.recognizer.canceled = (s, e) => {
-      logger.warn('Recognition session canceled', {
-        reason: e.reason,
-        errorCode: e.errorCode,
-        errorDetails: e.errorDetails
-      });
-
-      if (e.reason === sdk.CancellationReason.Error) {
-        const details = e.errorDetails || '';
-        // Auth failures also arrive as WebSocket code 1006, so check the HTTP
-        // status first; otherwise a wrong key/region looks like a network issue.
-        if (/\b401\b/.test(details)) {
-          this.emit('error', 'Azure відхилив ключ (401): ключ не підходить до регіону AZURE_SPEECH_REGION або належить іншому ресурсу.');
-        } else if (/\b403\b/.test(details)) {
-          this.emit('error', 'Azure заборонив доступ (403): перевірте підписку/квоту ресурсу Speech.');
-        } else if (details.includes('1006')) {
-          this.emit('error', 'Network connection failed. Please check your internet connection.');
-        } else if (details.includes('InvalidServiceCredentials')) {
-          this.emit('error', 'Invalid Azure Speech credentials. Please check AZURE_SPEECH_KEY and AZURE_SPEECH_REGION.');
-        } else if (details.includes('Forbidden')) {
-          this.emit('error', 'Access denied. Please check your Azure Speech service subscription and region.');
-        } else if (details.includes('AudioInputMicrophone_InitializationFailure')) {
-          this.emit('error', 'Microphone initialization failed. Please check microphone permissions and availability.');
-        } else {
-          this.emit('error', `Recognition error: ${details}`);
-        }
-      }
-
-      this.stopRecording();
-    };
-
-    this.recognizer.sessionStarted = (s, e) => {
-      logger.info('Recognition session started', { sessionId: e.sessionId });
-    };
-
-    this.recognizer.sessionStopped = () => {
-      this.stopRecording();
-    };
-
-    const startTimeout = setTimeout(() => {
-      logger.error('Recognition start timeout');
-      this.emit('error', 'Speech recognition start timeout. Please try again.');
-      this.stopRecording();
-    }, 10000);
-
-    this.recognizer.startContinuousRecognitionAsync(
-      () => {
-        clearTimeout(startTimeout);
-        logger.info('Continuous Azure speech recognition started successfully');
-      },
-      (error) => {
-        clearTimeout(startTimeout);
-        logger.error('Failed to start continuous recognition', { error: error.toString() });
-        this.emit('error', `Recognition startup failed: ${error}`);
-        this.isRecording = false;
-        this._cleanup();
-      }
-    );
+      this._flushStreamText(source);
+    }));
   }
 
   _startWhisperRecording() {
@@ -924,15 +883,15 @@ class SpeechService extends EventEmitter {
       return;
     }
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    if (stt.isStreamingProvider(this.provider)) {
+      const stream = this.streams && this.streams[source === 'system' ? 'system' : 'mic'];
+      if (stream) stream.write(buffer);
+      return;
+    }
     if (source === 'system') {
       if (this.isSystemAudioCaptureEnabled()) {
         this.systemChannel.write(buffer);
       }
-      return;
-    }
-    if (this.provider === 'azure') {
-      // Same routing as native capture: write into the Azure push stream.
-      this._handleAudioChunk(buffer);
       return;
     }
     if (this.provider === 'whisper') {
@@ -1098,24 +1057,15 @@ class SpeechService extends EventEmitter {
       sessionDuration: `${sessionDuration}ms`
     });
 
-    if (this.provider === 'azure' && this.recognizer) {
-      this.systemChannel.finalize().catch((error) => {
-        logger.error('Failed to stop system-audio channel', { error: error.message });
+    if (stt.isStreamingProvider(this.provider)) {
+      // The last words are still on their way: wait for them (≤ 4 s).
+      this.isProcessingAudio = true;
+      this.emit('recording-stopped');
+      this._stopStreaming().finally(() => {
+        this.isProcessingAudio = false;
+        this.emit('transcription-complete');
+        this.emit('status', 'Recording stopped');
       });
-      try {
-        this.recognizer.stopContinuousRecognitionAsync(
-          () => {
-            this._finalizeStop('Recording stopped');
-          },
-          (error) => {
-            logger.error('Error during recognition stop', { error: error.toString() });
-            this._finalizeStop('Recording stopped');
-          }
-        );
-      } catch (error) {
-        logger.error('Error stopping recognizer', { error: error.message });
-        this._finalizeStop('Recording stopped');
-      }
       return;
     }
 
@@ -1186,26 +1136,6 @@ class SpeechService extends EventEmitter {
       this.segmentTimer = null;
     }
 
-    if (this.recognizer) {
-      try {
-        this.recognizer.close();
-      } catch (error) {
-        logger.error('Error closing recognizer', { error: error.message });
-      }
-      this.recognizer = null;
-    }
-
-    if (this.audioConfig) {
-      try {
-        if (typeof this.audioConfig.close === 'function') {
-          this.audioConfig.close();
-        }
-      } catch (error) {
-        logger.error('Error closing audio config', { error: error.message });
-      }
-      this.audioConfig = null;
-    }
-
     if (this.recording) {
       try {
         this.recording.stop();
@@ -1213,17 +1143,6 @@ class SpeechService extends EventEmitter {
         logger.error('Error stopping audio recording', { error: error.message });
       }
       this.recording = null;
-    }
-
-    if (this.pushStream) {
-      try {
-        if (typeof this.pushStream.close === 'function') {
-          this.pushStream.close();
-        }
-      } catch (error) {
-        logger.error('Error closing push stream', { error: error.message });
-      }
-      this.pushStream = null;
     }
 
     this.segmentBuffers = [];
@@ -1236,6 +1155,10 @@ class SpeechService extends EventEmitter {
     this.useRendererCapture = false;
     if (this.systemChannel) {
       this.systemChannel.close();
+    }
+    if (this.streams) {
+      Object.values(this.streams).forEach((stream) => stream.stop().catch(() => {}));
+      this.streams = {};
     }
   }
 
@@ -1286,20 +1209,10 @@ class SpeechService extends EventEmitter {
   }
 
   async testConnection() {
-    if (this.provider === 'azure') {
-      if (!this.speechConfig) {
-        throw new Error('Speech service not initialized');
-      }
-
-      try {
-        const audioConfig = sdk.AudioConfig.fromDefaultMicrophoneInput();
-        const recognizer = new sdk.SpeechRecognizer(this.speechConfig, audioConfig);
-        recognizer.close();
-        audioConfig.close();
-        return { success: true, message: 'Azure connection test successful' };
-      } catch (error) {
-        return { success: false, message: error.message };
-      }
+    if (stt.isStreamingProvider(this.provider)) {
+      return this.available
+        ? { success: true, message: `${stt.label(this.provider)}: ключ задано` }
+        : { success: false, message: `${stt.label(this.provider)}: немає ключа API` };
     }
 
     if (this.provider === 'whisper') {
@@ -1333,7 +1246,7 @@ class SpeechService extends EventEmitter {
       provider: this.provider,
       isRecording: this.isRecording,
       isProcessingAudio: this.isProcessingAudio,
-      isInitialized: this.provider === 'azure' ? !!this.speechConfig : !!this.whisperCommand,
+      isInitialized: stt.isStreamingProvider(this.provider) ? !!this.available : !!this.whisperCommand,
       sessionDuration: this.sessionStartTime ? Date.now() - this.sessionStartTime : 0,
       retryCount: this.retryCount,
       effectiveSettings: {
@@ -1357,8 +1270,8 @@ class SpeechService extends EventEmitter {
   }
 
   isAvailable() {
-    if (this.provider === 'azure') {
-      return !!this.speechConfig && !!this.available;
+    if (stt.isStreamingProvider(this.provider)) {
+      return !!this.available;
     }
 
     if (this.provider === 'whisper') {
@@ -1382,7 +1295,7 @@ class SpeechService extends EventEmitter {
   _getConfiguredProvider() {
     const provider = String(this._getSetting('speechProvider') || process.env.SPEECH_PROVIDER || '').trim().toLowerCase();
 
-    if (provider === 'azure' || provider === 'whisper') {
+    if (provider === 'whisper' || stt.isStreamingProvider(provider)) {
       return provider;
     }
 
@@ -2027,12 +1940,8 @@ class SpeechService extends EventEmitter {
       return;
     }
 
-    if (this.provider === 'azure' && this.pushStream) {
-      try {
-        this.pushStream.write(chunk);
-      } catch (error) {
-        logger.error('Error writing audio data to Azure push stream', { error: error.message });
-      }
+    if (stt.isStreamingProvider(this.provider)) {
+      if (this.streams && this.streams.mic) this.streams.mic.write(Buffer.from(chunk));
       return;
     }
 

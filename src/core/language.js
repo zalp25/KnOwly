@@ -21,6 +21,21 @@ const WHISPER_INITIAL_PROMPT =
   'динамічне програмування, binary search, two pointers, sliding window, ' +
   'Python, C++, Java, JavaScript, O(n log n).';
 
+/**
+ * English tech terms that come up inside Ukrainian speech. Streaming
+ * providers get them as vocabulary (Soniox context terms, ElevenLabs
+ * keyterms, Speechmatics additional_vocab, Azure phrase list) so they are
+ * spelled in Latin script instead of being transliterated.
+ */
+const TECH_TERMS = [
+  'Python', 'JavaScript', 'TypeScript', 'Java', 'C++', 'C#', 'Go', 'Rust', 'Kotlin', 'SQL',
+  'React', 'Node.js', 'Docker', 'Kubernetes', 'Git', 'GitHub', 'Linux', 'API', 'REST', 'JSON',
+  'HTTP', 'frontend', 'backend', 'framework', 'deploy', 'commit', 'pull request', 'merge',
+  'binary search', 'two pointers', 'sliding window', 'hash map', 'linked list', 'stack', 'queue',
+  'heap', 'graph', 'BFS', 'DFS', 'dynamic programming', 'recursion', 'Big O', 'O(n log n)',
+  'machine learning', 'neural network', 'LLM', 'prompt', 'dataset', 'NumPy', 'pandas', 'MATLAB'
+];
+
 const TRANSCRIPTION_HALLUCINATIONS = [
   // Ukrainian
   'дякую за перегляд',
@@ -75,5 +90,6 @@ module.exports = {
   TRANSCRIPTION_ERRORS_DIRECTIVE,
   RESPONSE_LANGUAGE_DIRECTIVE,
   WHISPER_INITIAL_PROMPT,
+  TECH_TERMS,
   TRANSCRIPTION_HALLUCINATIONS
 };

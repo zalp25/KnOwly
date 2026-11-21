@@ -1,0 +1,66 @@
+/**
+ * Streaming speech-to-text providers: registry, settings from .env, factory.
+ * Provider modules (and their SDK / `ws`) load only when a stream is created.
+ *
+ * Shared settings (.env):
+ *   SPEECH_LANGUAGES  languages spoken, most frequent first (default "uk,en,ru"):
+ *                     used as hints / auto-detect candidates for code-switching
+ *   SPEECH_VOCAB      extra terms, comma separated, on top of language.js TECH_TERMS
+ */
+const { TECH_TERMS } = require('../../core/language');
+
+const PROVIDERS = {
+  azure: {
+    label: 'Azure',
+    load: () => require('./azure').AzureStream,
+    keyEnv: 'AZURE_SPEECH_KEY',
+    settings: (env) => ({ key: env.AZURE_SPEECH_KEY, region: env.AZURE_SPEECH_REGION }),
+    hasCredentials: (env) => !!(clean(env.AZURE_SPEECH_KEY) && clean(env.AZURE_SPEECH_REGION))
+  }
+};
+
+function clean(value) {
+  return String(value || '').trim();
+}
+
+function list(value, fallback) {
+  const items = clean(value).split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
+  return items.length ? items : fallback;
+}
+
+function isStreamingProvider(provider) {
+  return Object.prototype.hasOwnProperty.call(PROVIDERS, provider);
+}
+
+function hasCredentials(provider, env = process.env) {
+  const p = PROVIDERS[provider];
+  return !!p && p.hasCredentials(env);
+}
+
+function label(provider) {
+  return (PROVIDERS[provider] && PROVIDERS[provider].label) || provider;
+}
+
+/** Languages (ISO 639-1, primary first) and vocabulary shared by all providers. */
+function commonSettings(env = process.env) {
+  const languages = list(env.SPEECH_LANGUAGES, ['uk', 'en', 'ru']).map((l) => l.toLowerCase().slice(0, 5));
+  const extra = list(env.SPEECH_VOCAB, []);
+  const terms = [...new Set([...extra, ...TECH_TERMS])];
+  return { languages, terms };
+}
+
+function settingsFor(provider, env = process.env) {
+  const p = PROVIDERS[provider];
+  if (!p) throw new Error(`Unknown speech provider: ${provider}`);
+  return { ...commonSettings(env), ...p.settings(env) };
+}
+
+/** A new stream for one audio source of one recording session. */
+function createStream(provider, { source, logger, env = process.env }) {
+  const p = PROVIDERS[provider];
+  if (!p) throw new Error(`Unknown speech provider: ${provider}`);
+  const Stream = p.load();
+  return new Stream({ source, logger, settings: settingsFor(provider, env) });
+}
+
+module.exports = { PROVIDERS, isStreamingProvider, hasCredentials, label, commonSettings, settingsFor, createStream };
