@@ -25,7 +25,7 @@
         background: var(--surface);
         box-shadow: inset 0 0 0 0.5px var(--border-strong), inset 0 1px 0 var(--highlight);
         color: var(--text);
-        font: var(--fs-md)/var(--lh) var(--font);
+        font: var(--fw-body) var(--fs-md)/var(--lh) var(--font);
         -webkit-app-region: drag;
       }
 
@@ -41,7 +41,7 @@
         cursor: move;
         -webkit-app-region: drag;
       }
-      .header-title { display: flex; align-items: center; gap: 8px; font: 600 var(--fs-md) var(--font-display); color: var(--text); }
+      .header-title { display: flex; align-items: center; gap: 8px; font: var(--fw-strong) var(--fs-md) var(--font-display); color: var(--text); }
       .header-title i { color: var(--text-3); font-size: 12px; }
       .header-actions { display: flex; align-items: center; gap: 4px; -webkit-app-region: no-drag; }
       .icon-button {
@@ -70,7 +70,7 @@
         animation: msg-in var(--dur) var(--ease);
       }
       @keyframes msg-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-      .message-time { margin-bottom: 3px; font-size: var(--fs-2xs); font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+      .message-time { margin-bottom: 3px; font-size: var(--fs-2xs); font-weight: var(--fw-medium); color: var(--text-3); font-variant-numeric: tabular-nums; }
       .message-text { font-size: var(--fs-md); line-height: var(--lh-text); color: var(--text); white-space: pre-wrap; max-width: 100%; }
 
       /* You: a tinted bubble on the right */
@@ -115,7 +115,7 @@
       .answer-actions button {
         height: 24px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px;
         border: 0; border-radius: var(--r-pill); background: transparent; box-shadow: inset 0 0 0 0.5px var(--border);
-        color: var(--text-2); font: 500 var(--fs-2xs) var(--font); cursor: pointer;
+        color: var(--text-2); font: var(--fw-medium) var(--fs-2xs) var(--font); cursor: pointer;
       }
       .answer-actions button:hover:not(:disabled) { color: var(--text); background: var(--hover); }
       .answer-actions button:disabled { opacity: 0.7; cursor: default; }
@@ -147,7 +147,7 @@
         resize: none;
         background: transparent;
         color: var(--text);
-        font: var(--fs-md)/1.45 var(--font);
+        font: var(--fw-body) var(--fs-md)/1.45 var(--font);
         overflow-y: auto;
       }
       .input-field::placeholder { color: var(--text-3); }
@@ -186,7 +186,7 @@
       .voice-pending .vp-bar { height: 2px; margin-top: 4px; border-radius: 1px; background: var(--ok); transform-origin: left; }
       .voice-pending button {
         height: 24px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: var(--control);
-        box-shadow: inset 0 0 0 0.5px var(--border); color: var(--text); font: 500 var(--fs-xs) var(--font); cursor: pointer;
+        box-shadow: inset 0 0 0 0.5px var(--border); color: var(--text); font: var(--fw-medium) var(--fs-xs) var(--font); cursor: pointer;
       }
 
       /* Live transcript while speaking */
@@ -202,7 +202,7 @@
       .interaction-indicator {
         position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1000;
         padding: 8px 16px; border-radius: var(--r-pill); background: var(--popover); box-shadow: var(--shadow-md);
-        color: var(--text); font-size: var(--fs-sm); font-weight: 500;
+        color: var(--text); font-size: var(--fs-sm); font-weight: var(--fw-medium);
         opacity: 0; pointer-events: none; transition: opacity var(--dur) var(--ease);
       }
       .interaction-indicator.show { opacity: 1; }

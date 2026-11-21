@@ -895,6 +895,9 @@
     const prefs = currentLookPrefs();
     const look = Look.normalizeAppearance(prefs);
     Look.applyToRoot(look, document.documentElement, { nativeMaterial: nativeOn });
+    // Dark logo on light surfaces (assets/icons/logo-mark-dark.png)
+    const logo = document.documentElement.dataset.theme === 'light' ? 'logo-mark-dark.png' : 'logo-mark.png';
+    $$('img[data-logo]').forEach((img) => { if (!img.src.endsWith(logo)) img.src = '../assets/icons/' + logo; });
     const key = `${look.theme}|${look.material}`;
     if (key !== chromeKey && window.knowly.setLook) {
       chromeKey = key;

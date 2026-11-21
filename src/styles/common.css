@@ -27,7 +27,7 @@ body {
   background: var(--control);
   box-shadow: var(--shadow-sm), inset 0 0 0 0.5px var(--border);
   color: var(--text);
-  font: 500 var(--fs-sm) var(--font);
+  font: var(--fw-medium) var(--fs-sm) var(--font);
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
@@ -61,9 +61,9 @@ body {
 .text-center { text-align: center; }
 .text-left { text-align: left; }
 .text-right { text-align: right; }
-.font-bold { font-weight: 600; }
-.font-medium { font-weight: 500; }
-.font-normal { font-weight: 400; }
+.font-bold { font-weight: var(--fw-strong); }
+.font-medium { font-weight: var(--fw-medium); }
+.font-normal { font-weight: var(--fw-body); }
 .text-xs { font-size: var(--fs-2xs); }
 .text-sm { font-size: var(--fs-sm); }
 .text-base { font-size: var(--fs-md); }

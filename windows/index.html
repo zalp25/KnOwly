@@ -32,7 +32,7 @@
         background: var(--surface);
         box-shadow: inset 0 0 0 0.5px var(--border-strong), inset 0 1px 0 var(--highlight);
         color: var(--text);
-        font: 500 var(--fs-sm) var(--font);
+        font: var(--fw-medium) var(--fs-sm) var(--font);
         flex-wrap: nowrap;
         overflow: visible;
         -webkit-app-region: drag;
@@ -70,7 +70,7 @@
         outline: none;
         background: transparent;
         color: var(--text);
-        font: 500 var(--fs-sm) var(--font);
+        font: var(--fw-medium) var(--fs-sm) var(--font);
         padding: 0 14px 0 0;
         min-width: 0;
         max-width: 150px;
@@ -128,7 +128,7 @@
       .chip-logo { width: 13px; height: 13px; flex: none; }
 
       /* Inline toast on the bar (quick-settings.js knowlyBarToast) */
-      #barToast { display: none; padding: 0 6px; color: var(--ok); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+      #barToast { display: none; padding: 0 6px; color: var(--ok); font-size: var(--fs-xs); font-weight: var(--fw-strong); white-space: nowrap; }
       #barToast.show { display: inline; }
       #barToast.error { color: var(--err); }
       #barToast.error.show { display: inline-block; max-width: 460px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
@@ -157,14 +157,14 @@
         align-items: center;
         gap: 8px;
         margin: 2px 2px 10px;
-        font: 600 var(--fs-md) var(--font);
+        font: var(--fw-strong) var(--fs-md) var(--font);
         color: var(--text);
       }
       .shortcuts-title i, .qs-title i { color: var(--text-3); font-size: 12px; }
       .shortcuts-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
       .shortcuts-table th, .shortcuts-table td { padding: 6px 8px; border-bottom: 0.5px solid var(--separator); vertical-align: middle; color: var(--text); }
       .shortcuts-table tr:last-child td { border-bottom: 0; }
-      .shortcuts-table th { text-align: left; font-weight: 600; color: var(--text-2); }
+      .shortcuts-table th { text-align: left; font-weight: var(--fw-strong); color: var(--text-2); }
       .shortcuts-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 2px 0; font-size: var(--fs-xs); color: var(--text-3); }
       .shortcuts-footer a { color: var(--accent-text); text-decoration: none; }
 
@@ -174,21 +174,21 @@
       .qs-tab {
         flex: 1; height: 26px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
         border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2);
-        font: 500 var(--fs-xs) var(--font); cursor: pointer;
+        font: var(--fw-medium) var(--fs-xs) var(--font); cursor: pointer;
       }
       .qs-tab i { font-size: 11px; }
       .qs-tab:hover { color: var(--text); }
       .qs-tab.active { background: var(--control); color: var(--text); box-shadow: var(--shadow-sm), inset 0 0 0 0.5px var(--border); }
       .qs-page { display: none; }
       .qs-page.active { display: block; }
-      .qs-section { display: flex; justify-content: space-between; align-items: center; margin: 2px 2px 8px; font: 600 var(--fs-xs) var(--font); color: var(--text-2); }
+      .qs-section { display: flex; justify-content: space-between; align-items: center; margin: 2px 2px 8px; font: var(--fw-strong) var(--fs-xs) var(--font); color: var(--text-2); }
       .qs-row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; margin-bottom: 8px; font-size: var(--fs-sm); }
       .qs-row label { color: var(--text-2); }
       .qs-row-stack { grid-template-columns: 1fr; gap: 6px; }
       .qs-control, .qs-row select, .qs-row input[type=text], .qs-row input[type=password] {
         width: 100%; box-sizing: border-box; height: var(--ctl-h); padding: 0 9px; border-radius: var(--r-sm);
         background: var(--well); border: 0; box-shadow: inset 0 0 0 0.5px var(--border); color: var(--text);
-        font: var(--fs-sm) var(--font); outline: none;
+        font: var(--fw-body) var(--fs-sm) var(--font); outline: none;
       }
       .qs-row select option { background: rgb(var(--popover-rgb)); }
       .qs-row select:focus, .qs-row input:focus { box-shadow: inset 0 0 0 1px var(--accent), var(--focus-ring); }
@@ -198,7 +198,7 @@
       .qs-btn {
         height: var(--ctl-h); padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
         border: 0; border-radius: var(--r-sm); cursor: pointer; white-space: nowrap;
-        font: 500 var(--fs-sm) var(--font); color: var(--text);
+        font: var(--fw-medium) var(--fs-sm) var(--font); color: var(--text);
         background: var(--control); box-shadow: var(--shadow-sm), inset 0 0 0 0.5px var(--border);
       }
       .qs-btn:hover { background: var(--control-hover); }
@@ -206,19 +206,19 @@
       .qs-btn.primary { width: 100%; background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
       .qs-btn.primary:hover { filter: brightness(1.08); }
       .qs-note { margin: 6px 2px 2px; font-size: var(--fs-xs); line-height: 1.45; color: var(--text-3); }
-      .qs-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--text); }
+      .qs-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text); }
       .qs-status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
       .qs-status .dot.ok { background: var(--ok); } .qs-status .dot.error { background: var(--err); }
       .qs-status .dot.busy { background: var(--warn); } .qs-status .dot.rec { background: var(--rec); }
       .qs-detail { margin: 0 2px 8px; font-size: var(--fs-xs); color: var(--text-2); word-break: break-word; }
       .qs-detail.ok { color: var(--ok); } .qs-detail.error { color: var(--err); }
       .qs-seg { display: flex; gap: 2px; padding: 2px; border-radius: var(--r-sm); background: var(--well); box-shadow: inset 0 0 0 0.5px var(--separator); }
-      .qs-seg button { flex: 1; height: 24px; border: 0; border-radius: calc(var(--r-sm) - 2px); background: transparent; color: var(--text-2); font: 500 var(--fs-xs) var(--font); cursor: pointer; white-space: nowrap; }
+      .qs-seg button { flex: 1; height: 24px; border: 0; border-radius: calc(var(--r-sm) - 2px); background: transparent; color: var(--text-2); font: var(--fw-medium) var(--fs-xs) var(--font); cursor: pointer; white-space: nowrap; }
       .qs-seg button:hover { color: var(--text); }
       .qs-seg button.on { background: var(--control); color: var(--text); box-shadow: var(--shadow-sm), inset 0 0 0 0.5px var(--border); }
       .qs-hr { height: 0.5px; margin: 12px 0; background: var(--separator); }
       .qs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-      .qs-chip { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r-pill); border: 0; box-shadow: inset 0 0 0 0.5px var(--border-strong); background: transparent; color: var(--text); font: 500 var(--fs-xs) var(--font); cursor: pointer; }
+      .qs-chip { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r-pill); border: 0; box-shadow: inset 0 0 0 0.5px var(--border-strong); background: transparent; color: var(--text); font: var(--fw-medium) var(--fs-xs) var(--font); cursor: pointer; }
       .qs-chip:hover { background: var(--accent-soft); box-shadow: inset 0 0 0 0.5px var(--accent-line); }
     </style>
   </head>

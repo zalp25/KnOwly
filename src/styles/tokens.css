@@ -27,6 +27,10 @@
   --fs-xl: 20px;
   --fs-2xl: 26px;
   --lh: 1.45;
+  /* Weights: Segoe UI Variable is variable, so 450 / 550 / 650 render as such */
+  --fw-body: 450;
+  --fw-medium: 550;
+  --fw-strong: 650;
   --lh-text: 1.6;
 
   /* Corner radius scale (data-radius) */
@@ -88,9 +92,9 @@ html[data-theme="dark"] {
   --border-strong: rgba(255, 255, 255, 0.17);
   --highlight: rgba(255, 255, 255, 0.1);     /* 1px inner top light */
   --text: rgba(255, 255, 255, 0.92);
-  --text-2: rgba(235, 235, 245, 0.62);
-  --text-3: rgba(235, 235, 245, 0.38);
-  --text-4: rgba(235, 235, 245, 0.2);
+  --text-2: rgba(235, 235, 245, 0.74);
+  --text-3: rgba(235, 235, 245, 0.52);
+  --text-4: rgba(235, 235, 245, 0.28);
   --ok: #30d158;
   --warn: #ffd60a;
   --err: #ff453a;
@@ -120,9 +124,9 @@ html[data-theme="light"] {
   --border-strong: rgba(0, 0, 0, 0.16);
   --highlight: rgba(255, 255, 255, 0.85);
   --text: rgba(0, 0, 0, 0.86);
-  --text-2: rgba(60, 60, 67, 0.7);
-  --text-3: rgba(60, 60, 67, 0.45);
-  --text-4: rgba(60, 60, 67, 0.25);
+  --text-2: rgba(40, 40, 48, 0.8);
+  --text-3: rgba(40, 40, 48, 0.6);
+  --text-4: rgba(40, 40, 48, 0.32);
   --ok: #248a3d;
   --warn: #b25000;
   --err: #d70015;
@@ -181,6 +185,8 @@ html[data-motion="reduced"] *::after {
 body, button, input, select, textarea {
   font-family: var(--font);
 }
+body { font-weight: var(--fw-body); }
+b, strong { font-weight: var(--fw-strong); }
 ::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
