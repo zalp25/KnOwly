@@ -16,6 +16,14 @@
  */
 const { WebSocketSttStream } = require('./ws-stream');
 
+// Spellings in the model's own alphabet only (no apostrophes)
+function soundsFor(list, lang) {
+  if (!list) return null;
+  const other = lang === 'uk' ? /[эыъё']/ : /[іїєґ']/;
+  const keep = list.filter((w) => !other.test(w));
+  return keep.length ? keep : null;
+}
+
 const MULTI_MODELS = new Set(['melia-1', 'oak-1']);
 const REGIONS = new Set(['eu', 'us', 'au']);
 const AUTH_ERRORS = new Set(['not_authorised', 'not_allowed']);
@@ -43,7 +51,10 @@ class SpeechmaticsStream extends WebSocketSttStream {
       transcriptionConfig.language_hints = languages;
     } else {
       transcriptionConfig.max_delay = 1.0; // lowest stable latency for finals (range 0.7–4)
-      transcriptionConfig.additional_vocab = terms.slice(0, 1000).map((content) => ({ content }));
+      // Cyrillic "sounds like" spellings only help a Ukrainian / Russian model
+      const sounds = /^(uk|ru)$/.test(transcriptionConfig.language) ? require('../../core/language').TERM_SOUNDS : {};
+      transcriptionConfig.additional_vocab = terms.slice(0, 1000).map((content) =>
+        soundsFor(sounds[content], transcriptionConfig.language) ? { content, sounds_like: soundsFor(sounds[content], transcriptionConfig.language) } : { content });
       transcriptionConfig.conversation_config = { end_of_utterance_silence_trigger: 0.7 };
     }
     this._seq = 0;

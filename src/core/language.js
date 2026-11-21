@@ -75,6 +75,27 @@ const TECH_TERMS = [
   'machine learning', 'neural network', 'LLM', 'prompt', 'dataset', 'NumPy', 'pandas', 'MATLAB'
 ];
 
+/**
+ * How English acronyms sound when read by Ukrainian / Russian speakers (or a
+ * TTS voice): cloud recognizers that support it (Speechmatics additional_vocab
+ * sounds_like) map these sounds to the term instead of the nearest word.
+ */
+const TERM_SOUNDS = {
+  SQL: ['ес кю ель', 'ескюель', 'еск юель', 'сіквел', 'сиквел', 'эс кью эль'],
+  NoSQL: ['ноу ес кю ель', 'ноу ескюель', 'ноу еск юель', 'ноу сіквел', 'ноу сиквел', 'но эс кью эль'],
+  MySQL: ['май ес кю ель', 'май сіквел', 'май сиквел'],
+  PostgreSQL: ['постгрес', 'постгре ес кю ель', 'постгрес кю ель'],
+  API: ['ей пі ай', 'апі', 'эй пи ай', 'апи'],
+  JSON: ['джейсон', 'джсон'],
+  HTTP: ['ейч ті ті пі', 'эйч ти ти пи'],
+  BFS: ['бі еф ес', 'би эф эс'],
+  DFS: ['ді еф ес', 'ди эф эс'],
+  LLM: ['ел ел ем', 'эл эл эм'],
+  'C++': ['сі плюс плюс', 'си плюс плюс'],
+  'C#': ['сі шарп', 'си шарп'],
+  GitHub: ['гітхаб', 'гитхаб']
+};
+
 const TRANSCRIPTION_HALLUCINATIONS = [
   // Ukrainian
   'дякую за перегляд',
@@ -127,7 +148,8 @@ Treat the text as a noisy hint of what was asked. Before answering, silently:
 - match them against the terms, formulas and symbols of the knowledge base (if any), the earlier conversation and the topic, and pick the most likely intended meaning;
 - prefer the reading that makes a natural, common question ("difference between SQL and NoSQL" over "difference between heap and no merge"), judging by sound similarity, not by the literal words;
 - answer the corrected question.
-Do not quote or discuss recognition errors. Only if your correction changes what is asked (another term or quantity), start with one short line "Understood as: …" written in the answer language. If two readings are equally likely, answer the more likely one and name the other in one sentence.`;
+Never show this reasoning: no weighing of readings, no "or", "better", "actually" about the wording. Do not quote or discuss recognition errors.
+Only if your correction changes what is asked (another term or quantity), start with exactly one short line with the corrected question, labelled in the answer language ("Розумію як: …" in Ukrainian, "Understood as: …" in English), then go straight to the answer. If two readings are equally likely, answer the more likely one and mention the other in one sentence at the end.`;
 
 const normalizeSpeech = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim();
 const PROMPT_TERMS = new Set(
@@ -171,5 +193,6 @@ module.exports = {
   WHISPER_INITIAL_PROMPTS,
   whisperInitialPrompt,
   TECH_TERMS,
+  TERM_SOUNDS,
   TRANSCRIPTION_HALLUCINATIONS
 };
