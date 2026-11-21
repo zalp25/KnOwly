@@ -10,16 +10,14 @@
     if (Number.isFinite(v)) root.style.setProperty('--glass-alpha', String(Math.min(1, Math.max(0.2, v))));
   }
 
-  // KnOwly Settings → Вигляд. `look` = normalizeAppearance() + nativeActive
-  // (main applied a Windows backdrop to the windows that support it). Pages
-  // that can carry a backdrop (chat, answer) are marked data-material-host.
+  // KnOwly Settings → Вигляд. Overlay windows are always transparent: the
+  // surface follows --glass-alpha, text stays opaque.
   let lastLook = null;
   function applyAppearance(look) {
     if (!look || !Look) return;
     lastLook = look;
-    const native = !!look.nativeActive && root.hasAttribute('data-material-host');
     const before = root.dataset.density;
-    Look.applyToRoot(look, root, { nativeMaterial: native });
+    Look.applyToRoot(look, root, { nativeMaterial: false });
     if (typeof scheduleIdle === 'function') scheduleIdle();
     if (before && before !== root.dataset.density) window.dispatchEvent(new Event('knowly-look-changed'));
   }

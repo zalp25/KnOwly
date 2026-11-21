@@ -14,7 +14,6 @@ const windowManager = require('../managers/window.manager');
 const BarItems = require('../core/bar-items');
 const AnswerStyle = require('../core/answer-style');
 const { normalizeAppearance } = require('../core/appearance');
-const { backdropFor } = require('../core/backdrop');
 const { APP_ROOT, persistEnv, prefs } = require('./env');
 const logger = require('../core/logger').createServiceLogger('QUICK');
 
@@ -99,8 +98,7 @@ module.exports = {
       answerStyle: AnswerStyle.answerStyle(),
       opacity: this.uiOpacity(),
       barLayout: BarItems.normalize(settings.barLayout),
-      // nativeActive: chat and answer windows were created on a Windows backdrop
-      appearance: { ...normalizeAppearance(settings), nativeActive: !!windowManager.backdrop },
+      appearance: normalizeAppearance(settings),
       ghostMode: windowManager.contentProtection,
       hotkeys: this.hotkeys.list()
     };
@@ -233,8 +231,13 @@ module.exports = {
   // ── Look: theme, window material, launch at login ───────────────────────
 
   /**
-   * Before the windows exist: theme source (also colours native menus,
-   * tooltips and the backdrop) and the material the panels are created with.
+   * Before the windows exist: theme source (also colours native menus and
+   * tooltips). The overlay windows never get a Windows backdrop (Acrylic /
+   * Mica): Windows blurs only the active window and draws the others solid
+   * grey, and a backdrop window cannot be see-through, so «Непрозорість»
+   * would stop working. They stay transparent windows whose background
+   * follows UI_OPACITY (text always fully opaque); the material setting is
+   * for KnOwly Settings (settings-app/main.js).
    */
   prepareLook() {
     let saved = prefs.get();
@@ -244,21 +247,12 @@ module.exports = {
     }
     const look = normalizeAppearance(saved);
     nativeTheme.themeSource = look.theme;
-    windowManager.backdrop = backdropFor(look);
-    this._backdropWanted = windowManager.backdrop;
   },
 
   /** KnOwly Settings changed the look on disk (preferences.js live reload). */
   applyLook() {
     const look = normalizeAppearance(prefs.get());
     nativeTheme.themeSource = look.theme;
-    // The material is fixed when a window is created (Windows needs an
-    // opaque window for a backdrop and transparency cannot change later).
-    const wanted = backdropFor(look);
-    if (wanted !== this._backdropWanted) {
-      this._backdropWanted = wanted;
-      if (wanted !== windowManager.backdrop) this.toast('Матеріал вікон зміниться після перезапуску KnOwly');
-    }
     this.applyLoginItem();
   },
 

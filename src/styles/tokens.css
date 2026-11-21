@@ -153,7 +153,8 @@ html[data-theme="light"] {
   --surface: rgba(var(--surface-rgb), var(--glass-alpha));
   --surface-2: rgba(var(--surface-2-rgb), var(--glass-alpha));
   --surface-opaque: rgb(var(--surface-rgb));
-  --popover: rgba(var(--popover-rgb), max(0.94, var(--glass-alpha)));
+  /* Popovers follow «Непрозорість» too, but never below 60 % (small text) */
+  --popover: rgba(var(--popover-rgb), max(0.6, var(--glass-alpha)));
   --panel-radius: var(--r-xl);
   --panel-shadow: var(--shadow-lg);
 }
