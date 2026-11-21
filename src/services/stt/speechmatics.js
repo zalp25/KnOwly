@@ -36,12 +36,16 @@ class SpeechmaticsStream extends WebSocketSttStream {
     const transcriptionConfig = {
       model,
       language: multi ? 'multi' : (languages[0] || 'en'),
-      enable_partials: true,
-      max_delay: 1.0, // lowest stable latency for finals (range 0.7–4)
-      additional_vocab: terms.slice(0, 1000).map((content) => ({ content }))
+      enable_partials: true
     };
-    if (multi) transcriptionConfig.language_hints = languages;
-    else transcriptionConfig.conversation_config = { end_of_utterance_silence_trigger: 0.7 };
+    if (multi) {
+      // Multi-language models (Melia, Oak) reject additional_vocab and max_delay
+      transcriptionConfig.language_hints = languages;
+    } else {
+      transcriptionConfig.max_delay = 1.0; // lowest stable latency for finals (range 0.7–4)
+      transcriptionConfig.additional_vocab = terms.slice(0, 1000).map((content) => ({ content }));
+      transcriptionConfig.conversation_config = { end_of_utterance_silence_trigger: 0.7 };
+    }
     this._seq = 0;
     this._send(JSON.stringify({
       message: 'StartRecognition',

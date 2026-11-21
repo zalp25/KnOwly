@@ -111,8 +111,8 @@ const CATALOG = {
     models: [
       { id: 'enhanced', name: 'Enhanced · найточніша, українська + словник термінів' },
       { id: 'standard', name: 'Standard · дешевша' },
-      { id: 'melia-1', name: 'Melia 1 · кілька мов сама (multi)' },
-      { id: 'oak-1', name: 'Oak 1 · кілька мов сама (multi)' }
+      { id: 'melia-1', name: 'Melia 1 · кілька мов сама, без словника термінів' },
+      { id: 'oak-1', name: 'Oak 1 · кілька мов сама, без словника термінів' }
     ],
     extraEnv: [{
       env: 'SPEECHMATICS_REGION', setting: 'region', default: 'eu', label: 'Регіон',
