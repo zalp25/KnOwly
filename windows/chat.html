@@ -119,6 +119,8 @@
       }
       .answer-actions button:hover:not(:disabled) { color: var(--text); background: var(--hover); }
       .answer-actions button:disabled { opacity: 0.7; cursor: default; }
+      .answer-actions { align-items: center; gap: 10px; }
+      .answer-metrics { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
       .status-message, .help-text { padding: var(--sp-4); text-align: center; font-size: var(--fs-sm); color: var(--text-3); }
       .error-message { padding: var(--sp-2); text-align: center; font-size: var(--fs-sm); color: var(--err); }
@@ -712,6 +714,23 @@
         addAnswerActions(response);
       }
 
+      // Answer metrics (src/ui/answer-metrics.js) on the actions row of the last answer
+      function showAnswerMetrics(timing) {
+        const text = window.KnowlyMetrics ? window.KnowlyMetrics.format(timing) : '';
+        if (!text || !chatMessages) return;
+        let row = chatMessages.lastElementChild;
+        if (!row || !row.classList.contains('answer-actions')) {
+          row = document.createElement('div');
+          row.className = 'answer-actions';
+          chatMessages.appendChild(row);
+        }
+        const span = document.createElement('span');
+        span.className = 'answer-metrics';
+        span.textContent = text;
+        span.title = window.KnowlyMetrics.tooltip();
+        row.appendChild(span);
+      }
+
       // "У конспект": append the whole answer (with its question) to the active knowledge base
       var lastUserQuestion = "";
       function addAnswerActions(fullText) {
@@ -857,6 +876,7 @@
             const entry = data.messageId ? dropStream(data.messageId) : null;
             if (entry && entry.div) entry.div.remove();
             renderAssistantResponse(data.response, { force: !!data.messageId });
+            showAnswerMetrics(data.metadata && data.metadata.timing);
           }
         });
 
@@ -949,6 +969,7 @@
         addMessage('Recording in Progress. press Alt+R to stop recording.', 'system');
       }
     </script>
+    <script src="../src/ui/answer-metrics.js"></script>
     <script src="../src/core/appearance.js"></script>
     <script src="../src/ui/glass.js"></script>
     <script src="../src/ui/tooltips.js"></script>

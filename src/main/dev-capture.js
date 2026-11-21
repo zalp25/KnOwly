@@ -134,14 +134,14 @@ async function runCapture({ windowManager, logger, dir, ctrl }) {
     await js(chat, "document.getElementById('chatMessages').innerHTML = ''");
     chat.webContents.send('transcription-received', { text: QUESTION });
     await wait(300);
-    chat.webContents.send('transcription-llm-response', { response: ANSWER, isTranscriptionResponse: true });
+    chat.webContents.send('transcription-llm-response', { response: ANSWER, isTranscriptionResponse: true, metadata: { timing: { planMs: 280, firstTokenMs: 840, totalMs: 2710 } } });
     await wait(300);
     await js(chat, "document.querySelectorAll('#thinking-indicator').forEach((n) => n.remove())");
     chat.webContents.send('voice-pending', { text: PENDING, pauseMs: 1200, mode: 'input' });
     await wait(900);
     await shot(chat, 'chat');
 
-    windowManager.showLLMResponse(CODE_ANSWER, { skill: 'DSA', processingTime: 840 });
+    windowManager.showLLMResponse(CODE_ANSWER, { skill: 'DSA', processingTime: 840, timing: { planMs: 310, firstTokenMs: 920, thinkingMs: 640, totalMs: 3410 } });
     await wait(1200);
     answer.setSize(820, 440); // fit the demo answer instead of the full-height window
     await wait(500);

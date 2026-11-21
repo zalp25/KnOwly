@@ -50,7 +50,9 @@
             letter-spacing: 0.04em;
             -webkit-app-region: drag;
         }
-        .window-title { pointer-events: none; user-select: none; }
+        .window-title { pointer-events: none; user-select: none; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+        .answer-metrics { pointer-events: auto; color: var(--text-3); font-weight: var(--fw-body); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+        .answer-metrics:not(:empty)::before { content: '·'; margin-right: 10px; }
         .window-controls { display: flex; gap: 4px; -webkit-app-region: no-drag; }
         .window-btn {
             width: 22px; height: 22px; display: inline-grid; place-items: center; padding: 0;
@@ -110,7 +112,7 @@
     <div class="main-container has-header">
         <!-- Draggable Header -->
         <div class="window-header">
-            <div class="window-title">Відповідь ШІ</div>
+            <div class="window-title">Відповідь ШІ<span class="answer-metrics" id="answerMetrics"></span></div>
             <div class="window-controls">
                 <button id="close-window-btn" class="window-btn window-btn-close" title="Закрити">×</button>
             </div>
@@ -199,6 +201,7 @@
                 
                 // Set up show-loading event listener
                 window.electronAPI.onShowLoading(() => {
+                    setHeaderMetrics(null);
                     console.log('[LLM-RESPONSE] show-loading received');
                     requestActive = true;
                     showLoadingState();
@@ -376,7 +379,17 @@
             };
         }
 
+        // Answer metrics in the header (src/ui/answer-metrics.js)
+        function setHeaderMetrics(meta) {
+            const el = document.getElementById('answerMetrics');
+            if (!el) return;
+            const text = window.KnowlyMetrics ? window.KnowlyMetrics.format(meta && meta.timing) : '';
+            el.textContent = text;
+            if (text) el.title = window.KnowlyMetrics.tooltip(); else el.removeAttribute('title');
+        }
+
         function displayResponse(data) {
+            setHeaderMetrics(data && data.metadata);
             // Final answer: late chunks of this stream are ignored from now on.
             streamId = null;
             requestActive = false;
@@ -782,6 +795,7 @@
     <script>
       try { if (window.Prism && Prism.plugins && Prism.plugins.autoloader) { Prism.plugins.autoloader.languages_path = '../node_modules/prismjs/components/'; } } catch (_) {}
     </script>
+    <script src="../src/ui/answer-metrics.js"></script>
     <script src="../src/core/appearance.js"></script>
     <script src="../src/ui/glass.js"></script>
     <script src="../src/ui/tooltips.js"></script>
