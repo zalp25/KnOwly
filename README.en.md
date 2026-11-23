@@ -14,11 +14,12 @@
   <img src="docs/screenshots/en/overlay-quick-ai.png" alt="KnOwly bar with quick settings" width="760">
 </p>
 
-> **Alpha (0.3.1).** The core works, but expect bugs. Please report them in Issues.
+> **Alpha (0.4.0-alpha).** The latest release is 0.3.0; 0.4.0 is in progress. The core works, but expect bugs. Please report them in Issues.
 
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.4 (in progress)](#whats-new-in-04-in-progress)
 - [What's new in 0.3](#whats-new-in-03)
 - [Installation](#installation)
 - [API keys](#api-keys)
@@ -44,6 +45,17 @@
 
 The settings app is shown under [KnOwly Settings](#knowly-settings). Screenshots use demo data.
 
+## What's new in 0.4 (in progress)
+
+- **Stop an AI answer:** a Stop button in the chat and the answer window, `Esc`, or `Ctrl+Shift+X`. The connection closes at once, so the rest of the answer is not billed; the part already written stays, marked "Stopped".
+- **KnOwly Settings in the installer:** `Ctrl+,` in the installed app opens the full settings app (the same exe in its own window), not the old small window.
+- **Notes in the installed app** live in `%APPDATA%\Knowly\knowledge` and can be edited freely.
+- **First start without a key** opens KnOwly Settings → Connections once.
+- **Real provider logos** (Gemini, Claude, OpenAI, OpenRouter, DeepSeek, Groq, Ollama, LM Studio, Azure, Soniox, ElevenLabs, Speechmatics) in the settings, lists and bar chips; visible in dark and light themes.
+- **Voice requests wait for a real pause:** long, fast speech is no longer split into several requests.
+- **Better term recognition:** acronyms (SQL, NoSQL, C++, API…) are sent to the recognizer with how they sound, and the AI repairs "noisy" words by sound and writes one line "Understood as: …" instead of reasoning aloud.
+- **Cloud speech model choice** (for example Speechmatics Enhanced / Standard / Melia) in quick settings.
+
 ## What's new in 0.3
 
 - **A new macOS-inspired design** for the bar, chat, answer window and KnOwly Settings: dark, light or system theme, 7 accent colours, window material (KnOwly's own glass; Acrylic or Mica for KnOwly Settings on Windows 11), corner radius, density, code theme, reduced motion.
@@ -65,7 +77,7 @@ Full list of changes: [CHANGELOG.md](CHANGELOG.md) (in Ukrainian).
 
 1. Download `KnOwly-Setup-<version>.exe` from **Releases** and run it.
 2. Windows may show "Windows protected your PC" (the app is not signed yet): **More info → Run anyway**.
-3. Start KnOwly from the shortcut. Open settings (`Ctrl+,`) and paste an AI key; see [API keys](#api-keys).
+3. Start KnOwly from the shortcut. On the first start without a key, KnOwly Settings → Connections opens: paste an AI key; see [API keys](#api-keys). Later `Ctrl+,` opens the settings.
 
 ### Option 2. From source
 
@@ -114,7 +126,7 @@ Enter keys in **KnOwly Settings → Connections** (the Test button makes a real 
 
 ## KnOwly Settings
 
-A separate settings app (`start-knowly-settings.bat` or `npm run settings`; `Ctrl+,` in the built app). It writes the same files as KnOwly: keys in `.env`, the rest in `knowly-settings.json`. A running KnOwly picks up changes at once.
+A separate settings app: `Ctrl+,` or the "All settings" button in KnOwly (from source and in the installer), or `start-knowly-settings.bat` / `npm run settings`. It runs alongside KnOwly. It writes the same files as KnOwly: keys in `.env`, the rest in `knowly-settings.json`. A running KnOwly picks up changes at once.
 
 | Page | What's there |
 |---|---|
@@ -138,12 +150,13 @@ A separate settings app (`start-knowly-settings.bat` or `npm run settings`; `Ctr
 - **Several AI providers:** Gemini, Claude (Haiku, Sonnet, Opus, Fable), any OpenAI-compatible API. Each keeps its own key.
 - **Quick settings on the bar** (`Ctrl+Shift+K`): provider and model, key, connection test, what to listen to, speech engine and model, where answers go, transparency.
 - **Ghost mode:** KnOwly's windows are protected from screen capture (invisible in screen sharing and recordings).
+- **Stop an answer:** the Stop button, `Esc` or `Ctrl+Shift+X`; the part already written stays.
 - **Conversation memory** for follow-up questions, and a **"To notes"** button under each answer.
 - **Code highlighting** for any language, and formulas.
 
 ## Knowledge bases
 
-Each file in the `knowledge/` folder is a separate base (notes). The file name is the name in the list (`History.md` → "History").
+Each file in the notes folder is a separate base. The file name is the name in the list (`History.md` → "History"). Folder: `knowledge/` in the project (from source) or `%APPDATA%\Knowly\knowledge` (installed app). The easiest way to manage them is KnOwly Settings → Knowledge bases.
 
 - **"No notes"** is built in: a plain AI request with no extra context.
 - **The base is added to every request** (voice, chat, screenshot). Large notes with `#` / `##` / `###` sections are sent in parts: only the sections the question needs.
@@ -178,6 +191,7 @@ The full list is behind the **ℹ** button on the bar. Change any of them in KnO
 | `Alt+R` | Start / stop listening |
 | `Ctrl+Shift+Enter` | Send the voice request now, without waiting for the pause |
 | `Ctrl+Shift+M` | Voice: straight to the AI ⇄ into the chat box |
+| `Ctrl+Shift+X` | Stop the AI answer (also `Esc` in a KnOwly window) |
 | `Ctrl+Shift+Y` | Copy the last answer |
 | `Ctrl+Shift+C` | Chat |
 | `Ctrl+Shift+K` | Quick settings |
@@ -217,7 +231,7 @@ Appearance, interface language, hotkeys and the button order are stored in `know
 
 - **Network:** only the chosen AI provider and, if chosen, the speech service. No telemetry or analytics.
 - **Screenshots and audio** go to the chosen services for processing; local Whisper works offline. Temporary audio files are deleted right away.
-- **Stored locally:** logs (`~/.KnOwly/logs`, 14–30 days), cost statistics (`usage.json`), notes (`knowledge/`).
+- **Stored locally:** logs (`~/.KnOwly/logs`, 14–30 days), cost statistics (`usage.json`), notes (`knowledge/` or `%APPDATA%\Knowly\knowledge`).
 - **Window protection:** AI answers go through an HTML sanitizer; every window has a Content-Security-Policy and runs sandboxed; the main process accepts commands only from KnOwly's own pages. TLS is verified for every service.
 - **When recording a call**, tell the other person: many countries require it by law.
 
@@ -232,6 +246,7 @@ Appearance, interface language, hotkeys and the button order are stored in `know
 | Azure: 401 | The region doesn't match the resource: use **Location** from the Azure Portal (e.g. `westeurope`) |
 | Whisper doesn't recognise | Needs Python 3.10+ and `.venv-whisper` (see [Local Whisper](#local-whisper-optional)) |
 | Whisper slow with NVIDIA | KnOwly Settings → Listening shows whether the GPU is used. If "no CUDA": `.venv-whisper\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cu126` |
+| An answer is too long or off-topic | `Esc` in a KnOwly window or `Ctrl+Shift+X` stops it |
 | The installed app doesn't see the key | The key must be in `%APPDATA%\Knowly\.env` |
 
 Logs: `%USERPROFILE%\.KnOwly\logs`. When adding log lines to a bug report, make sure they contain no keys.
@@ -249,7 +264,7 @@ npm run build:win          # Windows installer (secret checks before and after)
 
 **Layout.**
 ```
-src/main/        main process: app-controller.js (start-up, hotkeys), answers.js (AI, screenshots),
+src/main/        boot.js (entry: KnOwly, or KnOwly Settings with --knowly-settings), main process: app-controller.js (start-up, hotkeys), answers.js (AI, screenshots),
                  voice.js (voice, transcript history), quick-settings.js, preferences.js, ipc.js
 src/core/        shared logic: config, .env, knowledge bases, prompts, language, look, usage and prices
 src/services/    AI providers, speech recognition (stt/: Soniox, ElevenLabs, Speechmatics, Azure; Whisper)
