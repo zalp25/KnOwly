@@ -1,0 +1,157 @@
+{
+  "defaults": {
+    "provider": "whisper",
+    "whisperModel": "auto",
+    "whisperLanguage": "en",
+    "whisperDevice": "auto",
+    "captureMode": "vad",
+    "manual": false,
+    "manualMaxMs": 90000,
+    "segmentMs": 4000,
+    "vadEnabled": true,
+    "silenceHangoverMs": 700,
+    "minUtteranceMs": 350,
+    "maxUtteranceMs": 15000,
+    "preRollMs": 300,
+    "energyFloor": 0.008,
+    "listenModeWin": "both",
+    "listenModeLinux": "mic",
+    "startedPayloadWin": {
+      "listenMode": "both",
+      "captureMic": true,
+      "captureSystemAudio": true,
+      "systemAudioApp": ""
+    },
+    "systemAudioApp": "",
+    "initialPrompt": "A conversation about programming and algorithms. Array, string, hash table, stack, queue, linked list, tree, graph, recursion, dynamic programming, binary search, two pointers, sliding window, Python, C++, Java, JavaScript, O(n log n)."
+  },
+  "custom": {
+    "provider": "soniox",
+    "whisperModel": "small",
+    "whisperLanguage": "uk",
+    "whisperDevice": "cpu",
+    "captureMode": "manual",
+    "manual": true,
+    "manualMaxMs": 5000,
+    "segmentMs": 2000,
+    "vadEnabled": false,
+    "silenceHangoverMs": 200,
+    "minUtteranceMs": 900,
+    "maxUtteranceMs": 100000,
+    "preRollMs": 0,
+    "energyFloor": 0.02,
+    "listenModeWin": "system",
+    "listenModeLinux": "mic",
+    "startedPayloadWin": {
+      "listenMode": "system",
+      "captureMic": false,
+      "captureSystemAudio": false,
+      "systemAudioApp": "zoom.exe"
+    },
+    "systemAudioApp": "zoom.exe",
+    "initialPrompt": "Розмова українською мовою про програмування та алгоритми. Масив, рядок, хеш-таблиця, стек, черга, зв'язний список, дерево, граф, рекурсія, динамічне програмування, binary search, two pointers, sliding window, Python, C++, Java, JavaScript, O(n log n)."
+  },
+  "legacy": {
+    "provider": "whisper",
+    "whisperModel": "auto",
+    "whisperLanguage": "en",
+    "whisperDevice": "auto",
+    "captureMode": "manual",
+    "manual": true,
+    "manualMaxMs": 90000,
+    "segmentMs": 4000,
+    "vadEnabled": true,
+    "silenceHangoverMs": 700,
+    "minUtteranceMs": 350,
+    "maxUtteranceMs": 15000,
+    "preRollMs": 300,
+    "energyFloor": 0.008,
+    "listenModeWin": "mic",
+    "listenModeLinux": "mic",
+    "startedPayloadWin": {
+      "listenMode": "mic",
+      "captureMic": true,
+      "captureSystemAudio": false,
+      "systemAudioApp": ""
+    },
+    "systemAudioApp": "",
+    "initialPrompt": "A conversation about programming and algorithms. Array, string, hash table, stack, queue, linked list, tree, graph, recursion, dynamic programming, binary search, two pointers, sliding window, Python, C++, Java, JavaScript, O(n log n)."
+  },
+  "azure": {
+    "provider": "azure",
+    "whisperModel": "auto",
+    "whisperLanguage": "en",
+    "whisperDevice": "auto",
+    "captureMode": "vad",
+    "manual": false,
+    "manualMaxMs": 90000,
+    "segmentMs": 4000,
+    "vadEnabled": true,
+    "silenceHangoverMs": 700,
+    "minUtteranceMs": 350,
+    "maxUtteranceMs": 15000,
+    "preRollMs": 300,
+    "energyFloor": 0.008,
+    "listenModeWin": "both",
+    "listenModeLinux": "mic",
+    "startedPayloadWin": {
+      "listenMode": "both",
+      "captureMic": true,
+      "captureSystemAudio": true,
+      "systemAudioApp": ""
+    },
+    "systemAudioApp": "",
+    "initialPrompt": "A conversation about programming and algorithms. Array, string, hash table, stack, queue, linked list, tree, graph, recursion, dynamic programming, binary search, two pointers, sliding window, Python, C++, Java, JavaScript, O(n log n)."
+  },
+  "promptWithNotes": "Розмова українською мовою про програмування та алгоритми. Масив, рядок, хеш-таблиця, стек, черга, зв'язний список, дерево, граф, рекурсія, динамічне програмування, binary search, two pointers, sliding window, Python, C++, Java, JavaScript, O(n log n). PostgreSQL, Первинний ключ, term0, term1, term2, term3, term4, term5, term6, term7, term8, term9, term10, term11, term12, term13, term14, term15, term16, term17, term18, term19, term20, term21, term22, term23, term24, term25, term26, term27.",
+  "promptExplicit": "Мій підказ",
+  "promptNone": "",
+  "promptNotesOff": "A conversation about programming and algorithms. Array, string, hash table, stack, queue, linked list, tree, graph, recursion, dynamic programming, binary search, two pointers, sliding window, Python, C++, Java, JavaScript, O(n log n).",
+  "hallucinated": {
+    "": true,
+    "   ": true,
+    "Thank you for watching": true,
+    "thanks for watching!": true,
+    "you": true,
+    "Що таке стек?": false,
+    "Bye bye.": true,
+    "A conversation about programming and algorithms. Array, string, hash table": true,
+    "Субтитри зроблені спільнотою": false,
+    "ок": false
+  },
+  "parseCommand": {
+    "": null,
+    "whisper": {
+      "command": "whisper",
+      "baseArgs": []
+    },
+    "python -m whisper": {
+      "command": "python",
+      "baseArgs": [
+        "-m",
+        "whisper"
+      ]
+    },
+    "\"C:\\Users\\A B\\python.exe\" -u worker.py": {
+      "command": "C:\\Users\\A B\\python.exe",
+      "baseArgs": [
+        "-u",
+        "worker.py"
+      ]
+    },
+    "  py  -3  ": {
+      "command": "py",
+      "baseArgs": [
+        "-3"
+      ]
+    }
+  },
+  "rmsSilence": 0,
+  "rmsTone": 0.353733,
+  "durationMs": 100,
+  "wav": {
+    "length": 3244,
+    "header": "52494646a40c000057415645666d74201000000001000100803e0000007d00000200100064617461800c0000",
+    "sha256": "342cc7b291c56a79d6be77998b42a1623c6b503b692870dae1b6d4d19cb8fc3f"
+  }
+}

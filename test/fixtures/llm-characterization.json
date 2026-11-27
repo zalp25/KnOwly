@@ -1,0 +1,733 @@
+{
+  "generationConfig": {
+    "value": {
+      "temperature": 0.7,
+      "topK": 32,
+      "topP": 0.9,
+      "maxOutputTokens": 4096,
+      "thinkingConfig": {
+        "thinkingBudget": 0
+      }
+    }
+  },
+  "generationConfigOverride": {
+    "value": {
+      "temperature": 0.7,
+      "topK": 32,
+      "topP": 0.9,
+      "maxOutputTokens": 64,
+      "thinkingConfig": {
+        "thinkingBudget": 0
+      }
+    }
+  },
+  "historyLimit": {
+    "value": 10
+  },
+  "primaryModel": {
+    "value": "gemini-3-flash"
+  },
+  "requestPlain": {
+    "value": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Topic: Бази даних\n\nRequest:\nЩо таке первинний ключ?"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "temperature": 0.7,
+        "topK": 32,
+        "topP": 0.9,
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingBudget": 0
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "# Бази даних\n\n## Системний промт [завжди]\n\nВідповідай коротко. Use English terms where needed. **Не вигадуй** факти.\n\n## 1. Реляційні бази даних\n\nРеляційна модель зберігає дані в таблицях. Найпопулярніші СУБД: **PostgreSQL**, **MySQL**, SQLite.\nМова запитів — SQL. Запит `SELECT` повертає рядки, `JOIN` поєднує таблиці.\n\n- **Первинний ключ** однозначно визначає рядок.\n- **Зовнішній ключ** посилається на інший рядок.\n- Нормалізація: 1NF, 2NF, 3NF.\n\n## 2. Транзакції та ACID\n\nТранзакція — група операцій, що виконується повністю або не виконується. Властивості ACID:\natomicity, consistency, isolation, durability. Рівні ізоляції: Read Committed, Repeatable Read, Serializable.\n\n```sql\nBEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nCOMMIT;\n```\n\n## 3. Індекси\n\n**B-дерево** — стандартний індекс у PostgreSQL. Hash-індекс корисний лише для рівності.\nІндекс прискорює SELECT, але сповільнює INSERT та UPDATE.\n\n## 4. NoSQL\n\nNoSQL-бази: **MongoDB** (документна), Redis (key-value), Cassandra (column family), Neo4j (графова).\nТеорема CAP: consistency, availability, partition tolerance. MongoDB зберігає документи у форматі BSON.\n\n## 5. ORM\n\nORM (Object-Relational Mapping) — наприклад, `SQLAlchemy` у Python і `Hibernate` у Java. EntityFramework у C#.\n\n## Programming language: Python\n- If the answer contains code, write it ONLY in Python, with no alternatives in other languages (unless explicitly asked).\n- Put every code block in triple backticks with the language tag: ```python```."
+          }
+        ]
+      }
+    }
+  },
+  "requestPicked": {
+    "value": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Topic: Алгоритми великі\n\nRequest:\nWhat is a graph?"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "temperature": 0.7,
+        "topK": 32,
+        "topP": 0.9,
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingBudget": 0
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "# Алгоритми (великий)\n\nТестовий конспект для characterization-тестів: більший за 6000 символів, тому його розбивають на розділи.\n\n## Системний промт\n\nВідповідай стисло.\n\n## Стек і черга\n\nРечення 1 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 2 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 3 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 4 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 5 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 6 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 7 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 8 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 9 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 10 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 11 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 12 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 13 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\nРечення 14 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу.\n\n_(Other sections of this knowledge base were not included: Масиви; Графи; Сортування; Динамічне програмування; Хеш-таблиці.)_\n\n## Programming language: not set\n- The user has not chosen a programming language. If the request names one, or it is clear from the task or a code template, use it.\n- Otherwise pick the language that suits the task best, and do not just continue the language of earlier answers in this conversation: the setting may have changed."
+          }
+        ]
+      }
+    }
+  },
+  "requestSmart": {
+    "value": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Topic: Алгоритми великі\n\nRequest:\nяк працює BFS на графі"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "temperature": 0.7,
+        "topK": 32,
+        "topP": 0.9,
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingBudget": 0
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "# Алгоритми (великий)\n\nТестовий конспект для characterization-тестів: більший за 6000 символів, тому його розбивають на розділи.\n\n## Системний промт\n\nВідповідай стисло.\n\n## Графи\n\nРечення 1 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 2 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 3 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 4 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 5 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 6 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 7 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 8 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 9 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 10 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 11 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 12 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 13 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\nРечення 14 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу.\n\n_(Other sections of this knowledge base were not included: Масиви; Стек і черга; Сортування; Динамічне програмування; Хеш-таблиці.)_\n\n## Programming language: not set\n- The user has not chosen a programming language. If the request names one, or it is clear from the task or a code template, use it.\n- Otherwise pick the language that suits the task best, and do not just continue the language of earlier answers in this conversation: the setting may have changed."
+          }
+        ]
+      }
+    }
+  },
+  "requestNoSkill": {
+    "value": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "hello"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "temperature": 0.7,
+        "topK": 32,
+        "topP": 0.9,
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingBudget": 0
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "## Programming language: not set\n- The user has not chosen a programming language. If the request names one, or it is clear from the task or a code template, use it.\n- Otherwise pick the language that suits the task best, and do not just continue the language of earlier answers in this conversation: the setting may have changed."
+          }
+        ]
+      }
+    }
+  },
+  "transcriptionRequest": {
+    "value": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "як працює індекс у базі"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "temperature": 0.7,
+        "topK": 32,
+        "topP": 0.9,
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingBudget": 0
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "# Answering voice questions (transcript)\n\nThe input is a transcript of speech. Answer to the point, with sensible brevity, and do not repeat the question.\nIf a programming task is dictated without code, give a complete working solution right away without asking back; put the final implementation in a code block with a language tag.\nThe transcript contains speech recognition errors: see «Speech recognition errors» below.\n\n## Topic: Бази даних\n- If the text is small talk, a greeting or a microphone check and is not about «Бази даних», reply with one short line inviting a question on this topic.\n- If it is about «Бази даних» or follows up an earlier answer, give a full answer: lists, examples, explanations; do not cut it short.\n\n## Knowledge base «Бази даних»\n\n# Бази даних\n\n## Системний промт [завжди]\n\nВідповідай коротко. Use English terms where needed. **Не вигадуй** факти.\n\n## 1. Реляційні бази даних\n\nРеляційна модель зберігає дані в таблицях. Найпопулярніші СУБД: **PostgreSQL**, **MySQL**, SQLite.\nМова запитів — SQL. Запит `SELECT` повертає рядки, `JOIN` поєднує таблиці.\n\n- **Первинний ключ** однозначно визначає рядок.\n- **Зовнішній ключ** посилається на інший рядок.\n- Нормалізація: 1NF, 2NF, 3NF.\n\n## 2. Транзакції та ACID\n\nТранзакція — група операцій, що виконується повністю або не виконується. Властивості ACID:\natomicity, consistency, isolation, durability. Рівні ізоляції: Read Committed, Repeatable Read, Serializable.\n\n```sql\nBEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nCOMMIT;\n```\n\n## 3. Індекси\n\n**B-дерево** — стандартний індекс у PostgreSQL. Hash-індекс корисний лише для рівності.\nІндекс прискорює SELECT, але сповільнює INSERT та UPDATE.\n\n## 4. NoSQL\n\nNoSQL-бази: **MongoDB** (документна), Redis (key-value), Cassandra (column family), Neo4j (графова).\nТеорема CAP: consistency, availability, partition tolerance. MongoDB зберігає документи у форматі BSON.\n\n## 5. ORM\n\nORM (Object-Relational Mapping) — наприклад, `SQLAlchemy` у Python і `Hibernate` у Java. EntityFramework у C#.\n\n## Programming language: C++\n- If the answer contains code, write it ONLY in C++, with no alternatives in other languages (unless explicitly asked).\n- Put every code block in triple backticks with the language tag: ```cpp```.\n\n## Speech recognition errors (important)\nThe question was produced by automatic speech recognition and is often garbled. Expect:\n- misheard and similar-sounding words; terms, formulas and symbols spelled by ear, often in Cyrillic (\"хеш меп\" = hash map, \"пі вел'ю\" = p-value, \"ес зал\" = S_зал);\n- split, merged or missing words, wrong numbers and units, no punctuation, sentences cut in the middle;\n- a few words from another speaker, speaker echo or background noise mixed in;\n- false technical terms: the recognizer is biased towards a fixed vocabulary (stack, heap, merge, DFS, BFS, hash map…), so an unclear word is often replaced by one of these even when the speaker meant something else;\n- English acronyms read letter by letter with Ukrainian or Russian pronunciation (\"ес-кю-ель\" / \"еск'юель\" = SQL, \"ноу ес-кю-ель\" = NoSQL, \"ей-пі-ай\" = API, \"джейсон\" = JSON).\nTreat the text as a noisy hint of what was asked. Before answering, silently:\n- find the words that do not fit the meaning of the question;\n- match them against the terms, formulas and symbols of the knowledge base (if any), the earlier conversation and the topic, and pick the most likely intended meaning;\n- prefer the reading that makes a natural, common question (\"difference between SQL and NoSQL\" over \"difference between heap and no merge\"), judging by sound similarity, not by the literal words;\n- answer the corrected question.\nNever show this reasoning: no weighing of readings, no \"or\", \"better\", \"actually\" about the wording. Do not quote or discuss recognition errors.\nOnly if your correction changes what is asked (another term or quantity), start with exactly one short line with the corrected question, labelled in the answer language (\"Розумію як: …\" in Ukrainian, \"Understood as: …\" in English), then go straight to the answer. If two readings are equally likely, answer the more likely one and mention the other in one sentence at the end.\n\n## Who is speaking\nThe transcript is labelled by audio source, not by voice:\n- [Співрозмовник] — the computer's system audio: the other person in a call, a lecturer, a video.\n- [Користувач] — the microphone: the person at the computer, whom you are helping.\nRules:\n- You help the user. The other speaker's lines are context: questions, task statements and explanations the user has to respond to.\n- If the other speaker asks a question or sets a task, help the user answer it.\n- If the user asks their own question, answer it.\n- If a user line nearly repeats what the other speaker just said, it is echo from the speakers into the microphone: ignore it."
+          }
+        ]
+      }
+    }
+  },
+  "requestWithHistory": {
+    "value": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Що таке SQL?"
+            }
+          ]
+        },
+        {
+          "role": "model",
+          "parts": [
+            {
+              "text": "SQL — мова запитів."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "А NoSQL?"
+            }
+          ]
+        },
+        {
+          "role": "model",
+          "parts": [
+            {
+              "text": "NoSQL — бази без жорсткої схеми."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Topic: Бази даних\n\nRequest:\nПорівняй їх"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "temperature": 0.7,
+        "topK": 32,
+        "topP": 0.9,
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingBudget": 0
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "# Бази даних\n\n## Системний промт [завжди]\n\nВідповідай коротко. Use English terms where needed. **Не вигадуй** факти.\n\n## 1. Реляційні бази даних\n\nРеляційна модель зберігає дані в таблицях. Найпопулярніші СУБД: **PostgreSQL**, **MySQL**, SQLite.\nМова запитів — SQL. Запит `SELECT` повертає рядки, `JOIN` поєднує таблиці.\n\n- **Первинний ключ** однозначно визначає рядок.\n- **Зовнішній ключ** посилається на інший рядок.\n- Нормалізація: 1NF, 2NF, 3NF.\n\n## 2. Транзакції та ACID\n\nТранзакція — група операцій, що виконується повністю або не виконується. Властивості ACID:\natomicity, consistency, isolation, durability. Рівні ізоляції: Read Committed, Repeatable Read, Serializable.\n\n```sql\nBEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nCOMMIT;\n```\n\n## 3. Індекси\n\n**B-дерево** — стандартний індекс у PostgreSQL. Hash-індекс корисний лише для рівності.\nІндекс прискорює SELECT, але сповільнює INSERT та UPDATE.\n\n## 4. NoSQL\n\nNoSQL-бази: **MongoDB** (документна), Redis (key-value), Cassandra (column family), Neo4j (графова).\nТеорема CAP: consistency, availability, partition tolerance. MongoDB зберігає документи у форматі BSON.\n\n## 5. ORM\n\nORM (Object-Relational Mapping) — наприклад, `SQLAlchemy` у Python і `Hibernate` у Java. EntityFramework у C#.\n\n## Programming language: Python\n- If the answer contains code, write it ONLY in Python, with no alternatives in other languages (unless explicitly asked).\n- Put every code block in triple backticks with the language tag: ```python```."
+          }
+        ]
+      }
+    }
+  },
+  "transcriptionWithHistory": {
+    "value": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Що таке SQL?"
+            }
+          ]
+        },
+        {
+          "role": "model",
+          "parts": [
+            {
+              "text": "SQL — мова запитів."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "А NoSQL?"
+            }
+          ]
+        },
+        {
+          "role": "model",
+          "parts": [
+            {
+              "text": "NoSQL — бази без жорсткої схеми."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "а що швидше"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "temperature": 0.7,
+        "topK": 32,
+        "topP": 0.9,
+        "maxOutputTokens": 4096,
+        "thinkingConfig": {
+          "thinkingBudget": 0
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "# Answering voice questions (transcript)\n\nThe input is a transcript of speech. Answer to the point, with sensible brevity, and do not repeat the question.\nIf a programming task is dictated without code, give a complete working solution right away without asking back; put the final implementation in a code block with a language tag.\nThe transcript contains speech recognition errors: see «Speech recognition errors» below.\n\n## Topic: Бази даних\n- If the text is small talk, a greeting or a microphone check and is not about «Бази даних», reply with one short line inviting a question on this topic.\n- If it is about «Бази даних» or follows up an earlier answer, give a full answer: lists, examples, explanations; do not cut it short.\n\n## Knowledge base «Бази даних»\n\n# Бази даних\n\n## Системний промт [завжди]\n\nВідповідай коротко. Use English terms where needed. **Не вигадуй** факти.\n\n## 1. Реляційні бази даних\n\nРеляційна модель зберігає дані в таблицях. Найпопулярніші СУБД: **PostgreSQL**, **MySQL**, SQLite.\nМова запитів — SQL. Запит `SELECT` повертає рядки, `JOIN` поєднує таблиці.\n\n- **Первинний ключ** однозначно визначає рядок.\n- **Зовнішній ключ** посилається на інший рядок.\n- Нормалізація: 1NF, 2NF, 3NF.\n\n## 2. Транзакції та ACID\n\nТранзакція — група операцій, що виконується повністю або не виконується. Властивості ACID:\natomicity, consistency, isolation, durability. Рівні ізоляції: Read Committed, Repeatable Read, Serializable.\n\n```sql\nBEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nCOMMIT;\n```\n\n## 3. Індекси\n\n**B-дерево** — стандартний індекс у PostgreSQL. Hash-індекс корисний лише для рівності.\nІндекс прискорює SELECT, але сповільнює INSERT та UPDATE.\n\n## 4. NoSQL\n\nNoSQL-бази: **MongoDB** (документна), Redis (key-value), Cassandra (column family), Neo4j (графова).\nТеорема CAP: consistency, availability, partition tolerance. MongoDB зберігає документи у форматі BSON.\n\n## 5. ORM\n\nORM (Object-Relational Mapping) — наприклад, `SQLAlchemy` у Python і `Hibernate` у Java. EntityFramework у C#.\n\n## Programming language: Python\n- If the answer contains code, write it ONLY in Python, with no alternatives in other languages (unless explicitly asked).\n- Put every code block in triple backticks with the language tag: ```python```.\n\n## Speech recognition errors (important)\nThe question was produced by automatic speech recognition and is often garbled. Expect:\n- misheard and similar-sounding words; terms, formulas and symbols spelled by ear, often in Cyrillic (\"хеш меп\" = hash map, \"пі вел'ю\" = p-value, \"ес зал\" = S_зал);\n- split, merged or missing words, wrong numbers and units, no punctuation, sentences cut in the middle;\n- a few words from another speaker, speaker echo or background noise mixed in;\n- false technical terms: the recognizer is biased towards a fixed vocabulary (stack, heap, merge, DFS, BFS, hash map…), so an unclear word is often replaced by one of these even when the speaker meant something else;\n- English acronyms read letter by letter with Ukrainian or Russian pronunciation (\"ес-кю-ель\" / \"еск'юель\" = SQL, \"ноу ес-кю-ель\" = NoSQL, \"ей-пі-ай\" = API, \"джейсон\" = JSON).\nTreat the text as a noisy hint of what was asked. Before answering, silently:\n- find the words that do not fit the meaning of the question;\n- match them against the terms, formulas and symbols of the knowledge base (if any), the earlier conversation and the topic, and pick the most likely intended meaning;\n- prefer the reading that makes a natural, common question (\"difference between SQL and NoSQL\" over \"difference between heap and no merge\"), judging by sound similarity, not by the literal words;\n- answer the corrected question.\nNever show this reasoning: no weighing of readings, no \"or\", \"better\", \"actually\" about the wording. Do not quote or discuss recognition errors.\nOnly if your correction changes what is asked (another term or quantity), start with exactly one short line with the corrected question, labelled in the answer language (\"Розумію як: …\" in Ukrainian, \"Understood as: …\" in English), then go straight to the answer. If two readings are equally likely, answer the more likely one and mention the other in one sentence at the end.\n\n## Who is speaking\nThe transcript is labelled by audio source, not by voice:\n- [Співрозмовник] — the computer's system audio: the other person in a call, a lecturer, a video.\n- [Користувач] — the microphone: the person at the computer, whom you are helping.\nRules:\n- You help the user. The other speaker's lines are context: questions, task statements and explanations the user has to respond to.\n- If the other speaker asks a question or sets a task, help the user answer it.\n- If the user asks their own question, answer it.\n- If a user line nearly repeats what the other speaker just said, it is echo from the speakers into the microphone: ignore it."
+          }
+        ]
+      }
+    }
+  },
+  "previousQuestion": {
+    "value": "А NoSQL?"
+  },
+  "recentHistory": {
+    "value": [
+      {
+        "role": "user",
+        "content": "Що таке SQL?"
+      },
+      {
+        "role": "model",
+        "content": "SQL — мова запитів."
+      },
+      {
+        "role": "user",
+        "content": "А NoSQL?"
+      },
+      {
+        "role": "model",
+        "content": "NoSQL — бази без жорсткої схеми."
+      }
+    ]
+  },
+  "transcriptionPrompt": {
+    "value": "# Answering voice questions (transcript)\n\nThe input is a transcript of speech. Answer to the point, with sensible brevity, and do not repeat the question.\nIf a programming task is dictated without code, give a complete working solution right away without asking back; put the final implementation in a code block with a language tag.\nThe transcript contains speech recognition errors: see «Speech recognition errors» below.\n\n## Topic: Бази даних\n- If the text is small talk, a greeting or a microphone check and is not about «Бази даних», reply with one short line inviting a question on this topic.\n- If it is about «Бази даних» or follows up an earlier answer, give a full answer: lists, examples, explanations; do not cut it short.\n\n## Knowledge base «Бази даних»\n\n# Бази даних\n\n## Системний промт [завжди]\n\nВідповідай коротко. Use English terms where needed. **Не вигадуй** факти.\n\n## 1. Реляційні бази даних\n\nРеляційна модель зберігає дані в таблицях. Найпопулярніші СУБД: **PostgreSQL**, **MySQL**, SQLite.\nМова запитів — SQL. Запит `SELECT` повертає рядки, `JOIN` поєднує таблиці.\n\n- **Первинний ключ** однозначно визначає рядок.\n- **Зовнішній ключ** посилається на інший рядок.\n- Нормалізація: 1NF, 2NF, 3NF.\n\n## 2. Транзакції та ACID\n\nТранзакція — група операцій, що виконується повністю або не виконується. Властивості ACID:\natomicity, consistency, isolation, durability. Рівні ізоляції: Read Committed, Repeatable Read, Serializable.\n\n```sql\nBEGIN;\nUPDATE accounts SET balance = balance - 100 WHERE id = 1;\nCOMMIT;\n```\n\n## 3. Індекси\n\n**B-дерево** — стандартний індекс у PostgreSQL. Hash-індекс корисний лише для рівності.\nІндекс прискорює SELECT, але сповільнює INSERT та UPDATE.\n\n## 4. NoSQL\n\nNoSQL-бази: **MongoDB** (документна), Redis (key-value), Cassandra (column family), Neo4j (графова).\nТеорема CAP: consistency, availability, partition tolerance. MongoDB зберігає документи у форматі BSON.\n\n## 5. ORM\n\nORM (Object-Relational Mapping) — наприклад, `SQLAlchemy` у Python і `Hibernate` у Java. EntityFramework у C#.\n\n## Programming language: C++\n- If the answer contains code, write it ONLY in C++, with no alternatives in other languages (unless explicitly asked).\n- Put every code block in triple backticks with the language tag: ```cpp```.\n\n## Speech recognition errors (important)\nThe question was produced by automatic speech recognition and is often garbled. Expect:\n- misheard and similar-sounding words; terms, formulas and symbols spelled by ear, often in Cyrillic (\"хеш меп\" = hash map, \"пі вел'ю\" = p-value, \"ес зал\" = S_зал);\n- split, merged or missing words, wrong numbers and units, no punctuation, sentences cut in the middle;\n- a few words from another speaker, speaker echo or background noise mixed in;\n- false technical terms: the recognizer is biased towards a fixed vocabulary (stack, heap, merge, DFS, BFS, hash map…), so an unclear word is often replaced by one of these even when the speaker meant something else;\n- English acronyms read letter by letter with Ukrainian or Russian pronunciation (\"ес-кю-ель\" / \"еск'юель\" = SQL, \"ноу ес-кю-ель\" = NoSQL, \"ей-пі-ай\" = API, \"джейсон\" = JSON).\nTreat the text as a noisy hint of what was asked. Before answering, silently:\n- find the words that do not fit the meaning of the question;\n- match them against the terms, formulas and symbols of the knowledge base (if any), the earlier conversation and the topic, and pick the most likely intended meaning;\n- prefer the reading that makes a natural, common question (\"difference between SQL and NoSQL\" over \"difference between heap and no merge\"), judging by sound similarity, not by the literal words;\n- answer the corrected question.\nNever show this reasoning: no weighing of readings, no \"or\", \"better\", \"actually\" about the wording. Do not quote or discuss recognition errors.\nOnly if your correction changes what is asked (another term or quantity), start with exactly one short line with the corrected question, labelled in the answer language (\"Розумію як: …\" in Ukrainian, \"Understood as: …\" in English), then go straight to the answer. If two readings are equally likely, answer the more likely one and mention the other in one sentence at the end.\n\n## Who is speaking\nThe transcript is labelled by audio source, not by voice:\n- [Співрозмовник] — the computer's system audio: the other person in a call, a lecturer, a video.\n- [Користувач] — the microphone: the person at the computer, whom you are helping.\nRules:\n- You help the user. The other speaker's lines are context: questions, task statements and explanations the user has to respond to.\n- If the other speaker asks a question or sets a task, help the user answer it.\n- If the user asks their own question, answer it.\n- If a user line nearly repeats what the other speaker just said, it is echo from the speakers into the microphone: ignore it."
+  },
+  "formatUserMessage": {
+    "value": "Topic: Бази даних\n\nRequest:\ntest question"
+  },
+  "enforceLanguage": {
+    "value": "Write code"
+  },
+  "imageParts": {
+    "value": [
+      {
+        "text": "Analyze this image as a task on the topic «Бази даних». Briefly state the problem or question it shows and give the best answer with an explanation (and the final code if it is a programming task). Use only Python for code.\n\nThe user's question about the image: що тут?"
+      },
+      {
+        "inlineData": {
+          "data": "AAAA",
+          "mimeType": "image/png"
+        }
+      }
+    ]
+  },
+  "imageInstruction": {
+    "value": "Analyze this image as a task on the topic «Бази даних». Briefly state the problem or question it shows and give the best answer with an explanation (and the final code if it is a programming task). Use only Java for code."
+  },
+  "historyContents": {
+    "value": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "q1"
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "text": "a1"
+          }
+        ]
+      }
+    ]
+  },
+  "responseLanguage": {
+    "value": {
+      "contents": [],
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "sys"
+          },
+          {
+            "text": "## Response language (mandatory)\n- Always answer in Ukrainian: explanations, steps and conclusions, whatever language the question is in.\n- These instructions and the knowledge base may be in another language; that never changes the language of the answer.\n- Keep code, identifiers, commands and established English technical terms (Big O, two pointers, sliding window…) as they are."
+          }
+        ]
+      }
+    }
+  },
+  "candidates": {
+    "value": {
+      "text": "Hi\nthere",
+      "candidate": {
+        "content": {
+          "parts": [
+            {
+              "text": "Hi"
+            },
+            {
+              "text": " there"
+            }
+          ]
+        }
+      },
+      "finishReason": null
+    }
+  },
+  "chunkText": {
+    "value": "xt"
+  },
+  "requestForModel": {
+    "gemini-2.5-flash": {
+      "value": {
+        "contents": [],
+        "generationConfig": {
+          "temperature": 0.4,
+          "thinkingConfig": {
+            "thinkingBudget": 0
+          }
+        }
+      }
+    },
+    "gemini-2.5-pro": {
+      "value": {
+        "contents": [],
+        "generationConfig": {
+          "temperature": 0.4,
+          "thinkingConfig": {
+            "thinkingBudget": 0
+          }
+        }
+      }
+    },
+    "gemini-3-flash": {
+      "value": {
+        "contents": [],
+        "generationConfig": {
+          "temperature": 0.4
+        }
+      }
+    },
+    "gemini-3.1-pro": {
+      "value": {
+        "contents": [],
+        "generationConfig": {
+          "temperature": 0.4
+        }
+      }
+    },
+    "gemini-2.5-flash-lite": {
+      "value": {
+        "contents": [],
+        "generationConfig": {
+          "temperature": 0.4,
+          "thinkingConfig": {
+            "thinkingBudget": 0
+          }
+        }
+      }
+    }
+  },
+  "thinking:gemini-2.5-flash": {
+    "value": true
+  },
+  "thinking:gemini-2.5-pro": {
+    "value": true
+  },
+  "thinking:gemini-3-flash": {
+    "value": false
+  },
+  "thinking:gemini-3.1-pro": {
+    "value": false
+  },
+  "thinking:gemini-2.5-flash-lite": {
+    "value": true
+  },
+  "switchModel": {
+    "HTTP 503: UNAVAILABLE": {
+      "value": true
+    },
+    "HTTP 429: quota": {
+      "value": true
+    },
+    "HTTP 404: model is no longer available": {
+      "value": true
+    },
+    "HTTP 400: bad": {
+      "value": true
+    },
+    "Streaming request timeout": {
+      "value": true
+    },
+    "HTTP 401: key": {
+      "value": false
+    },
+    "random": {
+      "value": false
+    }
+  },
+  "analyzeError": {
+    "HTTP 401: API key not valid": {
+      "value": {
+        "type": "AUTH_ERROR",
+        "isNetworkError": false,
+        "suggestedAction": "Verify Gemini API key configuration"
+      }
+    },
+    "HTTP 429: Resource has been exhausted": {
+      "value": {
+        "type": "UNKNOWN_ERROR",
+        "isNetworkError": false,
+        "suggestedAction": "Check logs for more details"
+      }
+    },
+    "getaddrinfo ENOTFOUND generativelanguage.googleapis.com": {
+      "value": {
+        "type": "NETWORK_ERROR",
+        "isNetworkError": true,
+        "suggestedAction": "Check internet connection and firewall settings"
+      }
+    },
+    "Streaming request timeout": {
+      "value": {
+        "type": "NETWORK_ERROR",
+        "isNetworkError": true,
+        "suggestedAction": "Check internet connection and firewall settings"
+      }
+    },
+    "HTTP 503: The model is overloaded": {
+      "value": {
+        "type": "UNKNOWN_ERROR",
+        "isNetworkError": false,
+        "suggestedAction": "Check logs for more details"
+      }
+    },
+    "HTTP 400: User location is not supported": {
+      "value": {
+        "type": "UNKNOWN_ERROR",
+        "isNetworkError": false,
+        "suggestedAction": "Check logs for more details"
+      }
+    },
+    "something odd": {
+      "value": {
+        "type": "UNKNOWN_ERROR",
+        "isNetworkError": false,
+        "suggestedAction": "Check logs for more details"
+      }
+    }
+  },
+  "fallback": {
+    "value": {
+      "response": "AI зараз недоступний. Перевір підключення до інтернету та API-ключ (Google Gemini) і спробуй ще раз.",
+      "metadata": {
+        "skill": "Бази даних",
+        "processingTime": 0,
+        "requestId": 0,
+        "usedFallback": true
+      }
+    }
+  },
+  "intelligentFallback": {
+    "value": {
+      "response": "Зараз не вдається обробити запит (AI недоступний). Перевір підключення та API-ключ (Google Gemini) і спробуй ще раз.",
+      "metadata": {
+        "skill": "Бази даних",
+        "processingTime": 0,
+        "requestId": 0,
+        "usedFallback": true,
+        "isTranscriptionResponse": true
+      }
+    }
+  },
+  "notReady": {
+    "value": "LLM service not initialized. Check Gemini API key configuration."
+  },
+  "plan": [
+    {
+      "value": {
+        "screen": false,
+        "knowledgeOpts": {
+          "mode": "ai",
+          "picked": [
+            3,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "value": {
+        "screen": true,
+        "knowledgeOpts": {
+          "mode": "ai",
+          "picked": []
+        }
+      }
+    },
+    {
+      "value": {
+        "screen": false,
+        "knowledgeOpts": {
+          "mode": "smart",
+          "query": "Як працює BFS?"
+        }
+      }
+    },
+    {
+      "value": {
+        "screen": false,
+        "knowledgeOpts": {
+          "mode": "smart",
+          "query": "Як працює BFS?"
+        }
+      }
+    }
+  ],
+  "planNoScreen": {
+    "value": {
+      "screen": false,
+      "knowledgeOpts": {
+        "mode": "ai",
+        "picked": [
+          2
+        ]
+      }
+    }
+  },
+  "planSmallBase": {
+    "value": {
+      "screen": true,
+      "knowledgeOpts": null
+    }
+  },
+  "planNone": {
+    "value": {
+      "screen": true,
+      "knowledgeOpts": null
+    }
+  },
+  "classify": [
+    {
+      "value": {
+        "answer": true,
+        "reason": "model: answer"
+      }
+    },
+    {
+      "value": {
+        "answer": false,
+        "reason": "model: skip"
+      }
+    },
+    {
+      "value": {
+        "answer": false,
+        "reason": "model: skip"
+      }
+    },
+    {
+      "value": {
+        "answer": true,
+        "reason": "model: answer"
+      }
+    }
+  ],
+  "classifyFiller": {
+    "value": {
+      "answer": false,
+      "reason": "filler"
+    }
+  },
+  "classifyQuestion": {
+    "value": {
+      "answer": true,
+      "reason": "question words"
+    }
+  },
+  "asked": [
+    {
+      "system": "Reply with exactly these lines and nothing else:\nscreen: yes or no. Say yes only when the answer depends on what is on the user's screen right now and the message does not contain it: it points at something visible (\"what is wrong here\", \"solve this task\", \"explain this code\" with no code given). General questions, follow-ups to earlier answers and small talk: no.\nsections: numbers of the notes sections needed to answer, comma-separated, or 0 if none are needed. The message may come from speech recognition and contain misheard words: match sections by meaning and by similar-sounding terms.",
+      "user": "Message: Як працює BFS?\n\nNotes sections:\n2. Масиви — Речення 1 про масиви: масив індекс елемент і ще трохи пояснень для обсягу. Речення 2 про м…\n3. Стек і черга — Речення 1 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу. Речення 2…\n4. Графи — Речення 1 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу. Речення 2 …\n5. Сортування — Речення 1 про сортування: quicksort mergesort порівняння і ще трохи пояснень для обсягу. Р…\n6. Динамічне програмування — Речення 1 про динамічне програмування: мемоізація таблиця підзадача і ще трохи пояснень дл…\n7. Хеш-таблиці — Речення 1 про хеш таблиці: хеш колізія бакет і ще трохи пояснень для обсягу. Речення 2 про…",
+      "max": 48
+    },
+    {
+      "system": "Reply with exactly these lines and nothing else:\nscreen: yes or no. Say yes only when the answer depends on what is on the user's screen right now and the message does not contain it: it points at something visible (\"what is wrong here\", \"solve this task\", \"explain this code\" with no code given). General questions, follow-ups to earlier answers and small talk: no.\nsections: numbers of the notes sections needed to answer, comma-separated, or 0 if none are needed. The message may come from speech recognition and contain misheard words: match sections by meaning and by similar-sounding terms.",
+      "user": "Message: Як працює BFS?\n\nNotes sections:\n2. Масиви — Речення 1 про масиви: масив індекс елемент і ще трохи пояснень для обсягу. Речення 2 про м…\n3. Стек і черга — Речення 1 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу. Речення 2…\n4. Графи — Речення 1 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу. Речення 2 …\n5. Сортування — Речення 1 про сортування: quicksort mergesort порівняння і ще трохи пояснень для обсягу. Р…\n6. Динамічне програмування — Речення 1 про динамічне програмування: мемоізація таблиця підзадача і ще трохи пояснень дл…\n7. Хеш-таблиці — Речення 1 про хеш таблиці: хеш колізія бакет і ще трохи пояснень для обсягу. Речення 2 про…",
+      "max": 48
+    },
+    {
+      "system": "Reply with exactly these lines and nothing else:\nscreen: yes or no. Say yes only when the answer depends on what is on the user's screen right now and the message does not contain it: it points at something visible (\"what is wrong here\", \"solve this task\", \"explain this code\" with no code given). General questions, follow-ups to earlier answers and small talk: no.\nsections: numbers of the notes sections needed to answer, comma-separated, or 0 if none are needed. The message may come from speech recognition and contain misheard words: match sections by meaning and by similar-sounding terms.",
+      "user": "Message: Як працює BFS?\n\nNotes sections:\n2. Масиви — Речення 1 про масиви: масив індекс елемент і ще трохи пояснень для обсягу. Речення 2 про м…\n3. Стек і черга — Речення 1 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу. Речення 2…\n4. Графи — Речення 1 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу. Речення 2 …\n5. Сортування — Речення 1 про сортування: quicksort mergesort порівняння і ще трохи пояснень для обсягу. Р…\n6. Динамічне програмування — Речення 1 про динамічне програмування: мемоізація таблиця підзадача і ще трохи пояснень дл…\n7. Хеш-таблиці — Речення 1 про хеш таблиці: хеш колізія бакет і ще трохи пояснень для обсягу. Речення 2 про…",
+      "max": 48
+    },
+    {
+      "system": "Reply with exactly these lines and nothing else:\nscreen: yes or no. Say yes only when the answer depends on what is on the user's screen right now and the message does not contain it: it points at something visible (\"what is wrong here\", \"solve this task\", \"explain this code\" with no code given). General questions, follow-ups to earlier answers and small talk: no.\nsections: numbers of the notes sections needed to answer, comma-separated, or 0 if none are needed. The message may come from speech recognition and contain misheard words: match sections by meaning and by similar-sounding terms.",
+      "user": "Message: Як працює BFS?\n\nNotes sections:\n2. Масиви — Речення 1 про масиви: масив індекс елемент і ще трохи пояснень для обсягу. Речення 2 про м…\n3. Стек і черга — Речення 1 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу. Речення 2…\n4. Графи — Речення 1 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу. Речення 2 …\n5. Сортування — Речення 1 про сортування: quicksort mergesort порівняння і ще трохи пояснень для обсягу. Р…\n6. Динамічне програмування — Речення 1 про динамічне програмування: мемоізація таблиця підзадача і ще трохи пояснень дл…\n7. Хеш-таблиці — Речення 1 про хеш таблиці: хеш колізія бакет і ще трохи пояснень для обсягу. Речення 2 про…",
+      "max": 48
+    },
+    {
+      "system": "Reply with exactly these lines and nothing else:\nsections: numbers of the notes sections needed to answer, comma-separated, or 0 if none are needed. The message may come from speech recognition and contain misheard words: match sections by meaning and by similar-sounding terms.",
+      "user": "Message: Як працює BFS?\n\nNotes sections:\n2. Масиви — Речення 1 про масиви: масив індекс елемент і ще трохи пояснень для обсягу. Речення 2 про м…\n3. Стек і черга — Речення 1 про стек і черга: стек черга LIFO FIFO і ще трохи пояснень для обсягу. Речення 2…\n4. Графи — Речення 1 про графи: граф вершина ребро BFS DFS і ще трохи пояснень для обсягу. Речення 2 …\n5. Сортування — Речення 1 про сортування: quicksort mergesort порівняння і ще трохи пояснень для обсягу. Р…\n6. Динамічне програмування — Речення 1 про динамічне програмування: мемоізація таблиця підзадача і ще трохи пояснень дл…\n7. Хеш-таблиці — Речення 1 про хеш таблиці: хеш колізія бакет і ще трохи пояснень для обсягу. Речення 2 про…",
+      "max": 48
+    },
+    {
+      "system": "Reply with exactly these lines and nothing else:\nscreen: yes or no. Say yes only when the answer depends on what is on the user's screen right now and the message does not contain it: it points at something visible (\"what is wrong here\", \"solve this task\", \"explain this code\" with no code given). General questions, follow-ups to earlier answers and small talk: no.",
+      "user": "Message: Як працює індекс?",
+      "max": 48
+    },
+    {
+      "system": "Reply with exactly these lines and nothing else:\nscreen: yes or no. Say yes only when the answer depends on what is on the user's screen right now and the message does not contain it: it points at something visible (\"what is wrong here\", \"solve this task\", \"explain this code\" with no code given). General questions, follow-ups to earlier answers and small talk: no.",
+      "user": "Message: Як працює індекс?",
+      "max": 48
+    },
+    {
+      "system": "You filter speech-to-text from a live conversation (a lecture, an interview, a meeting or a call). Reply with exactly one word: answer or skip.\nanswer: the text asks a question or makes a request that an assistant should respond to, explicitly or implicitly (a task, \"tell me about X\", a quiz or interview question, a term the speaker wants explained), even if asked by another person.\nskip: filler and acknowledgements (\"ага\", \"зрозумів\", \"ok\"), greetings, small talk, statements or narration that ask for nothing, thinking aloud, unfinished fragments, noise or recognition garbage.",
+      "user": "Text: ну от у мене таке питання про індекси і транзакції в базі",
+      "max": 4
+    },
+    {
+      "system": "You filter speech-to-text from a live conversation (a lecture, an interview, a meeting or a call). Reply with exactly one word: answer or skip.\nanswer: the text asks a question or makes a request that an assistant should respond to, explicitly or implicitly (a task, \"tell me about X\", a quiz or interview question, a term the speaker wants explained), even if asked by another person.\nskip: filler and acknowledgements (\"ага\", \"зрозумів\", \"ok\"), greetings, small talk, statements or narration that ask for nothing, thinking aloud, unfinished fragments, noise or recognition garbage.",
+      "user": "Text: ну от у мене таке питання про індекси і транзакції в базі",
+      "max": 4
+    },
+    {
+      "system": "You filter speech-to-text from a live conversation (a lecture, an interview, a meeting or a call). Reply with exactly one word: answer or skip.\nanswer: the text asks a question or makes a request that an assistant should respond to, explicitly or implicitly (a task, \"tell me about X\", a quiz or interview question, a term the speaker wants explained), even if asked by another person.\nskip: filler and acknowledgements (\"ага\", \"зрозумів\", \"ok\"), greetings, small talk, statements or narration that ask for nothing, thinking aloud, unfinished fragments, noise or recognition garbage.",
+      "user": "Text: ну от у мене таке питання про індекси і транзакції в базі",
+      "max": 4
+    },
+    {
+      "system": "You filter speech-to-text from a live conversation (a lecture, an interview, a meeting or a call). Reply with exactly one word: answer or skip.\nanswer: the text asks a question or makes a request that an assistant should respond to, explicitly or implicitly (a task, \"tell me about X\", a quiz or interview question, a term the speaker wants explained), even if asked by another person.\nskip: filler and acknowledgements (\"ага\", \"зрозумів\", \"ok\"), greetings, small talk, statements or narration that ask for nothing, thinking aloud, unfinished fragments, noise or recognition garbage.",
+      "user": "Text: ну от у мене таке питання про індекси і транзакції в базі",
+      "max": 4
+    }
+  ]
+}
