@@ -53,6 +53,7 @@ The settings app is shown under [KnOwly Settings](#knowly-settings). Screenshots
 - **First start without a key** opens KnOwly Settings → Connections once.
 - **Real provider logos** (Gemini, Claude, OpenAI, OpenRouter, DeepSeek, Groq, Ollama, LM Studio, Azure, Soniox, ElevenLabs, Speechmatics) in the settings, lists and bar chips; visible in dark and light themes.
 - **Voice requests wait for a real pause:** long, fast speech is no longer split into several requests.
+- **Cost under every answer** ("≈ $0,0012 (3,1K → 420)") and a **spending limit** per day / month: the AI chip turns orange at 80% and red over the limit. Warning only; requests are never blocked.
 - **Speech vocabulary from your notes:** terms of the selected knowledge base (headings, bold text, code, acronyms such as SQL or PostgreSQL) tell the recognizer how to spell them. The switch and the term list are in KnOwly Settings → Listening.
 - **Better term recognition:** acronyms (SQL, NoSQL, C++, API…) are sent to the recognizer with how they sound, and the AI repairs "noisy" words by sound and writes one line "Understood as: …" instead of reasoning aloud.
 - **Cloud speech model choice** (for example Speechmatics Enhanced / Standard / Melia) in quick settings.
@@ -182,6 +183,8 @@ A voice or chat question makes two requests: a short **plan** (is a screenshot n
 
 All internal AI instructions are in English, which takes fewer tokens. **KnOwly Settings → Costs** shows what was actually used: requests and tokens per model, cloud speech minutes and the approximate cost. Prices are built in (Claude, Gemini, common OpenAI-compatible models, Soniox, ElevenLabs, Speechmatics, Azure) and can be edited; local models are free. Statistics stay on this computer (`usage.json` next to `.env`).
 
+Every answer shows its approximate cost (plan + answer) and tokens: input → output. Tokens of a stopped answer are estimated from the text length. The **spending limit** per day and month is set on the same Costs page: at 80% the AI chip on the bar turns orange, over the limit it turns red, and KnOwly tells you once. Requests are never blocked.
+
 ## Hotkeys
 
 The full list is behind the **ℹ** button on the bar. Change any of them in KnOwly Settings → Hotkeys; defaults:
@@ -219,6 +222,7 @@ You rarely need to edit it by hand: everything is in KnOwly Settings. Main varia
 | `ANSWER_LANGUAGE` | Answer language: `en` (default), `uk` or `auto` |
 | `SPEECH_PROVIDER` | `whisper`, `soniox`, `elevenlabs`, `speechmatics` or `azure` |
 | `SPEECH_LANGUAGES` | Languages for cloud recognition (default `en,uk,ru`) |
+| `USAGE_LIMIT_DAY`, `USAGE_LIMIT_MONTH` | Spending limit in USD (warning only; empty = no limit) |
 | `SPEECH_VOCAB`, `SPEECH_VOCAB_FROM_NOTES` | Your own terms, comma separated; vocabulary from the selected notes (`true` by default) |
 | `WHISPER_LANGUAGE`, `WHISPER_MODEL`, `WHISPER_DEVICE` | Whisper language (`en`), model (`auto`: `turbo` with NVIDIA, `small` without) and device |
 | `WHISPER_RESPONSE_TARGET` | Where answers appear: `chat` (default), `overlay` or `both` |
