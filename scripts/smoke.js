@@ -2,7 +2,7 @@
 /**
  * Smoke test: starts KnOwly with a fresh profile, waits until start-up has
  * fully finished (all windows, deferred services) and quits. Fails when the
- * app does not finish starting, exits with an error, or logs an ERROR line.
+ * app does not finish starting, exits with an error, or KnOwly logs an ERROR line.
  * Also prints the time until the bar was shown.
  *
  * Usage: node scripts/smoke.js [--settings] [--runs N]
@@ -42,7 +42,9 @@ function runOnce(i) {
   const problems = [];
   if (run.error) problems.push(`could not run: ${run.error.message}`);
   if (run.status !== 0) problems.push(`exit code ${run.status}${run.signal ? ` (${run.signal})` : ''}`);
-  const errors = output.split('\n').filter((l) => /\bERROR\b/.test(l));
+  // KnOwly's logger lines ("2026-01-01 10:00:00.000 ERROR [TAG] …"). Chromium's own
+  // "[pid:…:ERROR:bus.cc]" noise on headless Linux (no D-Bus, no GPU) is not ours.
+  const errors = output.split('\n').filter((l) => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)? ERROR\b/.test(l.trim()));
   if (errors.length) problems.push(`error lines:\n  ${errors.join('\n  ')}`);
 
   let barShownMs = null;
