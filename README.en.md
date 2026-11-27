@@ -53,6 +53,7 @@ The settings app is shown under [KnOwly Settings](#knowly-settings). Screenshots
 - **First start without a key** opens KnOwly Settings → Connections once.
 - **Real provider logos** (Gemini, Claude, OpenAI, OpenRouter, DeepSeek, Groq, Ollama, LM Studio, Azure, Soniox, ElevenLabs, Speechmatics) in the settings, lists and bar chips; visible in dark and light themes.
 - **Voice requests wait for a real pause:** long, fast speech is no longer split into several requests.
+- **Speech vocabulary from your notes:** terms of the selected knowledge base (headings, bold text, code, acronyms such as SQL or PostgreSQL) tell the recognizer how to spell them. The switch and the term list are in KnOwly Settings → Listening.
 - **Better term recognition:** acronyms (SQL, NoSQL, C++, API…) are sent to the recognizer with how they sound, and the AI repairs "noisy" words by sound and writes one line "Understood as: …" instead of reasoning aloud.
 - **Cloud speech model choice** (for example Speechmatics Enhanced / Standard / Melia) in quick settings.
 
@@ -146,6 +147,7 @@ A separate settings app: `Ctrl+,` or the "All settings" button in KnOwly (from s
 - **Voice, text or screenshot.** Screenshots go to the AI as images, no OCR. Attach several screenshots to one question; `Ctrl+V` in the chat pastes an image.
 - **Two audio sources (Windows).** The microphone ("User") and PC sound ("Other person": a call, a lecture, a video) are recognised separately, so the AI sees who said what. You can listen to a single app.
 - **Voice requests sent at once or into the chat box**, with an adjustable pause (0.3–6 s) and a countdown above the input.
+- **Vocabulary from your notes:** terms of the selected knowledge base go to the recognizer first, so a spoken "S-Q-L" becomes SQL, not "heap".
 - **The AI decides whether it needs a screenshot:** a short planning request checks whether the question is about the screen ("what's wrong here?"). KnOwly's own windows never appear in the capture.
 - **Several AI providers:** Gemini, Claude (Haiku, Sonnet, Opus, Fable), any OpenAI-compatible API. Each keeps its own key.
 - **Quick settings on the bar** (`Ctrl+Shift+K`): provider and model, key, connection test, what to listen to, speech engine and model, where answers go, transparency.
@@ -217,6 +219,7 @@ You rarely need to edit it by hand: everything is in KnOwly Settings. Main varia
 | `ANSWER_LANGUAGE` | Answer language: `en` (default), `uk` or `auto` |
 | `SPEECH_PROVIDER` | `whisper`, `soniox`, `elevenlabs`, `speechmatics` or `azure` |
 | `SPEECH_LANGUAGES` | Languages for cloud recognition (default `en,uk,ru`) |
+| `SPEECH_VOCAB`, `SPEECH_VOCAB_FROM_NOTES` | Your own terms, comma separated; vocabulary from the selected notes (`true` by default) |
 | `WHISPER_LANGUAGE`, `WHISPER_MODEL`, `WHISPER_DEVICE` | Whisper language (`en`), model (`auto`: `turbo` with NVIDIA, `small` without) and device |
 | `WHISPER_RESPONSE_TARGET` | Where answers appear: `chat` (default), `overlay` or `both` |
 | `VOICE_SEND_MODE`, `VOICE_PAUSE_MS` | Voice requests: `auto` / `input`, and the pause in ms |
