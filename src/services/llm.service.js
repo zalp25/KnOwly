@@ -1484,6 +1484,11 @@ The transcript contains speech recognition errors: see «Speech recognition erro
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse`;
     const postData = JSON.stringify(this._requestForModel(geminiRequest, modelName));
     const agent = new https.Agent({ keepAlive: true, maxSockets: 1 });
+    // Stop closes the connection before the last chunk with the totals:
+    // then the usage is estimated (core/usage.js expect / settle).
+    Usage.expect('gemini', modelName, geminiRequest);
+    let streamed = '';
+    let detachAbort = () => {};
 
     const options = {
       method: 'POST',
@@ -1530,6 +1535,7 @@ The transcript contains speech recognition errors: see «Speech recognition erro
               const piece = this._extractChunkText(json);
               if (piece) {
                 fullText += piece;
+                streamed = fullText;
                 if (typeof onDelta === 'function') {
                   onDelta(piece);
                 }
@@ -1543,6 +1549,8 @@ The transcript contains speech recognition errors: see «Speech recognition erro
 
         res.on('end', () => {
           Usage.recordGemini(modelName, usageMeta);
+          detachAbort(); // a later Stop belongs to the next request
+          Usage.settle(fullText); // no totals in the stream: estimate
           resolve(fullText.trim());
         });
         res.on('error', (error) => reject(new Error(`Streaming response error: ${error.message}`)));
@@ -1557,8 +1565,10 @@ The transcript contains speech recognition errors: see «Speech recognition erro
       // Stop / Esc: close the connection, nothing more is billed after this
       const signal = RequestContext.signal();
       if (signal) {
-        if (signal.aborted) { req.destroy(); reject(new RequestContext.AbortedError()); return; }
-        signal.addEventListener('abort', () => { req.destroy(); reject(new RequestContext.AbortedError()); }, { once: true });
+        if (signal.aborted) { req.destroy(); Usage.settle(''); reject(new RequestContext.AbortedError()); return; }
+        const onAbort = () => { req.destroy(); Usage.settle(streamed); reject(new RequestContext.AbortedError()); };
+        signal.addEventListener('abort', onAbort, { once: true });
+        detachAbort = () => signal.removeEventListener('abort', onAbort);
       }
 
       req.write(postData);

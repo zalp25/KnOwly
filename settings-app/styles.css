@@ -247,7 +247,7 @@ h2 { margin: 0; font: var(--fw-strong) var(--fs-md) var(--font); }
 .input-row { display: flex; gap: 8px; }
 .input-row .secret, .input-row > input, .input-row > select, .input-row > .kselect { flex: 1; }
 
-input[type="text"], input[type="password"], select {
+input[type="text"], input[type="password"], .field input[type="number"], select {
   width: 100%;
   height: calc(var(--ctl-h) + 6px);
   padding: 0 10px;
@@ -260,9 +260,9 @@ input[type="text"], input[type="password"], select {
   outline: none;
   transition: box-shadow var(--dur-fast) var(--ease);
 }
-html[data-theme="light"] input[type="text"], html[data-theme="light"] input[type="password"], html[data-theme="light"] select { background: #fff; }
+html[data-theme="light"] input[type="text"], html[data-theme="light"] input[type="password"], html[data-theme="light"] .field input[type="number"], html[data-theme="light"] select { background: #fff; }
 /* Focus ring only on boxes that have a shape for it (not ranges, checkboxes) */
-:is(input[type="text"], input[type="password"], input[type="search"], select):focus-visible { box-shadow: inset 0 0 0 1px var(--accent), var(--focus-ring); }
+:is(input[type="text"], input[type="password"], input[type="search"], .field input[type="number"], select):focus-visible { box-shadow: inset 0 0 0 1px var(--accent), var(--focus-ring); }
 input[type="range"]:focus, input[type="checkbox"]:focus { outline: none; box-shadow: none; }
 input::placeholder, textarea::placeholder { color: var(--text-3); }
 input[type="password"] { font: var(--fw-body) var(--fs-sm) var(--font-mono); letter-spacing: 0.3px; }

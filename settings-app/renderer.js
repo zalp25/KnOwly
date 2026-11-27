@@ -225,6 +225,7 @@
     $('#captureModeCard').style.display = speech === 'whisper' ? '' : 'none';
     renderWhisper();
     renderNoteTerms();
+    renderLimitNotes();
     $('#appRow').style.display = current.SYSTEM_AUDIO_MODE === 'mic' || data.platform !== 'win32' ? 'none' : '';
     $('#pauseValue').textContent = `${(Number(current.VOICE_PAUSE_MS) / 1000).toFixed(1)} с`;
     const opacity = Number(current.UI_OPACITY);
@@ -1319,6 +1320,31 @@
   const fmtUsd = (v) => (v == null ? '—' : v === 0 ? '$0' : v < 0.01 ? '<$0.01' : '$' + v.toFixed(v < 10 ? 2 : 0));
   const fmtNum = (n) => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + ' млн' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + ' тис.' : String(n || 0));
   const usageEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  /** Notes under the limit fields: spent today / this month against the typed limit. */
+  function renderLimitNotes() {
+    const dayNote = $('#limitDayNote');
+    if (!dayNote || !usageData) return;
+    let day = 0;
+    let month = 0;
+    const monthKey = usageData.today.slice(0, 7);
+    for (const [d, rows] of Object.entries(usageData.days)) {
+      if (!d.startsWith(monthKey)) continue;
+      for (const r of Object.values(rows)) {
+        if (r.cost == null) continue;
+        month += r.cost;
+        if (d === usageData.today) day += r.cost;
+      }
+    }
+    const note = (spent, raw, label) => {
+      const limit = Number(String(raw || '').replace(',', '.'));
+      return limit > 0
+        ? `${label}: ${fmtUsd(spent)} з $${limit} (${Math.round((spent / limit) * 100)}%)`
+        : `${label}: ${fmtUsd(spent)}`;
+    };
+    dayNote.textContent = note(day, current.USAGE_LIMIT_DAY, 'Сьогодні');
+    $('#limitMonthNote').textContent = note(month, current.USAGE_LIMIT_MONTH, 'Цього місяця');
+  }
+
   function usageDayList(n) {
     const out = [];
     const d = new Date(usageData.today + 'T12:00:00');
@@ -1434,6 +1460,7 @@
       row.append(text, meta);
       pricesEl.append(row);
     }
+    renderLimitNotes();
   }
   $$('#usagePeriod button').forEach((b) => b.addEventListener('click', () => {
     $$('#usagePeriod button').forEach((x) => x.classList.toggle('active', x === b));

@@ -109,6 +109,7 @@ module.exports = {
       keyNeeded: keyEnv !== null,
       hasKey: providers.hasKey(provider),
       aiStatus: this.aiStatus(provider),
+      usageLimit: this.usageLimitForQuickState(),
       speech: {
         provider: speechService.provider || process.env.SPEECH_PROVIDER || 'whisper',
         providers: this.speechProviders(),

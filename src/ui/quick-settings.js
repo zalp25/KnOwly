@@ -88,7 +88,14 @@
     setDot($('aiChipDot'), s.aiStatus.state);
     $('aiChipText').textContent = shortModel(s.model) || 'ШІ';
     setChipLogo('aiChipLogo', s.provider === 'openai' ? (s.openaiPreset || 'openai') : s.provider);
-    $('aiChip').title = `${s.providers[s.provider]} · ${s.model}\nСтан: ${s.aiStatus.text}${s.aiStatus.detail ? ' — ' + s.aiStatus.detail : ''}\nКлік — швидкі налаштування`;
+    // Spending limit (main spending.js): orange from 80%, red over the limit; warn only
+    const limit = s.usageLimit || { level: 'off' };
+    $('aiChip').classList.toggle('limit-warn', limit.level === 'warn');
+    $('aiChip').classList.toggle('limit-over', limit.level === 'over');
+    const used = (p) => (p && p.limit ? Math.round((p.spent / p.limit) * 100) : 0);
+    const limitLine = limit.level === 'warn' || limit.level === 'over'
+      ? `\nЛіміт витрат: використано ${Math.max(used(limit.day), used(limit.month))}%` : '';
+    $('aiChip').title = `${s.providers[s.provider]} · ${s.model}\nСтан: ${s.aiStatus.text}${s.aiStatus.detail ? ' — ' + s.aiStatus.detail : ''}${limitLine}\nКлік — швидкі налаштування`;
     const sp = s.speech;
     setChipLogo('speechChipLogo', sp.provider);
     const speechState = sp.recording ? 'rec' : sp.available ? 'ok' : 'error';

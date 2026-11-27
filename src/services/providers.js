@@ -329,13 +329,25 @@ async function streamOpenAI(geminiRequest, onDelta, opts = {}) {
 async function streamGeminiRequest(geminiRequest, onDelta, opts = {}) {
   const provider = activeProvider();
   logger.debug('Streaming via provider', { provider, model: activeModel(provider) });
+  // Usage the provider never reports (Stop before the last chunk, services
+  // without stream usage) is estimated from the request and the streamed text.
+  usage.expect(provider === 'anthropic' ? 'anthropic' : (openaiPresetName() || 'openai-compatible'), activeModel(provider), geminiRequest);
+  let streamed = '';
+  const counted = (delta) => {
+    streamed += delta || '';
+    if (onDelta) onDelta(delta);
+  };
   let text;
   try {
     text = provider === 'anthropic'
-      ? await streamAnthropic(geminiRequest, onDelta, opts)
-      : await streamOpenAI(geminiRequest, onDelta, opts);
+      ? await streamAnthropic(geminiRequest, counted, opts)
+      : await streamOpenAI(geminiRequest, counted, opts);
+    usage.settle(text);
   } catch (error) {
     const signal = RequestContext.signal();
+    // Billed: a stopped request, or one that failed after streaming. A request
+    // rejected up front (bad key, 404) costs nothing.
+    if (streamed || RequestContext.isAbort(error) || (signal && signal.aborted)) usage.settle(streamed);
     if (RequestContext.isAbort(error) || (signal && signal.aborted)) throw new RequestContext.AbortedError();
     throw error;
   }

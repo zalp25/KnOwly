@@ -613,6 +613,19 @@
         </div>
 
         <div class="card">
+          <h2 class="card-title">Ліміт витрат</h2>
+          <div class="grid-2">
+            <label class="field"><span>На день, $</span>
+              <input type="number" min="0" step="0.5" inputmode="decimal" data-env="USAGE_LIMIT_DAY" placeholder="без ліміту">
+              <small class="field-note" id="limitDayNote"></small></label>
+            <label class="field"><span>На місяць, $</span>
+              <input type="number" min="0" step="1" inputmode="decimal" data-env="USAGE_LIMIT_MONTH" placeholder="без ліміту">
+              <small class="field-note" id="limitMonthNote"></small></label>
+          </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Лише попередження: на 80% чіп ШІ на панелі стає помаранчевим, після ліміту — червоним, і KnOwly один раз про це скаже. Запити не блокуються. Порожнє поле — без ліміту.</span></p>
+        </div>
+
+        <div class="card">
           <h2 class="card-title">За моделями</h2>
           <div class="model-list usage-list" id="usageList"></div>
         </div>

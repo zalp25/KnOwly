@@ -6,6 +6,7 @@
  *   voice.js           speech → one request per spoken question
  *   quick-settings.js  overlay bar quick settings and layout
  *   preferences.js     knowledge base, language, settings, live reload
+ *   spending.js        cost under each answer, spending limit
  */
 const path = require('path');
 const { app, session, clipboard } = require('electron');
@@ -150,6 +151,7 @@ class AppController {
     setImmediate(() => {
       trace.span('deferred: logger file transports', () => require('../core/logger').start());
       trace.span('deferred: speech initializeClient', () => speechService.initializeClient());
+      this.checkUsageLimit();
     });
   }
 
@@ -272,7 +274,8 @@ Object.assign(
   require('./answers'),
   require('./voice'),
   require('./quick-settings'),
-  require('./preferences')
+  require('./preferences'),
+  require('./spending')
 );
 
 module.exports = AppController;

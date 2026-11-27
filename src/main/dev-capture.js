@@ -158,14 +158,14 @@ async function runCapture({ windowManager, logger, dir, ctrl }) {
     await js(chat, "document.getElementById('chatMessages').innerHTML = ''");
     chat.webContents.send('transcription-received', { text: D.QUESTION });
     await wait(300);
-    chat.webContents.send('transcription-llm-response', { response: D.ANSWER, isTranscriptionResponse: true, metadata: { timing: { planMs: 280, firstTokenMs: 840, totalMs: 2710 } } });
+    chat.webContents.send('transcription-llm-response', { response: D.ANSWER, isTranscriptionResponse: true, metadata: { timing: { planMs: 280, firstTokenMs: 840, totalMs: 2710, usage: { cost: 0.0021, input: 3400, output: 410, cacheRead: 0 } } } });
     await wait(300);
     await js(chat, "document.querySelectorAll('#thinking-indicator').forEach((n) => n.remove())");
     chat.webContents.send('voice-pending', { text: D.PENDING, pauseMs: 1200, mode: 'input' });
     await wait(900);
     await shot(chat, 'chat');
 
-    windowManager.showLLMResponse(D.CODE_ANSWER, { skill: 'DSA', processingTime: 840, timing: { planMs: 310, firstTokenMs: 920, thinkingMs: 640, totalMs: 3410 } });
+    windowManager.showLLMResponse(D.CODE_ANSWER, { skill: 'DSA', processingTime: 840, timing: { planMs: 310, firstTokenMs: 920, thinkingMs: 640, totalMs: 3410, usage: { cost: 0.0046, input: 5200, output: 880, cacheRead: 2100 } } });
     await wait(1200);
     answer.setSize(820, 440); // fit the demo answer instead of the full-height window
     await wait(500);

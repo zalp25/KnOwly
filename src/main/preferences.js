@@ -257,6 +257,8 @@ module.exports = {
       this._aiCheck = null;
       this.broadcastQuickState();
     }
+    // Spending limit (KnOwly Settings → Витрати): chip colour at once
+    if (changed.some((key) => /^USAGE_LIMIT_/.test(key))) this.checkUsageLimit();
     const speechKeys = changed.filter((key) => SPEECH_ENV.test(key));
     if (speechKeys.length) this.reinitSpeechWhenIdle(speechKeys);
     // "Що слухати" changed in KnOwly Settings: apply to a running recording.

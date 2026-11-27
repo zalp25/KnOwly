@@ -41,7 +41,7 @@ module.exports = {
   /** Text question from the chat; sessionHistory = sessionManager.getOptimizedHistory(). */
   /** Every answer runs cancellable (Stop / Esc / hotkey → stopAnswer). */
   processWithLLM(...args) {
-    return RequestContext.runCancellable(() => this.processWithLLMInner(...args));
+    return RequestContext.runCancellable(() => this.processWithLLMInner(...args)).finally(() => this.checkUsageLimit());
   },
 
   async processWithLLMInner(text, sessionHistory) {
@@ -118,7 +118,7 @@ module.exports = {
 
   /** Chat message with screenshots attached: [{ dataUrl }] + typed text. */
   sendChatWithImages(...args) {
-    return RequestContext.runCancellable(() => this.sendChatWithImagesInner(...args));
+    return RequestContext.runCancellable(() => this.sendChatWithImagesInner(...args)).finally(() => this.checkUsageLimit());
   },
 
   async sendChatWithImagesInner({ text = '', images = [] }) {
@@ -147,6 +147,7 @@ module.exports = {
         { userText: typed, extraImages: rest }
       );
       llmResult.metadata = { ...llmResult.metadata, messageId };
+      this.attachAnswerCost(llmResult);
       sessionManager.addModelResponse(llmResult.response, { skill: this.activeSkill, isImageAnalysis: true });
       this.broadcastAnswer(llmResult);
     } catch (error) {
@@ -164,7 +165,7 @@ module.exports = {
 
   /** Hotkey / bar button. mode "input" attaches the shot to the chat input instead. */
   triggerScreenshot(...args) {
-    return RequestContext.runCancellable(() => this.triggerScreenshotInner(...args));
+    return RequestContext.runCancellable(() => this.triggerScreenshotInner(...args)).finally(() => this.checkUsageLimit());
   },
 
   async triggerScreenshotInner(mode = null) {
@@ -216,12 +217,14 @@ module.exports = {
         (delta) => { partial += delta || ''; this.sendToResponseTargets('transcription-llm-response-chunk', { messageId, delta }); }
       );
       llmResult.metadata = { ...llmResult.metadata, messageId };
+      this.attachAnswerCost(llmResult);
 
       const meta = {
         skill: this.activeSkill,
         processingTime: llmResult.metadata.processingTime,
         usedFallback: llmResult.metadata.usedFallback,
-        isImageAnalysis: true
+        isImageAnalysis: true,
+        timing: llmResult.metadata.timing
       };
       sessionManager.addModelResponse(llmResult.response, meta);
       this._lastAnswer = llmResult.response || this._lastAnswer;
@@ -297,6 +300,7 @@ module.exports = {
       thinkingMs: stats.thinkingMs || null
     };
     result.metadata = { ...(result.metadata || {}), timing };
+    this.attachAnswerCost(result); // plan + answer, from the request context
     logger.info('Answer timing', timing);
     return result;
   },
@@ -323,7 +327,7 @@ module.exports = {
   // ── Voice ───────────────────────────────────────────────────────────────
 
   processTranscriptionWithLLM(...args) {
-    return RequestContext.runCancellable(() => this.processTranscriptionWithLLMInner(...args));
+    return RequestContext.runCancellable(() => this.processTranscriptionWithLLMInner(...args)).finally(() => this.checkUsageLimit());
   },
 
   async processTranscriptionWithLLMInner(text, sessionHistory, { skipFilter = false } = {}) {
