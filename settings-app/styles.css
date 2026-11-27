@@ -827,3 +827,11 @@ html[data-theme="light"] .modal-box textarea { background: transparent; }
 .mat-pv.mica > span { background: color-mix(in srgb, rgb(var(--surface-rgb)) 86%, #3d6fa8); }
 .mat-pv.solid > span { background: rgb(var(--surface-rgb)); }
 .theme-picker button.active, .material-picker button.active { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* Speech vocabulary from the notes (Listening) */
+.note-terms { margin-top: var(--sp-2); }
+.note-terms[hidden] { display: none; }
+.note-terms-list { display: flex; flex-wrap: wrap; gap: var(--sp-1); max-height: 132px; overflow-y: auto; }
+.note-terms-list .tag { font-size: var(--fs-xs); }
+.note-terms-list .tag.more { color: var(--text-3); }
+.note-terms .hint { margin-bottom: var(--sp-1); }

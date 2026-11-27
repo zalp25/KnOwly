@@ -6,6 +6,12 @@
  *   SPEECH_LANGUAGES  languages spoken, most frequent first (default "en,uk,ru"):
  *                     used as hints / auto-detect candidates for code-switching
  *   SPEECH_VOCAB      extra terms, comma separated, on top of language.js TECH_TERMS
+ *   SPEECH_VOCAB_FROM_NOTES  terms of the active knowledge base (default on),
+ *                     set by the main process via setNoteTerms()
+ *
+ * Term order matters: providers keep only the first N (ElevenLabs 50, Soniox
+ * 300, Azure 500, Speechmatics 1000), so the user's terms come first, then
+ * the notes, then the generic TECH_TERMS.
  */
 const { TECH_TERMS } = require('../../core/language');
 const { CATALOG } = require('./catalog');
@@ -42,6 +48,20 @@ for (const [id, c] of Object.entries(CATALOG)) {
   };
 }
 
+let noteTerms = [];
+
+/** Terms of the active knowledge base (core/knowledge-terms.js); [] clears them. Returns true when they changed. */
+function setNoteTerms(terms) {
+  const next = Array.isArray(terms) ? terms.filter(Boolean) : [];
+  const changed = next.join('\n') !== noteTerms.join('\n');
+  noteTerms = next;
+  return changed;
+}
+
+function getNoteTerms() {
+  return noteTerms;
+}
+
 function clean(value) {
   return String(value || '').trim();
 }
@@ -68,7 +88,14 @@ function label(provider) {
 function commonSettings(env = process.env) {
   const languages = list(env.SPEECH_LANGUAGES, ['en', 'uk', 'ru']).map((l) => l.toLowerCase().slice(0, 5));
   const extra = list(env.SPEECH_VOCAB, []);
-  const terms = [...new Set([...extra, ...TECH_TERMS])];
+  const fromNotes = require('../../core/knowledge-terms').enabled(env) ? noteTerms : [];
+  const seen = new Set();
+  const terms = [...extra, ...fromNotes, ...TECH_TERMS].filter((term) => {
+    const key = term.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   return { languages, terms };
 }
 
@@ -86,4 +113,7 @@ function createStream(provider, { source, logger, env = process.env }) {
   return new Stream({ source, logger, settings: settingsFor(provider, env) });
 }
 
-module.exports = { PROVIDERS, isStreamingProvider, hasCredentials, label, commonSettings, settingsFor, createStream };
+module.exports = {
+  PROVIDERS, isStreamingProvider, hasCredentials, label, commonSettings, settingsFor, createStream,
+  setNoteTerms, getNoteTerms
+};

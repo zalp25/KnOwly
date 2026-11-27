@@ -192,6 +192,12 @@ module.exports = {
     this._utteranceStartedAt = 0;
     this._lastInterim = {};
     this.sendToChatWindow('voice-pending', { text: '' });
+    // The knowledge base changed while listening: a pause is the moment to
+    // reconnect the stream with the new vocabulary (preferences.js).
+    if (this._vocabularyRestartPending) {
+      this._vocabularyRestartPending = false;
+      this.restartListeningIfActive({ quiet: true });
+    }
 
     // "Into the chat input": the user edits / adds to it and sends it themselves.
     if (!forceSend && this.voiceSendMode() === 'input') {
@@ -264,7 +270,7 @@ module.exports = {
    * is decided when a recording starts, so a recording in progress is
    * restarted with the new sources instead of silently keeping the old ones.
    */
-  restartListeningIfActive() {
+  restartListeningIfActive({ quiet = false } = {}) {
     if (!speechService.isRecording) return;
     const LABELS = { mic: 'лише мікрофон', system: 'лише системний звук', both: 'мікрофон і системний звук' };
     speechService.once('recording-stopped', () => {
@@ -276,7 +282,7 @@ module.exports = {
           return;
         }
         speechService.startRecording();
-        this.toast(`Слухаю: ${LABELS[speechService.getListenMode()] || speechService.getListenMode()}`);
+        if (!quiet) this.toast(`Слухаю: ${LABELS[speechService.getListenMode()] || speechService.getListenMode()}`);
       };
       setTimeout(start, 150);
     });

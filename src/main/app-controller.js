@@ -258,6 +258,8 @@ class AppController {
       if (!skills.some((s) => s.id === this.activeSkill)) {
         const resolved = this.setActiveSkill(promptLoader.getDefaultSkill());
         windowManager.broadcastToAllWindows('skill-changed', { skill: resolved });
+      } else {
+        this.refreshSpeechVocabulary(); // the active base may have been edited
       }
       logger.info('Knowledge bases changed', { skills: skills.map((s) => s.id) });
       windowManager.broadcastToAllWindows('skills-changed', { skills, activeSkill: this.activeSkill });

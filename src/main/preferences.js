@@ -13,6 +13,8 @@ const windowManager = require('../managers/window.manager');
 const sessionManager = require('../managers/session.manager');
 const { promptLoader, PromptLoader } = require('../core/prompt-loader');
 const { createStore: createKnowledgeStore } = require('../core/knowledge-store');
+const knowledgeTerms = require('../core/knowledge-terms');
+const stt = require('../services/stt');
 const { APP_ROOT, ENV_PATH, USER_SETTINGS_PATH, persistEnv, reloadEnvChanges, prefs } = require('./env');
 const logger = require('../core/logger').createServiceLogger('PREFS');
 
@@ -45,6 +47,27 @@ module.exports = {
     this.activeSkill = promptLoader.resolveSkillId(saved.activeSkill) || promptLoader.getDefaultSkill();
     sessionManager.currentSkill = this.activeSkill;
     this.codingLanguage = saved.codingLanguage || 'cpp'; // "none" = no language enforced
+    this.refreshSpeechVocabulary();
+  },
+
+  /**
+   * Speech vocabulary from the active knowledge base (core/knowledge-terms.js).
+   * Streams take their terms when they start, so a recording in progress is
+   * restarted at the next pause (voice.js#dispatchCoalescedUtterance), never
+   * in the middle of a phrase. Whisper reads them for every phrase.
+   */
+  refreshSpeechVocabulary() {
+    let terms = [];
+    try {
+      terms = knowledgeTerms.termsFor(this.activeSkill);
+    } catch (error) {
+      logger.warn('Cannot read terms of the knowledge base', { error: error.message });
+    }
+    const changed = stt.setNoteTerms(terms);
+    if (changed && knowledgeTerms.enabled() && speechService.isRecording && stt.isStreamingProvider(speechService.provider)) {
+      this._vocabularyRestartPending = true;
+    }
+    return terms;
   },
 
   /** Programming language for prompts, or null when "None" is selected. */
@@ -58,6 +81,7 @@ module.exports = {
     this.activeSkill = resolved;
     sessionManager.setActiveSkill(resolved);
     this.persistUserPrefs();
+    this.refreshSpeechVocabulary();
     return resolved;
   },
 

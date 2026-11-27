@@ -53,7 +53,7 @@ const ENV_KEYS = [
   'VOICE_SEND_MODE', 'VOICE_PAUSE_MS', 'VOICE_ONLY_QUESTIONS', 'SCREENSHOT_SEND_MODE', 'VOICE_WITH_SHOTS', 'UI_OPACITY',
   'ANSWER_LANGUAGE', 'ANSWER_STYLE', 'ANSWER_DIFFICULTY', 'ANSWER_MODE', 'ANSWER_LENGTH', 'SPECIALIZATION',
   'KNOWLEDGE_MODE', 'AUTO_SCREENSHOT', 'CONTEXT_HISTORY', 'HISTORY_TRIM', 'PROMPT_CACHE',
-  'SPEECH_LANGUAGES', 'SPEECH_VOCAB',
+  'SPEECH_LANGUAGES', 'SPEECH_VOCAB', 'SPEECH_VOCAB_FROM_NOTES',
   ...sttCatalog.envKeys()
 ];
 const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode',
@@ -61,6 +61,7 @@ const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts
 const providers = require('../src/services/providers');
 const Shortcuts = require('../src/core/shortcuts');
 const { createStore } = require('../src/core/knowledge-store');
+const knowledgeTerms = require('../src/core/knowledge-terms');
 const knowledgeStore = createStore(KNOWLEDGE_DIR);
 
 // Page to open first: `--page=bar` (KnOwly's "Налаштувати панель…" passes it)
@@ -371,6 +372,12 @@ ipcMain.handle('models:probe', (_e, provider, key, model, baseUrl) => {
 });
 ipcMain.handle('apps:list', () => require('../src/services/app-audio.service').listApps());
 ipcMain.handle('kb:list', () => listKnowledge());
+// Speech vocabulary KnOwly takes from a base (core/knowledge-terms.js), for the preview on «Слухання».
+ipcMain.handle('kb:terms', (_e, id) => {
+  const name = String(id || '').replace(/[\\/]/g, '');
+  if (!name || name.toLowerCase() === 'none') return { id: name, terms: [] };
+  return { id: name, terms: knowledgeTerms.termsForFile(path.join(KNOWLEDGE_DIR, `${name}.md`)) };
+});
 
 // «Витрати»: usage.json is written by KnOwly; each row gets its price and cost here
 const Usage = require('../src/core/usage');
@@ -705,6 +712,13 @@ function createWindow({ bounds } = {}) {
           if (process.env.KNOWLY_CAPTURE_DUMP) {
             const left = await win.webContents.executeJavaScript(require('../src/ui/i18n-audit').AUDIT_JS);
             fs.appendFileSync(path.join(captureDir, 'untranslated.txt'), left.map((s) => `${page}\t${s}`).join('\n') + '\n');
+          }
+          // KNOWLY_SETTINGS_CAPTURE_SCROLL=<css selector>: one more shot with that element in view
+          if (process.env.KNOWLY_SETTINGS_CAPTURE_SCROLL) {
+            await win.webContents.executeJavaScript(`(() => { const n = document.querySelector(${JSON.stringify(process.env.KNOWLY_SETTINGS_CAPTURE_SCROLL)}); if (n) n.scrollIntoView({ block: 'center' }); })()`);
+            await wait(250);
+            const shot = await win.webContents.capturePage();
+            fs.writeFileSync(path.join(captureDir, `${page}-scroll.png`), shot.toPNG());
           }
           if (process.env.KNOWLY_SETTINGS_CAPTURE_BOTTOM) {
             await win.webContents.executeJavaScript("document.querySelector('.content').scrollTop = 1e6");

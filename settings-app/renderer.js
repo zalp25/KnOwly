@@ -121,7 +121,8 @@
       HISTORY_TRIM: String(env.HISTORY_TRIM || 'true').toLowerCase() === 'false' ? 'false' : 'true',
       VOICE_WITH_SHOTS: String(env.VOICE_WITH_SHOTS || 'true').toLowerCase() === 'false' ? 'false' : 'true',
       VOICE_ONLY_QUESTIONS: String(env.VOICE_ONLY_QUESTIONS || 'true').toLowerCase() === 'false' ? 'false' : 'true',
-      PROMPT_CACHE: String(env.PROMPT_CACHE || 'true').toLowerCase() === 'false' ? 'false' : 'true'
+      PROMPT_CACHE: String(env.PROMPT_CACHE || 'true').toLowerCase() === 'false' ? 'false' : 'true',
+      SPEECH_VOCAB_FROM_NOTES: /^(0|false|off|no)$/i.test(String(env.SPEECH_VOCAB_FROM_NOTES || '').trim()) ? 'false' : 'true'
     });
     Object.values(state.sttCatalog || {}).forEach((p) => {
       values[p.modelEnv] = pick(p.modelEnv, p.defaultModel);
@@ -223,6 +224,7 @@
     $('#streamFields').style.display = speech === 'whisper' ? 'none' : '';
     $('#captureModeCard').style.display = speech === 'whisper' ? '' : 'none';
     renderWhisper();
+    renderNoteTerms();
     $('#appRow').style.display = current.SYSTEM_AUDIO_MODE === 'mic' || data.platform !== 'win32' ? 'none' : '';
     $('#pauseValue').textContent = `${(Number(current.VOICE_PAUSE_MS) / 1000).toFixed(1)} с`;
     const opacity = Number(current.UI_OPACITY);
@@ -356,6 +358,42 @@
     if (!whisper) return { setting, model: null };
     const onGpu = whisperDevice() === 'cuda';
     return { setting, model: WM.resolveModel('auto', onGpu, onGpu ? whisper.vramGb : null) };
+  }
+
+  // Speech vocabulary from the selected notes (preview on «Слухання»).
+  const noteTerms = { id: null, terms: [], loading: false };
+  const NOTE_TERMS_SHOWN = 60;
+
+  function renderNoteTerms() {
+    const box = $('#noteTermsPreview');
+    if (!box) return;
+    const on = current.SPEECH_VOCAB_FROM_NOTES !== 'false';
+    box.hidden = !on;
+    if (!on) return;
+    const id = current['pref:activeSkill'] || '';
+    const info = $('#noteTermsInfo');
+    const list = $('#noteTermsList');
+    if (!id || id.toLowerCase() === 'none') {
+      info.textContent = 'Обрано «Без конспекту»: словник з конспекту порожній.';
+      list.replaceChildren();
+      return;
+    }
+    if (noteTerms.id !== id) {
+      if (noteTerms.loading === id) return;
+      noteTerms.loading = id;
+      window.knowly.knowledgeTerms(id).then((res) => {
+        Object.assign(noteTerms, { id, terms: (res && res.terms) || [], loading: false });
+        renderNoteTerms();
+      }).catch(() => { noteTerms.loading = false; });
+      return;
+    }
+    const count = noteTerms.terms.length;
+    info.textContent = count
+      ? `Терміни з «${id}»: ${count}. Розпізнавач отримує їх перед вбудованим словником.`
+      : `У «${id}» не знайдено термінів (заголовки, жирний текст, код, абревіатури).`;
+    const chips = noteTerms.terms.slice(0, NOTE_TERMS_SHOWN).map((term) => el('span', { class: 'tag', text: term }));
+    if (count > NOTE_TERMS_SHOWN) chips.push(el('span', { class: 'tag more', text: `+${count - NOTE_TERMS_SHOWN}` }));
+    list.replaceChildren(...chips);
   }
 
   function renderWhisper() {

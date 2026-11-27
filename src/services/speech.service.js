@@ -457,6 +457,7 @@ function runProbe(command, args, { timeout = 8000, env } = {}) {
 // The persistent Whisper worker (Python + torch) starts this long after the
 // client is ready, so it does not compete with the windows for the disk.
 const WORKER_START_DELAY_MS = 2000;
+const WHISPER_PROMPT_TERMS = 30; // note terms added to the Whisper initial prompt
 
 class SpeechService extends EventEmitter {
   constructor() {
@@ -1359,7 +1360,12 @@ class SpeechService extends EventEmitter {
   _getWhisperInitialPrompt() {
     // An explicit WHISPER_INITIAL_PROMPT wins; otherwise the hint matches the language
     const value = process.env.WHISPER_INITIAL_PROMPT || require('../core/language').whisperInitialPrompt(this._getWhisperLanguage()) || '';
-    return value.trim().toLowerCase() === 'none' ? '' : value.trim();
+    if (value.trim().toLowerCase() === 'none') return '';
+    // Whisper's prompt is short (~224 tokens): the language hint plus the top
+    // terms of the active notes (SPEECH_VOCAB_FROM_NOTES), not the whole list.
+    if (process.env.WHISPER_INITIAL_PROMPT || !require('../core/knowledge-terms').enabled()) return value.trim();
+    const terms = stt.getNoteTerms().slice(0, WHISPER_PROMPT_TERMS);
+    return terms.length ? `${value.trim()} ${terms.join(', ')}.` : value.trim();
   }
 
   _getWhisperLanguage() {

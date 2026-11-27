@@ -285,6 +285,14 @@
               <input type="text" data-env="SPEECH_VOCAB" spellcheck="false" placeholder="Kubernetes, LeetCode, ІАД">
               <small class="field-note">Через кому. Додаються до вбудованого словника (Python, Docker, binary search…).</small></label>
           </div>
+          <div class="toggle-row" style="margin-top:16px">
+            <div><b>Словник з конспекту</b><p>Терміни обраної бази знань (заголовки, жирний текст, код, абревіатури) підказують розпізнавачу, як їх писати. Працює з усіма рушіями; Whisper отримує перші 30.</p></div>
+            <label class="switch"><input type="checkbox" data-env="SPEECH_VOCAB_FROM_NOTES"><span></span></label>
+          </div>
+          <div id="noteTermsPreview" class="note-terms">
+            <p class="hint" id="noteTermsInfo"></p>
+            <div class="note-terms-list" id="noteTermsList" data-no-i18n></div>
+          </div>
           <div id="whisperFields">
           <div class="grid-2" style="margin-top:16px">
             <label class="field"><span>Модель Whisper</span>

@@ -297,5 +297,11 @@
     'Мова інтерфейсу': ['Interface language', 'Язык интерфейса'],
     'Українська': ['Ukrainian', 'Украинский'],
     'Мова написів у KnOwly і KnOwly Settings. Відповіді ШІ лишаються українською.': ['Language of the KnOwly and KnOwly Settings interface. AI answers stay in Ukrainian.', 'Язык надписей в KnOwly и KnOwly Settings. Ответы ИИ остаются на украинском.'],
+    // speech vocabulary from the notes (KnOwly Settings → Слухання)
+    'Словник з конспекту': ['Vocabulary from notes', 'Словарь из конспекта'],
+    'Терміни обраної бази знань (заголовки, жирний текст, код, абревіатури) підказують розпізнавачу, як їх писати. Працює з усіма рушіями; Whisper отримує перші 30.': ['Terms from the selected knowledge base (headings, bold text, code, acronyms) tell the recognizer how to spell them. Works with every engine; Whisper gets the first 30.', 'Термины выбранной базы знаний (заголовки, жирный текст, код, аббревиатуры) подсказывают распознавателю, как их писать. Работает со всеми движками; Whisper получает первые 30.'],
+    'Обрано «Без конспекту»: словник з конспекту порожній.': ['«No notes» is selected: the vocabulary from notes is empty.', 'Выбрано «Без конспекта»: словарь из конспекта пуст.'],
+    'Терміни з «{0}»: {1}. Розпізнавач отримує їх перед вбудованим словником.': ['Terms from «{0}»: {1}. The recognizer gets them before the built-in vocabulary.', 'Термины из «{0}»: {1}. Распознаватель получает их перед встроенным словарём.'],
+    'У «{0}» не знайдено термінів (заголовки, жирний текст, код, абревіатури).': ['No terms found in «{0}» (headings, bold text, code, acronyms).', 'В «{0}» не найдено терминов (заголовки, жирный текст, код, аббревиатуры).'],
   });
 })(typeof window !== 'undefined' ? window : null);

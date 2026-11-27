@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('knowly', {
   sttModels: (provider, key) => ipcRenderer.invoke('stt:models', provider, key),
   listApps: () => ipcRenderer.invoke('apps:list'),
   listKnowledge: () => ipcRenderer.invoke('kb:list'),
+  knowledgeTerms: (id) => ipcRenderer.invoke('kb:terms', id),
   usageGet: () => ipcRenderer.invoke('usage:get'),
   usageSetPrice: (key, price) => ipcRenderer.invoke('usage:set-price', key, price),
   usageClear: () => ipcRenderer.invoke('usage:clear'),
