@@ -1,0 +1,67 @@
+name: CI
+
+# Every push and pull request: syntax, unit tests, secret check, smoke start.
+# (Releases are built by release.yml on v* tags.)
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Linux display for Electron
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check
+        shell: bash
+        run: |
+          find src settings-app scripts test -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n 1 node --check
+
+      - name: Unit tests
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a npm test; else npm test; fi
+
+      - name: Secrets check
+        run: npm run check:secrets
+
+      - name: Smoke start (KnOwly)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a node scripts/smoke.js --runs 2; else node scripts/smoke.js --runs 2; fi
+
+      - name: Smoke start (KnOwly Settings)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a node scripts/smoke.js --settings; else node scripts/smoke.js --settings; fi

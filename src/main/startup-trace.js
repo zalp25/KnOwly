@@ -10,7 +10,9 @@
  * (process.uptime), which also covers Electron's own boot. Once the bar has
  * painted, the trace (with the slowest require() calls) is appended to the
  * file and printed as a table to stdout.
- * KNOWLY_STARTUP_TRACE_QUIT=1: quits right after writing it.
+ * KNOWLY_STARTUP_TRACE_QUIT=1: quits once start-up has fully finished (all
+ * windows, 'onAppReady done'; at most 30 s), printing "startup complete" or
+ * "startup TIMEOUT" (exit code 2). scripts/smoke.js relies on this.
  */
 const TRACE_FILE = process.env.KNOWLY_STARTUP_TRACE || '';
 
@@ -34,8 +36,10 @@ const PROCESS_START = now() - process.uptime() * 1000;
 const marks = [];
 const requires = [];
 let finished = false;
+let initDone = false;
 
 function mark(name, extra) {
+  if (name === 'onAppReady done') initDone = true;
   if (finished) return;
   marks.push({ name, t: now(), ...(extra || {}) });
 }
@@ -127,7 +131,18 @@ function finish(logger) {
     process.stdout.write(`startup trace failed: ${error.message}\n`);
   }
   if (process.env.KNOWLY_STARTUP_TRACE_QUIT) {
-    setTimeout(() => require('electron').app.exit(0), 200);
+    // Not right after the bar: the other windows are still being created,
+    // and quitting under them logs bogus "Failed to initialize windows".
+    const since = Date.now();
+    const tick = () => {
+      if (!initDone && Date.now() - since < 30000) {
+        setTimeout(tick, 100);
+        return;
+      }
+      process.stdout.write(initDone ? 'startup complete\n' : 'startup TIMEOUT: onAppReady did not finish\n');
+      setTimeout(() => require('electron').app.exit(initDone ? 0 : 2), 200);
+    };
+    tick();
   }
 }
 
