@@ -382,7 +382,8 @@ ipcMain.handle('kb:terms', (_e, id) => {
 // «Витрати»: usage.json is written by KnOwly; each row gets its price and cost here
 const Usage = require('../src/core/usage');
 const Pricing = require('../src/core/pricing');
-const USAGE_PATH = path.join(path.dirname(ENV_PATH), 'usage.json');
+// Dev screenshots: KNOWLY_CAPTURE_USAGE=<file> shows demo statistics instead of the real ones
+const USAGE_PATH = (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_CAPTURE_USAGE) || path.join(path.dirname(ENV_PATH), 'usage.json');
 function usageView(data = Usage.read(USAGE_PATH)) {
   const prices = {};
   for (const rows of Object.values(data.days)) {
