@@ -1,6 +1,6 @@
 {
   "name": "Knowly",
-  "version": "0.4.0-alpha.5",
+  "version": "0.5.0-alpha.1",
   "description": "KnOwly — AI study assistant (fork of OpenCluely)",
   "main": "src/main/boot.js",
   "scripts": {
@@ -43,8 +43,8 @@
     "ws": "^8.23.0"
   },
   "devDependencies": {
-    "electron": "^29.1.0",
-    "electron-builder": "^24.13.3"
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.knowly.app",
@@ -115,19 +115,16 @@
         {
           "target": "nsis",
           "arch": [
-            "x64",
-            "ia32"
+            "x64"
           ]
         },
         {
           "target": "portable",
           "arch": [
-            "x64",
-            "ia32"
+            "x64"
           ]
         }
       ],
-      "sign": null,
       "icon": "assets/icons/app-icon.ico"
     },
     "linux": {
