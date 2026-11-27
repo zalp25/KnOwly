@@ -33,6 +33,8 @@ if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) app.setPath('
 const MAIN_USER_DATA = path.join(app.getPath('appData'), MAIN_APP_DIR_NAME);
 const ENV_PATH = resolveEnvPath({ userDataDir: MAIN_USER_DATA, projectDir: PROJECT_DIR });
 const USER_SETTINGS_PATH = userSettingsPathFor(ENV_PATH);
+// Old settings → current form before the page reads them (also done by KnOwly at start)
+require('../src/core/migrations').migrateSafely({ envPath: ENV_PATH, settingsPath: USER_SETTINGS_PATH });
 // Dev aid: README screenshots use a demo folder instead of the user's notes
 const KNOWLEDGE_DIR = (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_CAPTURE_KNOWLEDGE) ||
   knowledgeDirFor({ isPackaged: app.isPackaged, userDataDir: MAIN_USER_DATA, appRoot: PROJECT_DIR });

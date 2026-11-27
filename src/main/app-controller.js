@@ -16,7 +16,7 @@ const windowManager = require('../managers/window.manager');
 const sessionManager = require('../managers/session.manager');
 const { promptLoader } = require('../core/prompt-loader');
 const FirstRunManager = require('../core/first-run');
-const { ENV_PATH, prefs } = require('./env');
+const { ENV_PATH, MIGRATION, prefs } = require('./env');
 const { setupPermissions, guardNavigation } = require('./security');
 const { applyDefaultIdentity, applyIdentity, DEFAULT_IDENTITY } = require('./app-identity');
 const HotkeyRegistry = require('./shortcuts');
@@ -64,6 +64,9 @@ class AppController {
     this.starting = true;
     trace.mark('onAppReady start');
     logger.info('Application starting', { version: app.getVersion(), platform: process.platform });
+    // Settings migrations ran in env.js, before the logger existed
+    if (MIGRATION.error) logger.warn('Settings migration failed', { error: MIGRATION.error });
+    else if (MIGRATION.to !== MIGRATION.from) logger.info('Settings migrated', MIGRATION); // keys only, no values
 
     try {
       trace.span('setupPermissions', () => setupPermissions(session.defaultSession));

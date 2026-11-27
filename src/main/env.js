@@ -34,8 +34,10 @@ function resolveMainEnvPath() {
 }
 
 const ENV_PATH = resolveMainEnvPath();
-require('dotenv').config({ path: ENV_PATH });
 const USER_SETTINGS_PATH = userSettingsPathFor(ENV_PATH);
+// Old settings → current form, before anything reads them (src/core/migrations.js)
+const MIGRATION = require('../core/migrations').migrateSafely({ envPath: ENV_PATH, settingsPath: USER_SETTINGS_PATH });
+require('dotenv').config({ path: ENV_PATH });
 // Notes folder (writable in the installed build); read by core/prompt-loader.js
 if (!process.env.KNOWLY_KNOWLEDGE_DIR) {
   process.env.KNOWLY_KNOWLEDGE_DIR = knowledgeDirFor({ isPackaged: app.isPackaged, userDataDir: app.getPath('userData'), appRoot: APP_ROOT });
@@ -90,4 +92,4 @@ const prefs = {
   }
 };
 
-module.exports = { APP_ROOT, ENV_PATH, USER_SETTINGS_PATH, persistEnv, reloadEnvChanges, prefs };
+module.exports = { APP_ROOT, ENV_PATH, USER_SETTINGS_PATH, MIGRATION, persistEnv, reloadEnvChanges, prefs };
