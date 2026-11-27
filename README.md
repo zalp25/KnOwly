@@ -278,7 +278,8 @@ npm run build:win          # інсталятор Windows (з перевірко
 src/main/        main-процес: boot.js (вхід: KnOwly або KnOwly Settings з --knowly-settings), app-controller.js (запуск, гарячі клавіші), answers.js (ШІ, скріншоти),
                  voice.js (голос, історія транскрипцій), quick-settings.js, preferences.js, ipc.js
 src/core/        спільна логіка: конфіг, .env, бази знань, промпти, мова, вигляд, витрати й ціни
-src/services/    провайдери ШІ, розпізнавання мови (stt/: Soniox, ElevenLabs, Speechmatics, Azure; Whisper)
+src/services/    провайдери ШІ (llm/: запити, план, транспорт, діагностика), розпізнавання мови
+                 (speech/: потоки, Whisper; stt/: Soniox, ElevenLabs, Speechmatics, Azure)
 src/i18n/        словники інтерфейсу (укр → англ, рос)
 src/styles/      токени дизайну (tokens.css) і спільні компоненти
 src/ui/, windows/  скрипти й сторінки вікон

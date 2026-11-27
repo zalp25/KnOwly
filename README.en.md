@@ -278,7 +278,8 @@ npm run build:win          # Windows installer (secret checks before and after)
 src/main/        boot.js (entry: KnOwly, or KnOwly Settings with --knowly-settings), main process: app-controller.js (start-up, hotkeys), answers.js (AI, screenshots),
                  voice.js (voice, transcript history), quick-settings.js, preferences.js, ipc.js
 src/core/        shared logic: config, .env, knowledge bases, prompts, language, look, usage and prices
-src/services/    AI providers, speech recognition (stt/: Soniox, ElevenLabs, Speechmatics, Azure; Whisper)
+src/services/    AI providers (llm/: requests, planning, transport, diagnostics), speech recognition
+                 (speech/: streams, Whisper; stt/: Soniox, ElevenLabs, Speechmatics, Azure)
 src/i18n/        interface dictionaries (Ukrainian → English, Russian)
 src/styles/      design tokens (tokens.css) and shared components
 src/ui/, windows/  window scripts and pages
