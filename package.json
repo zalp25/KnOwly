@@ -18,7 +18,8 @@
     "rebuild": "npm run clean && npm run build",
     "release": "npm run clean && npm run build:all",
     "postinstall": "electron-builder install-app-deps",
-    "check:secrets": "node scripts/check-secrets.js"
+    "check:secrets": "node scripts/check-secrets.js",
+    "test": "node scripts/test.js"
   },
   "author": {
     "name": "Oleksandr Kyrychenko"
@@ -74,6 +75,7 @@
       "!*.bat",
       "!*.log",
       "!docs/**/*",
+      "!test/**/*",
       "!assets/icons/logo-source.png"
     ],
     "asarUnpack": [

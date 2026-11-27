@@ -263,6 +263,7 @@ Logs: `%USERPROFILE%\.KnOwly\logs`. When adding log lines to a bug report, make 
 ```bash
 npm start                  # KnOwly
 npm run settings           # KnOwly Settings
+npm test                   # unit tests (node:test; the HTML sanitizer runs in a hidden Electron window)
 npm run check:secrets      # no keys in git
 npm run build:win          # Windows installer (secret checks before and after)
 ```
@@ -280,6 +281,7 @@ src/styles/      design tokens (tokens.css) and shared components
 src/ui/, windows/  window scripts and pages
 settings-app/    the separate KnOwly Settings app
 knowledge/       knowledge bases (*.md, not in git)
+test/            unit tests (*.test.js) and test notes (fixtures/)
 ```
 
 README screenshots: `KNOWLY_CAPTURE=<dir>` (KnOwly) and `KNOWLY_SETTINGS_CAPTURE=<dir>` (KnOwly Settings) with `KNOWLY_CAPTURE_LOOK='{"uiLanguage":"en"}'`.

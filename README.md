@@ -263,6 +263,7 @@ python -m venv .venv-whisper
 ```bash
 npm start                  # KnOwly
 npm run settings           # KnOwly Settings
+npm test                   # автотести (node:test; санітайзер HTML — у прихованому вікні Electron)
 npm run check:secrets      # ключі не потрапили в git
 npm run build:win          # інсталятор Windows (з перевіркою секретів до і після)
 ```
@@ -280,6 +281,7 @@ src/styles/      токени дизайну (tokens.css) і спільні ко
 src/ui/, windows/  скрипти й сторінки вікон
 settings-app/    окрема програма KnOwly Settings
 knowledge/       бази знань (*.md, не в git)
+test/            автотести (*.test.js) і тестові конспекти (fixtures/)
 ```
 
 Скріншоти для README: `KNOWLY_CAPTURE=<папка>` (KnOwly) і `KNOWLY_SETTINGS_CAPTURE=<папка>` (KnOwly Settings) з `KNOWLY_CAPTURE_LOOK='{"uiLanguage":"en"}'`.
