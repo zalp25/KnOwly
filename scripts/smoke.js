@@ -49,10 +49,13 @@ function runOnce(i) {
 
   let barShownMs = null;
   let paintMs = null;
+  let initMs = null;
   if (settings) {
     if (!fs.existsSync(path.join(env.KNOWLY_SETTINGS_CAPTURE, 'connections.png'))) problems.push('KnOwly Settings did not render its page');
   } else {
-    if (!/startup complete/.test(output)) problems.push('start-up did not complete');
+    const done = /startup complete at (\d+) ms/.exec(output);
+    if (!done) problems.push('start-up did not complete');
+    else initMs = Number(done[1]);
     try {
       const record = JSON.parse(fs.readFileSync(trace, 'utf8').trim().split('\n').pop());
       const shown = record.marks.find((m) => m.name === 'window main: shown');
@@ -64,8 +67,8 @@ function runOnce(i) {
     }
   }
   fs.rmSync(tmp, { recursive: true, force: true });
-  const label = `run ${i + 1}/${runs}: ${Date.now() - started} ms total${barShownMs != null ? `, bar shown at ${barShownMs} ms, first paint at ${paintMs} ms` : ''}`;
-  return { ok: !problems.length, problems, barShownMs, paintMs, label, output };
+  const label = `run ${i + 1}/${runs}: ${Date.now() - started} ms total${barShownMs != null ? `, bar shown at ${barShownMs} ms, first paint at ${paintMs} ms, all windows ready at ${initMs} ms` : ''}`;
+  return { ok: !problems.length, problems, barShownMs, paintMs, initMs, label, output };
 }
 
 const results = [];
@@ -85,4 +88,5 @@ function summary(name, key) {
 }
 summary('bar shown', 'barShownMs');
 summary('first paint', 'paintMs');
+summary('all windows ready', 'initMs');
 process.exit(results.every((r) => r.ok) ? 0 : 1);

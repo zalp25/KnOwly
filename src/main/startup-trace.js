@@ -37,9 +37,13 @@ const marks = [];
 const requires = [];
 let finished = false;
 let initDone = false;
+let initDoneAt = 0;
 
 function mark(name, extra) {
-  if (name === 'onAppReady done') initDone = true;
+  if (name === 'onAppReady done') {
+    initDone = true;
+    initDoneAt = now();
+  }
   if (finished) return;
   marks.push({ name, t: now(), ...(extra || {}) });
 }
@@ -139,7 +143,7 @@ function finish(logger) {
         setTimeout(tick, 100);
         return;
       }
-      process.stdout.write(initDone ? 'startup complete\n' : 'startup TIMEOUT: onAppReady did not finish\n');
+      process.stdout.write(initDone ? `startup complete at ${rel(initDoneAt)} ms\n` : 'startup TIMEOUT: onAppReady did not finish\n');
       setTimeout(() => require('electron').app.exit(initDone ? 0 : 2), 200);
     };
     tick();
