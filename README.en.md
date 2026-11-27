@@ -14,12 +14,12 @@
   <img src="docs/screenshots/en/overlay-quick-ai.png" alt="KnOwly bar with quick settings" width="760">
 </p>
 
-> **Alpha (0.4.0-alpha).** The latest release is 0.3.0; 0.4.0 is in progress. The core works, but expect bugs. Please report them in Issues.
+> **Alpha (0.5.0-alpha).** The latest release is 0.3.0; 0.4.0 is being prepared for release, 0.5.0 is in progress. The core works, but expect bugs. Please report them in Issues.
 
 ## Contents
 
 - [Screenshots](#screenshots)
-- [What's new in 0.4 (in progress)](#whats-new-in-04-in-progress)
+- [What's new in 0.4–0.5 (in progress)](#whats-new-in-0405-in-progress)
 - [What's new in 0.3](#whats-new-in-03)
 - [Installation](#installation)
 - [API keys](#api-keys)
@@ -45,8 +45,9 @@
 
 The settings app is shown under [KnOwly Settings](#knowly-settings). Screenshots use demo data.
 
-## What's new in 0.4 (in progress)
+## What's new in 0.4–0.5 (in progress)
 
+- **Electron 45** instead of 29 (current security updates): the bar appears in about 0.36 s instead of 0.61 s. The 32-bit Windows build is gone.
 - **Stop an AI answer:** a Stop button in the chat and the answer window, `Esc`, or `Ctrl+Shift+X`. The connection closes at once, so the rest of the answer is not billed; the part already written stays, marked "Stopped".
 - **KnOwly Settings in the installer:** `Ctrl+,` in the installed app opens the full settings app (the same exe in its own window), not the old small window.
 - **Notes in the installed app** live in `%APPDATA%\Knowly\knowledge` and can be edited freely.
@@ -76,6 +77,8 @@ Full list of changes: [CHANGELOG.md](CHANGELOG.md) (in Ukrainian).
 ## Installation
 
 ### Option 1. Installer
+
+Requires 64-bit Windows 10 or 11.
 
 1. Download `KnOwly-Setup-<version>.exe` from **Releases** and run it.
 2. Windows may show "Windows protected your PC" (the app is not signed yet): **More info → Run anyway**.
