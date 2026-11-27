@@ -30,7 +30,8 @@ function runOnce(i) {
   const env = { ...process.env, KNOWLY_STARTUP_TRACE: trace, KNOWLY_STARTUP_TRACE_QUIT: '1' };
   delete env.ELECTRON_RUN_AS_NODE;
   const electronArgs = [settings ? path.join(ROOT, 'settings-app') : ROOT, `--user-data-dir=${path.join(tmp, 'profile')}`];
-  if (process.platform === 'linux') electronArgs.push('--no-sandbox');
+  // Headless Linux CI (xvfb): no sandbox helper, and no GPU (capturePage fails with UnknownVizError)
+  if (process.platform === 'linux') electronArgs.push('--no-sandbox', '--disable-gpu');
   if (settings) {
     // KnOwly Settings has no startup trace: its capture mode loads one page and quits.
     env.KNOWLY_SETTINGS_CAPTURE = path.join(tmp, 'settings-shots');
