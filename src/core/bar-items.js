@@ -19,7 +19,7 @@
     { id: 'notes', title: 'Конспект', icon: 'fa-thumbtack', hint: 'Зберегти останню відповідь у базу знань', defaultHidden: true },
     { id: 'quick', title: 'Швидкі налаштування', icon: 'fa-sliders', hint: 'Завжди видима: через неї повертаються приховані кнопки', locked: true },
     { id: 'info', title: 'Гарячі клавіші', icon: 'fa-circle-info', hint: 'Список комбінацій' },
-    { id: 'settings', title: 'Усі налаштування', icon: 'fa-gear', hint: 'Відкрити налаштування', defaultHidden: true },
+    { id: 'settings', title: 'Усі налаштування', icon: 'fa-gear', hint: 'Відкрити KnOwly Settings' },
   ];
   const IDS = ITEMS.map((i) => i.id);
   const byId = (id) => ITEMS.find((i) => i.id === id);

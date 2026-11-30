@@ -155,6 +155,7 @@ class AppController {
       trace.span('deferred: logger file transports', () => require('../core/logger').start());
       trace.span('deferred: speech initializeClient', () => speechService.initializeClient());
       this.checkUsageLimit();
+      this.checkAiHealth({ delay: 1500 });
     });
   }
 

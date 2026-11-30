@@ -96,6 +96,8 @@
     const limitLine = limit.level === 'warn' || limit.level === 'over'
       ? `\nЛіміт витрат: використано ${Math.max(used(limit.day), used(limit.month))}%` : '';
     $('aiChip').title = `${s.providers[s.provider]} · ${s.model}\nСтан: ${s.aiStatus.text}${s.aiStatus.detail ? ' — ' + s.aiStatus.detail : ''}${limitLine}\nКлік — швидкі налаштування`;
+    // The provider will not work (no key, key rejected, offline): red chip
+    $('aiChip').classList.toggle('problem', !!s.aiStatus.problem);
     const sp = s.speech;
     setChipLogo('speechChipLogo', sp.provider);
     const speechState = sp.recording ? 'rec' : sp.available ? 'ok' : 'error';
@@ -106,7 +108,8 @@
     $('speechChipText').textContent = sp.provider === 'whisper' ? `Whisper · ${whisperShown}` : (engine ? engine.label : sp.provider);
     const listenText = { mic: 'Лише мікрофон', system: 'Лише системний звук', both: 'Мікрофон + системний звук' }[sp.listenMode] || '';
     const appText = sp.audioApp && sp.listenMode !== 'mic' ? ` (програма: ${sp.audioApp})` : '';
-    $('speechChip').title = `Розпізнавання: ${speechText}\nСлухаю: ${listenText}${appText}`;
+    $('speechChip').title = `Розпізнавання: ${speechText}${sp.problem ? '\n' + sp.problem : ''}\nСлухаю: ${listenText}${appText}`;
+    $('speechChip').classList.toggle('problem', !!sp.problem);
 
     // AI tab
     const prov = $('qsProvider');

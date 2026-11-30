@@ -47,6 +47,9 @@
 /* AI chip near / over the spending limit (main spending.js) */
 .status-chip.limit-warn { background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn); }
 .status-chip.limit-over { background: var(--err-soft); box-shadow: inset 0 0 0 1px var(--err); }
+/* The provider will not work (no key, key rejected, offline): main quick-settings.js */
+.status-chip.problem { background: var(--err-soft); box-shadow: inset 0 0 0 1px var(--err); color: var(--err); }
+.status-chip.problem .dot { animation: chip-pulse 1.4s infinite; }
 
 /* ───────── Keycaps ───────── */
 .kbd {

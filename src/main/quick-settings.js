@@ -50,12 +50,61 @@ module.exports = {
 
   aiStatus(provider) {
     if (!providers.hasKey(provider) || (provider === 'gemini' && !llmService.isReady())) {
-      return { state: 'error', text: 'Немає ключа' };
+      return { state: 'error', text: 'Немає ключа', problem: true, detail: 'Вставте ключ у поле вище або в KnOwly Settings → Підключення.' };
     }
-    if (!this._aiCheck) return { state: 'idle', text: 'Не перевірено' };
-    return this._aiCheck.success
-      ? { state: 'ok', text: 'Працює', detail: `${this._aiCheck.latency || '?'} мс` }
-      : { state: 'error', text: 'Помилка', detail: this._aiCheck.error };
+    // "Перевірити з'єднання" (a real request) wins over the background check
+    if (this._aiCheck) {
+      return this._aiCheck.success
+        ? { state: 'ok', text: 'Працює', detail: `${this._aiCheck.latency || '?'} мс` }
+        : { state: 'error', text: 'Помилка', detail: this._aiCheck.error, problem: true };
+    }
+    const health = this._aiHealth;
+    if (!health) return { state: 'idle', text: 'Не перевірено' };
+    return {
+      state: health.state === 'ok' ? 'ok' : health.state === 'warn' ? 'busy' : 'error',
+      text: health.text,
+      detail: health.detail,
+      problem: health.state === 'error'
+    };
+  },
+
+  /**
+   * Free background check of the active AI provider (services/ai-health.js:
+   * the model list, no tokens): at start, after a provider / model / key
+   * change, every minute while offline. A failure turns the AI chip red and
+   * shows one toast per kind of problem.
+   */
+  checkAiHealth({ delay = 0 } = {}) {
+    if (process.env.KNOWLY_CAPTURE || process.env.KNOWLY_STARTUP_TRACE_QUIT || process.env.KNOWLY_NO_HEALTH_CHECK) return;
+    clearTimeout(this._aiHealthTimer);
+    this._aiHealthTimer = setTimeout(() => {
+      const seq = (this._aiHealthSeq = (this._aiHealthSeq || 0) + 1);
+      require('../services/ai-health').checkAi().then((health) => {
+        if (seq !== this._aiHealthSeq) return; // a newer check is running
+        const before = this._aiHealth;
+        this._aiHealth = health;
+        logger.info('AI check', { state: health.state, reason: health.reason });
+        this.broadcastQuickState();
+        if (health.state === 'error' && (!before || before.reason !== health.reason)) {
+          this.toast(`ШІ не працюватиме — ${health.text}. ${health.detail}`);
+        }
+        if (health.reason === 'offline') this.checkAiHealth({ delay: 60000 });
+      }).catch((error) => logger.warn('AI check failed', { error: error.message }));
+    }, delay);
+    if (this._aiHealthTimer.unref) this._aiHealthTimer.unref();
+  },
+
+  /** Speech engine problems for the bar chip (no key, Whisper not found). */
+  speechProblem(speechProvider) {
+    if (speechProvider !== 'whisper' && stt.PROVIDERS[speechProvider] && !stt.hasCredentials(speechProvider)) {
+      return `Немає ключа ${stt.PROVIDERS[speechProvider].label}: додайте його в KnOwly Settings → Підключення.`;
+    }
+    if (!this.speechAvailable && !speechService.isRecording && this._speechChecked) {
+      return speechProvider === 'whisper'
+        ? 'Whisper не знайдено: потрібні Python і пакет openai-whisper (KnOwly Settings → Слухання).'
+        : 'Розпізнавання недоступне: перевірте ключ і з\'єднання в KnOwly Settings → Слухання.';
+    }
+    return '';
   },
 
   /** Speech engines for the quick-settings list: Whisper + the streaming registry. */
@@ -117,6 +166,7 @@ module.exports = {
         providers: this.speechProviders(),
         available: this.speechAvailable,
         recording: !!speechService.isRecording,
+        problem: this.speechProblem(speechService.provider || process.env.SPEECH_PROVIDER || 'whisper'),
         whisperModel: process.env.WHISPER_MODEL || 'auto',
         cloud: this.cloudSpeechModels(process.env.SPEECH_PROVIDER),
         whisperModelInUse: speechService.getWhisperModelInUse ? speechService.getWhisperModelInUse() : null,
@@ -209,6 +259,8 @@ module.exports = {
     if (sourcesChanged) this.restartListeningIfActive();
     if (aiChanged) {
       this._aiCheck = null;
+      this._aiHealth = null;
+      this.checkAiHealth({ delay: 400 });
       if (updates.GEMINI_API_KEY !== undefined || updates.GEMINI_MODEL !== undefined || updates.LLM_PROVIDER) {
         try { llmService.initializeClient(); } catch (_) { /* surfaced via the status dot */ }
       }

@@ -255,6 +255,10 @@ module.exports = {
     }
     if (changed.some((key) => AI_ENV.test(key))) {
       this._aiCheck = null;
+      if (changed.some((key) => /^(LLM_PROVIDER|GEMINI_|ANTHROPIC_|OPENAI_|OPENROUTER_|DEEPSEEK_|GROQ_)/.test(key))) {
+        this._aiHealth = null;
+        this.checkAiHealth({ delay: 400 });
+      }
       this.broadcastQuickState();
     }
     // Spending limit (KnOwly Settings → Витрати): chip colour at once

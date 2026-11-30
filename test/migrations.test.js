@@ -39,6 +39,15 @@ test('v1: legacy accent and Whisper language are written in their current form',
   assert.equal(fs.readFileSync(`${s.envPath}.bak-v0`, 'utf8'), 'GEMINI_API_KEY=secret\nWHISPER_LANGUAGE=ua\nOTHER=1');
 });
 
+test('v2: the settings (gear) button comes back on the bar; the rest of the layout is kept', () => {
+  const s = setup({ settings: { barLayout: { order: ['mic', 'settings', 'chat'], hidden: ['chat', 'settings'] } } });
+  const result = migrate({ envPath: s.envPath, settingsPath: s.settingsPath });
+  assert.deepEqual(result.prefs, ['barLayout']);
+  assert.deepEqual(s.read().settings.barLayout, { order: ['mic', 'settings', 'chat'], hidden: ['chat'] });
+  const none = setup({ settings: { barLayout: { order: [], hidden: ['chat'] } } });
+  assert.deepEqual(migrate({ envPath: none.envPath, settingsPath: none.settingsPath }).prefs, []);
+});
+
 test('nothing to change: only the version is recorded, .env is not touched', () => {
   const s = setup({ env: 'WHISPER_LANGUAGE=uk', settings: { accent: 'blue' } });
   const before = fs.statSync(s.envPath).mtimeMs;

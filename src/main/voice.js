@@ -291,8 +291,17 @@ module.exports = {
 
   /** Recompute availability and tell every window (mic button visibility). */
   broadcastSpeechAvailability() {
-    this.speechAvailable = speechService.isAvailable();
+    this.noteSpeechAvailability();
     windowManager.broadcastToAllWindows('speech-availability', { available: this.speechAvailable });
+  },
+
+  /** Availability after a speech event; the bar chip turns red when it is lost. */
+  noteSpeechAvailability() {
+    const before = this.speechAvailable;
+    const checked = this._speechChecked;
+    this.speechAvailable = speechService.isAvailable();
+    this._speechChecked = true;
+    if (before !== this.speechAvailable || !checked) this.broadcastQuickState();
   },
 
   /** Speech service events → windows and the AI. */
@@ -329,13 +338,13 @@ module.exports = {
     });
 
     speechService.on('status', (status) => {
-      this.speechAvailable = speechService.isAvailable();
+      this.noteSpeechAvailability();
       windowManager.broadcastToAllWindows('speech-status', { status, available: this.speechAvailable });
       windowManager.broadcastToAllWindows('speech-availability', { available: this.speechAvailable });
     });
 
     speechService.on('error', (error) => {
-      this.speechAvailable = speechService.isAvailable();
+      this.noteSpeechAvailability();
       windowManager.broadcastToAllWindows('speech-error', { error, available: this.speechAvailable });
     });
   }

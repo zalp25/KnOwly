@@ -32,6 +32,15 @@ const MIGRATIONS = [
       const value = require('./whisper-models').normalizeLanguage(raw);
       return value !== raw ? { WHISPER_LANGUAGE: value } : {};
     }
+  },
+  {
+    version: 2,
+    note: '0.5.0: the «Усі налаштування» (gear) button is on the bar by default; it was hidden by default before, so saved layouts carry it in hidden',
+    prefs(settings) {
+      const layout = settings.barLayout;
+      if (!layout || typeof layout !== 'object' || !Array.isArray(layout.hidden) || !layout.hidden.includes('settings')) return {};
+      return { barLayout: { ...layout, hidden: layout.hidden.filter((id) => id !== 'settings') } };
+    }
   }
 ];
 
