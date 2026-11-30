@@ -1,6 +1,6 @@
 {
   "name": "Knowly",
-  "version": "0.5.0-alpha.7",
+  "version": "0.5.0-alpha.8",
   "description": "KnOwly — AI study assistant (fork of OpenCluely)",
   "main": "src/main/boot.js",
   "scripts": {
@@ -76,7 +76,8 @@
       "!*.log",
       "!docs/**/*",
       "!test/**/*",
-      "!assets/icons/logo-source.png"
+      "!assets/icons/logo-source.png",
+      "!assets/installer/**/*"
     ],
     "asarUnpack": [
       "assets/icons/**/*",
@@ -174,7 +175,20 @@
       "perMachine": false,
       "include": "scripts/post-install-nsis.nsh",
       "deleteAppDataOnUninstall": false,
-      "artifactName": "KnOwly-Setup-${version}.${ext}"
+      "artifactName": "KnOwly-Setup-${version}.${ext}",
+      "shortcutName": "KnOwly",
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": false,
+      "installerLanguages": [
+        "uk_UA",
+        "en_US",
+        "ru_RU"
+      ],
+      "installerIcon": "assets/icons/app-icon.ico",
+      "uninstallerIcon": "assets/icons/app-icon.ico",
+      "uninstallDisplayName": "KnOwly",
+      "installerSidebar": "assets/installer/sidebar.bmp",
+      "uninstallerSidebar": "assets/installer/sidebar.bmp"
     },
     "dmg": {
       "title": "KnOwly",
