@@ -133,6 +133,8 @@
     detail.className = 'qs-detail' + (s.aiStatus.state === 'ok' ? ' ok' : s.aiStatus.state === 'error' ? ' error' : '');
     $('qsTest').disabled = s.aiStatus.state === 'busy';
 
+    seg('qsEffort', s.aiEffort || 'auto');
+
     // Listening tab
     setDot($('qsSpeechDot'), speechState);
     $('qsSpeechText').textContent = speechText;
@@ -263,6 +265,7 @@
   $('qsAppRefresh').addEventListener('click', loadApps);
   document.querySelector('.qs-tab[data-tab="listen"]').addEventListener('click', loadApps);
   segClick('qsTarget', (v) => set({ responseTarget: v }));
+  segClick('qsEffort', (v) => set({ aiEffort: v }));
   segClick('qsVoiceMode', (v) => set({ voiceSendMode: v }));
   segClick('qsShotMode', (v) => set({ screenshotSendMode: v }));
   segClick('qsShotVoice', (v) => set({ shotsWithVoice: v === 'on' }));

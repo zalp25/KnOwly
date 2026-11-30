@@ -132,6 +132,18 @@
         </div>
 
         <div class="card">
+          <h2 class="card-title">Рівень роздумів</h2>
+          <div class="segmented five" data-env="AI_EFFORT">
+            <button data-value="auto"><i class="fa-solid fa-wand-magic-sparkles"></i>Авто<small>швидко, як раніше</small></button>
+            <button data-value="low"><i class="fa-solid fa-bolt-lightning"></i>Низький<small>майже без роздумів</small></button>
+            <button data-value="medium"><i class="fa-solid fa-scale-balanced"></i>Помірний<small>для більшості задач</small></button>
+            <button data-value="high"><i class="fa-solid fa-brain"></i>Високий<small>складні задачі, код</small></button>
+            <button data-value="max"><i class="fa-solid fa-mountain"></i>Максимум<small>найдовше й найдорожче</small></button>
+          </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Скільки ШІ думає перед відповіддю. Вищий рівень — точніше на складних питаннях, але повільніше й дорожче (роздуми оплачуються як текст відповіді). Claude і Gemini підтримують усі рівні; для OpenAI-сумісних «Максимум» = «Високий», а моделі без роздумів просто відповідають як звичайно. Короткі службові запити (план, фільтр голосу) завжди без роздумів.</span></p>
+        </div>
+
+        <div class="card">
           <div class="card-head">
             <div class="tabs" id="catalogTabs">
               <button data-provider="gemini" class="active"><span class="tab-logo" data-provider-icon="gemini"></span>Gemini</button>
@@ -695,6 +707,7 @@
   <script src="../src/i18n/dict-1.js"></script>
   <script src="../src/i18n/dict-2.js"></script>
   <script src="../src/i18n/dict-3.js"></script>
+  <script src="../src/i18n/dict-4.js"></script>
   <script src="../src/ui/i18n-dom.js"></script>
   <script src="../src/core/appearance.js"></script>
   <script src="../src/core/provider-icons.js"></script>

@@ -4,5 +4,6 @@ const I18n = require('../core/i18n');
 require('./dict-1');
 require('./dict-2');
 require('./dict-3');
+require('./dict-4');
 
 module.exports = I18n;

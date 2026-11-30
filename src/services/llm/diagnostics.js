@@ -196,7 +196,7 @@ module.exports = {
         logger.warn('Network connectivity issues detected', networkCheck);
       }
 
-      const generationConfig = this.getGenerationConfig({ temperature: 0, maxOutputTokens: 64 });
+      const generationConfig = this.getGenerationConfig({ temperature: 0, maxOutputTokens: 64, thinkingConfig: { thinkingBudget: 0 } });
       const fallbackModels = config.get('llm.gemini.fallbackModels') || [];
       const modelsToTry = [this.model, ...fallbackModels];
 

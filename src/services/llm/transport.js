@@ -7,6 +7,7 @@
 const https = require('https');
 const logger = require('../../core/logger').createServiceLogger('LLM');
 const config = require('../../core/config');
+const AiEffort = require('../../core/ai-effort');
 const providers = require('../providers');
 const Usage = require('../../core/usage');
 const RequestContext = require('../../core/request-context');
@@ -299,6 +300,12 @@ module.exports = {
       return request;
     }
     const { thinkingConfig, ...generationConfig } = request.generationConfig;
+    // Gemini 3 takes thinkingLevel instead of a budget (AI_EFFORT). A model
+    // that rejected thinking settings once gets none.
+    const name = String(modelName || '').replace(/^models\//, '');
+    const rejected = this.modelsWithoutThinkingBudget && this.modelsWithoutThinkingBudget.has(modelName);
+    const thinkingLevel = !rejected && /^gemini-3/i.test(name) ? AiEffort.geminiLevelFromBudget(thinkingConfig.thinkingBudget) : null;
+    if (thinkingLevel) generationConfig.thinkingConfig = { thinkingLevel };
     return { ...request, generationConfig };
   },
 

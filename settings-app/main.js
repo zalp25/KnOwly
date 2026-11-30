@@ -45,7 +45,7 @@ const LOGS_DIR = path.join(require('os').homedir(), '.KnOwly', 'logs');
 // Cloud speech providers (keys, models, checks): src/services/stt/catalog.js
 const sttCatalog = require('../src/services/stt/catalog');
 const ENV_KEYS = [
-  'LLM_PROVIDER',
+  'LLM_PROVIDER', 'AI_EFFORT',
   'GEMINI_API_KEY', 'GEMINI_MODEL',
   'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL',
   'OPENAI_BASE_URL', 'OPENAI_MODEL', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'DEEPSEEK_API_KEY', 'GROQ_API_KEY',

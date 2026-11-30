@@ -13,6 +13,7 @@
  *              preset keeps its own key (OPENROUTER_API_KEY, GROQ_API_KEY...)
  */
 const logger = require('../core/logger').createServiceLogger('PROVIDERS');
+const AiEffort = require('../core/ai-effort');
 
 const PROVIDERS = {
   gemini: 'Google Gemini',
@@ -25,6 +26,11 @@ const ANTHROPIC_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-
 const ANTHROPIC_FALLBACK_MODELS = new Set([
   'claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5'
 ]);
+
+// Effort level an Anthropic model accepted after rejecting a higher one (per run)
+const ANTHROPIC_EFFORT_CAP = new Map();
+// OpenAI-compatible models that rejected reasoning_effort (per run)
+const OPENAI_NO_REASONING = new Set();
 
 const GEMINI_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
@@ -175,9 +181,13 @@ async function streamAnthropic(geminiRequest, onDelta, opts = {}) {
     model,
     max_tokens: opts.maxTokens || 16000,
     messages,
-    // Quick overlay answers: low effort keeps latency down (adaptive thinking is on by default).
-    output_config: { effort: 'low' }
+    // AI_EFFORT (core/ai-effort.js); "auto" and the short helper requests
+    // stay on low: quick overlay answers (adaptive thinking is on by default).
+    output_config: { effort: opts.maxTokens ? 'low' : AiEffort.anthropicEffort() }
   };
+  // A model that rejected an effort level once gets the next lower one.
+  const lowered = ANTHROPIC_EFFORT_CAP.get(model);
+  if (lowered && params.output_config.effort !== 'low') params.output_config.effort = lowered;
   const system = systemText(geminiRequest);
   if (system) {
     // Prompt caching: the system prompt (rules + knowledge base) is the same
@@ -200,18 +210,33 @@ async function streamAnthropic(geminiRequest, onDelta, opts = {}) {
   try {
     const signal = RequestContext.signal();
     const reqOpts = signal ? { signal } : undefined;
-    const stream = useFallback ? client.beta.messages.stream(params, reqOpts) : client.messages.stream(params, reqOpts);
     const thinkingBlocks = new Set();
-    stream.on('streamEvent', (event) => {
-      const type = event && event.content_block && event.content_block.type;
-      if (event.type === 'content_block_start' && /thinking/.test(type || '')) { thinkingBlocks.add(event.index); markThinking('start'); }
-      if (event.type === 'content_block_stop' && thinkingBlocks.has(event.index)) markThinking('end');
-    });
-    stream.on('text', (delta) => {
-      full += delta;
-      if (onDelta) onDelta(delta);
-    });
-    const final = await stream.finalMessage();
+    const open = () => {
+      const stream = useFallback ? client.beta.messages.stream(params, reqOpts) : client.messages.stream(params, reqOpts);
+      stream.on('streamEvent', (event) => {
+        const type = event && event.content_block && event.content_block.type;
+        if (event.type === 'content_block_start' && /thinking/.test(type || '')) { thinkingBlocks.add(event.index); markThinking('start'); }
+        if (event.type === 'content_block_stop' && thinkingBlocks.has(event.index)) markThinking('end');
+      });
+      stream.on('text', (delta) => {
+        full += delta;
+        if (onDelta) onDelta(delta);
+      });
+      return stream;
+    };
+    let final;
+    try {
+      final = await open().finalMessage();
+    } catch (error) {
+      // 400 about the effort level (e.g. "max" on a model without it), before
+      // any text: retry once a level lower and remember it for this model.
+      const next = { max: 'high', high: 'medium', medium: 'low' }[params.output_config.effort];
+      if (full || !next || !(error instanceof Anthropic.BadRequestError) || !/effort/i.test(error.message || '')) throw error;
+      logger.info('Model rejects this effort level; retrying lower', { model, effort: params.output_config.effort, next });
+      ANTHROPIC_EFFORT_CAP.set(model, next);
+      params.output_config.effort = next;
+      final = await open().finalMessage();
+    }
     usage.recordAnthropic(final.model || model, final.usage);
     if (final.stop_reason === 'refusal') {
       const note = '\n\n_Модель відмовилась відповідати на це питання._';
@@ -273,7 +298,10 @@ async function streamOpenAI(geminiRequest, onDelta, opts = {}) {
   }
 
   const signal = RequestContext.signal();
-  const res = await fetch(url, {
+  const model = activeModel('openai');
+  // AI_EFFORT → reasoning_effort for answers (never for the short helper requests)
+  const effort = opts.maxTokens || OPENAI_NO_REASONING.has(model) ? null : AiEffort.openaiEffort();
+  const send = (withEffort) => fetch(url, {
     ...(signal ? { signal } : {}),
     method: 'POST',
     headers: {
@@ -281,14 +309,27 @@ async function streamOpenAI(geminiRequest, onDelta, opts = {}) {
       ...(key ? { Authorization: `Bearer ${key}` } : {})
     },
     body: JSON.stringify({
-      model: activeModel('openai'),
+      model,
       messages,
       stream: true,
       // Token usage in the last chunk (only services known to accept it)
       ...(USAGE_HOSTS.test(url) ? { stream_options: { include_usage: true } } : {}),
-      ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {})
+      ...(opts.maxTokens ? { max_tokens: opts.maxTokens } : {}),
+      ...(withEffort ? { reasoning_effort: effort } : {})
     })
   });
+  let res = await send(!!effort);
+  if (!res.ok && effort && res.status === 400) {
+    // Models without reasoning reject the field: once more without it.
+    const body = await res.text().catch(() => '');
+    if (/reasoning/i.test(body)) {
+      logger.info('Model rejects reasoning_effort; retrying without it', { model });
+      OPENAI_NO_REASONING.add(model);
+      res = await send(false);
+    } else {
+      throw new Error(`Помилка API (400): ${body.slice(0, 200)}`);
+    }
+  }
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     if (res.status === 401) throw new Error('Невірний API-ключ (401)');

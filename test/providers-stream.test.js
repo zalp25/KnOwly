@@ -8,7 +8,8 @@ const http = require('http');
 const RC = require('../src/core/request-context');
 
 const server = {
-  mode: { usage: true, endless: false, status: 200 },
+  mode: { usage: true, endless: false, status: 200, rejectReasoning: false },
+  bodies: [],
   closedAfter: null,
   http: null,
   url: ''
@@ -16,8 +17,16 @@ const server = {
 
 test.before(async () => {
   server.http = http.createServer((req, res) => {
-    req.resume();
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
     req.on('end', () => {
+      const body = raw ? JSON.parse(raw) : {};
+      server.bodies.push(body);
+      if (server.mode.rejectReasoning && 'reasoning_effort' in body) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end('{"error":{"message":"Unrecognized request argument supplied: reasoning_effort"}}');
+        return;
+      }
       if (server.mode.status !== 200) {
         res.writeHead(server.mode.status, { 'Content-Type': 'application/json' });
         res.end('{"error":"bad key"}');
@@ -108,4 +117,44 @@ test('a request rejected up front (401) costs nothing', async () => {
   const { rows, error } = await ask();
   assert.match(error.message, /401/);
   assert.equal(rows.length, 0);
+});
+
+test('AI_EFFORT: reasoning_effort is sent; a model that rejects it is retried without it', async () => {
+  Object.assign(server.mode, { usage: true, endless: false, status: 200, rejectReasoning: false });
+  process.env.AI_EFFORT = 'max';
+  try {
+    server.bodies = [];
+    await ask();
+    assert.equal(server.bodies[0].reasoning_effort, 'high', 'max is sent as high');
+
+    server.mode.rejectReasoning = true;
+    process.env.OPENAI_MODEL = 'no-reasoning-model';
+    server.bodies = [];
+    const { text, error } = await ask();
+    assert.equal(error, null);
+    assert.equal(text, 'word0 word1 word2 word3 word4 ');
+    assert.equal(server.bodies.length, 2);
+    assert.ok(!('reasoning_effort' in server.bodies[1]));
+    server.bodies = [];
+    await ask();
+    assert.equal(server.bodies.length, 1, 'the model is remembered: no second try');
+
+    // helper requests (maxTokens) never get it
+    server.mode.rejectReasoning = false;
+    process.env.OPENAI_MODEL = 'gpt-4o-mini';
+    server.bodies = [];
+    await RC.runCancellable(() => providers.streamGeminiRequest(request, null, { maxTokens: 20 }));
+    assert.ok(!('reasoning_effort' in server.bodies[0]));
+  } finally {
+    delete process.env.AI_EFFORT;
+    server.mode.rejectReasoning = false;
+    process.env.OPENAI_MODEL = 'gpt-4o-mini';
+  }
+});
+
+test('AI_EFFORT auto sends nothing (the old behaviour)', async () => {
+  Object.assign(server.mode, { usage: true, endless: false, status: 200 });
+  server.bodies = [];
+  await ask();
+  assert.ok(!('reasoning_effort' in server.bodies[0]));
 });

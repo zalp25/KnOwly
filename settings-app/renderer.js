@@ -116,6 +116,7 @@
       ANSWER_MODE: pick('ANSWER_MODE', 'explain', ['explain', 'tutor']),
       ANSWER_LENGTH: pick('ANSWER_LENGTH', 'normal', ['short', 'normal', 'detailed']),
       KNOWLEDGE_MODE: pick('KNOWLEDGE_MODE', 'ai', ['full', 'smart', 'ai']),
+      AI_EFFORT: pick('AI_EFFORT', 'auto', ['auto', 'low', 'medium', 'high', 'max']),
       AUTO_SCREENSHOT: pick('AUTO_SCREENSHOT', 'auto', ['auto', 'off']),
       CONTEXT_HISTORY: pick('CONTEXT_HISTORY', '10'),
       HISTORY_TRIM: String(env.HISTORY_TRIM || 'true').toLowerCase() === 'false' ? 'false' : 'true',

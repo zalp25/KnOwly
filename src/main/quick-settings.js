@@ -14,6 +14,7 @@ const appAudio = require('../services/app-audio.service');
 const windowManager = require('../managers/window.manager');
 const BarItems = require('../core/bar-items');
 const AnswerStyle = require('../core/answer-style');
+const AiEffort = require('../core/ai-effort');
 const { normalizeAppearance } = require('../core/appearance');
 const I18n = require('../i18n');
 const { t } = I18n;
@@ -109,6 +110,7 @@ module.exports = {
       keyNeeded: keyEnv !== null,
       hasKey: providers.hasKey(provider),
       aiStatus: this.aiStatus(provider),
+      aiEffort: AiEffort.level(),
       usageLimit: this.usageLimitForQuickState(),
       speech: {
         provider: speechService.provider || process.env.SPEECH_PROVIDER || 'whisper',
@@ -196,6 +198,7 @@ module.exports = {
     if (Number.isFinite(patch.voicePauseMs)) updates.VOICE_PAUSE_MS = String(Math.round(patch.voicePauseMs));
     if (['auto', 'input'].includes(patch.voiceSendMode)) updates.VOICE_SEND_MODE = patch.voiceSendMode;
     if (AnswerStyle.STYLE_IDS.includes(patch.answerStyle)) updates.ANSWER_STYLE = patch.answerStyle;
+    if (AiEffort.LEVELS.includes(patch.aiEffort)) updates.AI_EFFORT = patch.aiEffort;
     if (['auto', 'input'].includes(patch.screenshotSendMode)) updates.SCREENSHOT_SEND_MODE = patch.screenshotSendMode;
     if (typeof patch.shotsWithVoice === 'boolean') updates.VOICE_WITH_SHOTS = patch.shotsWithVoice ? 'true' : 'false';
     if (Number.isFinite(patch.opacity)) updates.UI_OPACITY = clampOpacity(patch.opacity).toFixed(2);

@@ -1,5 +1,6 @@
 const logger = require('../core/logger').createServiceLogger('LLM');
 const config = require('../core/config');
+const AiEffort = require('../core/ai-effort');
 const { promptLoader } = require('../core/prompt-loader');
 const { TRANSCRIPTION_ERRORS_DIRECTIVE } = require('../core/language');
 const providers = require('./providers');
@@ -73,6 +74,13 @@ class LLMService {
     };
 
     const merged = { ...fallback, ...defaults, ...overrides };
+    // AI_EFFORT (core/ai-effort.js): thinking for answers; helper requests
+    // pass their own thinkingConfig and stay without it.
+    const effort = AiEffort.level();
+    if (effort !== 'auto' && !overrides.thinkingConfig) {
+      merged.thinkingConfig = { thinkingBudget: AiEffort.geminiBudget(effort) };
+      merged.maxOutputTokens = (merged.maxOutputTokens || 4096) + AiEffort.geminiOutputExtra(effort);
+    }
     return Object.fromEntries(
       Object.entries(merged).filter(([, value]) => value !== undefined && value !== null)
     );
