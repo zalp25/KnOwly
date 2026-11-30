@@ -83,9 +83,9 @@ detect_os() {
   esac
 
   case "$OS_NAME" in
-    macos) PLATFORM_BUILD_SCRIPT="build:mac" ;;
+    macos) PLATFORM_BUILD_SCRIPT="" ;; # KnOwly builds are Windows-only
     windows) PLATFORM_BUILD_SCRIPT="build:win" ;;
-    linux) PLATFORM_BUILD_SCRIPT="build:linux" ;;
+    linux) PLATFORM_BUILD_SCRIPT="" ;; # KnOwly builds are Windows-only
     *) PLATFORM_BUILD_SCRIPT="build" ;;
   esac
 
@@ -279,12 +279,16 @@ setup_whisper_env() {
   upsert_env "WHISPER_SEGMENT_MS" "${WHISPER_SEGMENT_MS}"
 
   if [[ "$whisper_found" -ne 1 ]]; then
-    echo "Whisper CLI not found: install it from the onboarding wizard or set WHISPER_COMMAND in .env"
+    echo "Whisper CLI not found: install openai-whisper into .venv-whisper or set WHISPER_COMMAND in .env"
   fi
 }
 
 build_app() {
   if [[ "$DO_BUILD" -eq 1 ]]; then
+    if [[ -z "$PLATFORM_BUILD_SCRIPT" ]]; then
+      echo "KnOwly is built for Windows only; run it from source here (npm start)."
+      return
+    fi
     echo "Building app for $OS_NAME with npm run $PLATFORM_BUILD_SCRIPT"
     npm run "$PLATFORM_BUILD_SCRIPT"
   fi

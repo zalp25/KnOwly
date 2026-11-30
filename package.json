@@ -7,16 +7,13 @@
     "start": "node scripts/start.js",
     "dev": "node scripts/start.js --no-sandbox --disable-gpu",
     "settings": "node scripts/start.js --settings",
-    "build": "electron-builder",
-    "build:mac": "electron-builder --mac",
+    "build": "npm run build:win",
     "build:win": "node scripts/check-secrets.js && electron-builder --win && node scripts/check-secrets.js --dist",
-    "build:linux": "electron-builder --linux",
-    "build:all": "electron-builder --mac --win --linux",
     "dist": "npm run build",
     "pack": "electron-builder --dir",
     "clean": "rm -rf dist/",
     "rebuild": "npm run clean && npm run build",
-    "release": "npm run clean && npm run build:all",
+    "release": "npm run clean && npm run build:win",
     "postinstall": "electron-builder install-app-deps",
     "check:secrets": "node scripts/check-secrets.js",
     "test": "node scripts/test.js"
@@ -84,33 +81,6 @@
       "knowledge/**/*",
       "scripts/whisper_worker.py"
     ],
-    "mac": {
-      "category": "public.app-category.utilities",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ],
-      "darkModeSupport": true,
-      "hardenedRuntime": false,
-      "gatekeeperAssess": false,
-      "extendInfo": {
-        "NSMicrophoneUsageDescription": "Knowly uses the microphone to transcribe your speech locally with Whisper.",
-        "NSCameraUsageDescription": "Knowly does not record video; this entitlement is only present for media-capture compatibility.",
-        "NSScreenCaptureUsageDescription": "Knowly captures the screen to read on-screen content for AI assistance."
-      }
-    },
     "win": {
       "target": [
         {
@@ -127,45 +97,6 @@
         }
       ],
       "icon": "assets/icons/app-icon.ico"
-    },
-    "linux": {
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "deb",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "assets/icons/app-icon.png",
-      "category": "Utility"
-    },
-    "deb": {
-      "depends": [
-        "libgtk-3-0",
-        "libnotify4",
-        "libnss3",
-        "libxss1",
-        "libxtst6",
-        "xauth",
-        "libasound2t64",
-        "libgbm1",
-        "python3 (>= 3.10)",
-        "python3-venv",
-        "python3-pip"
-      ],
-      "recommends": [
-        "ffmpeg"
-      ],
-      "fpm": [
-        "--after-install=scripts/post-install-deb.sh"
-      ]
     },
     "nsis": {
       "oneClick": false,
@@ -190,13 +121,8 @@
       "installerSidebar": "assets/installer/sidebar.bmp",
       "uninstallerSidebar": "assets/installer/sidebar.bmp"
     },
-    "dmg": {
-      "title": "KnOwly",
-      "backgroundColor": "#000000",
-      "window": {
-        "width": 600,
-        "height": 400
-      }
+    "portable": {
+      "artifactName": "KnOwly-Portable-${version}.${ext}"
     }
   },
   "contributors": [
