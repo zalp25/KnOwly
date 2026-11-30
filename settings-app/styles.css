@@ -694,6 +694,8 @@ kbd {
   direction: rtl; /* ellipsis at the start: the end of a path matters most */
   text-align: left;
 }
+.path-row code.ltr { direction: ltr; } /* versions read from the start */
+.path-row:not(:has(> button)) { grid-template-columns: 140px 1fr; }
 
 /* ───────── Save bar, toast, modal ───────── */
 .savebar {

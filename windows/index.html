@@ -165,6 +165,7 @@
       #barToast::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--ok); }
       #barToast.show { display: block; }
       #barToast.error::before { background: var(--err); }
+      #barToast.has-action { cursor: pointer; text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; -webkit-app-region: no-drag; }
 
       /* ── Popovers under the bar (shortcuts ℹ, quick settings) ── */
       .shortcuts-popover {

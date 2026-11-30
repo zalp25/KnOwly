@@ -552,9 +552,12 @@ class MainWindowUI {
     handleLLMError(data, title = 'Помилка ШІ') {
         const error = String((data && data.error) || 'невідома помилка');
         logger.error('LLM error received', { component: 'MainWindowUI', error });
-        const text = `${title}: ${error}`;
-        // Inline bar toast (quick-settings.js), kept longer than a normal one.
-        if (typeof window.knowlyBarToast === 'function') window.knowlyBarToast(text, { ms: 7000, error: true });
+        // core/errors.js explained it: short title on the bar, the rest in the tooltip
+        const text = data && data.title ? `${title}: ${data.title}` : `${title}: ${error}`;
+        const tip = [text, data && data.hint, data && data.detail && data.detail !== data.title ? data.detail : '']
+            .filter(Boolean).join('\n');
+        // Inline bar toast (quick-settings.js), kept longer than a normal one; a click opens the page that fixes it
+        if (typeof window.knowlyBarToast === 'function') window.knowlyBarToast(text, { ms: 9000, error: true, tip, page: data && data.page });
         if (this.statusDot) {
             this.statusDot.classList.add('error');
             this.statusDot.setAttribute('data-tip', text);

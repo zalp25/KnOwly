@@ -344,19 +344,26 @@
 
   // Toasts on the bar: short inline text, the bar window is too small for a floating toast
   let toastTimer = null;
-  function barToast(text, { ms = 2200, error = false } = {}) {
+  function barToast(text, { ms = 2200, error = false, tip = '', page = null } = {}) {
     const el = $('barToast');
     if (!el || !text) return;
     el.textContent = text;
     el.classList.toggle('error', !!error);
     // Long errors are cut on the bar; the tooltip shows the whole text.
-    if (error) el.setAttribute('data-tip', text); else el.removeAttribute('data-tip');
+    if (error) el.setAttribute('data-tip', (tip || text) + (page ? '\nКлік — відкрити налаштування' : '')); else el.removeAttribute('data-tip');
+    // An error that a settings page fixes: a click on the toast opens it
+    if (page) el.dataset.page = page; else delete el.dataset.page;
+    el.classList.toggle('has-action', !!page);
     el.classList.add('show');
     resize();
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { el.classList.remove('show', 'error'); resize(); }, ms);
   }
   window.knowlyBarToast = barToast;
+  $('barToast').addEventListener('click', () => {
+    const page = $('barToast').dataset.page;
+    if (page && interactive() && api.showSettings) api.showSettings(page);
+  });
   if (api.onToast) api.onToast((_e, data) => barToast(data && data.text));
 
   refresh();

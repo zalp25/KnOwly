@@ -103,6 +103,9 @@
         @keyframes bounce { 0%, 80%, 100% { opacity: 0.3; transform: scale(0.75); } 40% { opacity: 1; transform: scale(1); } }
 
         .llm-error-text { margin: 0; color: var(--err); font-weight: var(--fw-strong); }
+        .llm-error-hint { margin: 6px 0 0; color: var(--text-2); }
+        .llm-error-action { margin-top: 10px; height: 26px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: var(--control); box-shadow: var(--shadow-sm), inset 0 0 0 0.5px var(--border); color: var(--text); font: var(--fw-medium) var(--fs-xs) var(--font); cursor: pointer; }
+        .llm-error-action:hover { background: var(--hover); }
         /* A new answer fades in */
         #response-content:not(.hidden) { animation: answer-in var(--dur) var(--ease); }
         @keyframes answer-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -278,7 +281,7 @@
                     streamTimer = null;
                     hideLoadingState();
                     const reason = data && data.error ? String(data.error) : 'невідома помилка';
-                    showErrorState(`${title}: ${reason}`);
+                    showErrorState(data && data.title ? `${title}: ${data.title}` : `${title}: ${reason}`, data);
                 };
                 if (window.electronAPI.onLlmError) window.electronAPI.onLlmError(showError('Помилка ШІ'));
                 if (window.electronAPI.onOcrError) window.electronAPI.onOcrError(showError('Не вдалося зробити знімок'));
@@ -327,7 +330,8 @@
             }
         }
 
-        function showErrorState(text) {
+        // info (core/errors.js via main): hint = what to do, page = the settings page that fixes it
+        function showErrorState(text, info) {
             const responseElement = document.getElementById('response-content');
             if (responseElement) responseElement.classList.remove('hidden');
             document.getElementById('split-layout').classList.add('hidden');
@@ -338,6 +342,20 @@
             p.className = 'llm-error-text';
             p.textContent = text;
             full.appendChild(p);
+            if (info && info.hint) {
+                const hint = document.createElement('p');
+                hint.className = 'llm-error-hint';
+                hint.textContent = info.hint;
+                full.appendChild(hint);
+            }
+            if (info && info.page && window.electronAPI && window.electronAPI.showSettings) {
+                const btn = document.createElement('button');
+                btn.className = 'llm-error-action';
+                btn.textContent = 'Відкрити налаштування';
+                btn.addEventListener('click', () => window.electronAPI.showSettings(info.page));
+                full.appendChild(btn);
+            }
+            if (info && info.detail && info.detail !== info.title) p.title = info.detail;
         }
 
         function showLoadingState() {

@@ -13,6 +13,7 @@ const windowManager = require('../managers/window.manager');
 const sessionManager = require('../managers/session.manager');
 const logger = require('../core/logger').createServiceLogger('ANSWERS');
 const RequestContext = require('../core/request-context');
+const Errors = require('../core/errors');
 const { t } = require('../i18n');
 
 const VOICE_TARGETS = ['chat', 'overlay', 'both'];
@@ -510,7 +511,25 @@ module.exports = {
    * the answer window (replaces its loading state).
    */
   broadcastLLMError(message, messageId = null) {
-    windowManager.broadcastToAllWindows('llm-error', { error: message, messageId, timestamp: new Date().toISOString() });
+    // core/errors.js: what happened, what to do, which settings page fixes it
+    const info = Errors.explain(message);
+    windowManager.broadcastToAllWindows('llm-error', {
+      error: Errors.message(info),
+      title: info.title,
+      hint: info.hint,
+      kind: info.kind,
+      page: info.page,
+      detail: info.detail,
+      messageId,
+      timestamp: new Date().toISOString()
+    });
+    // The provider will not work until this is fixed: the AI chip turns red too
+    if (['key', 'billing', 'offline'].includes(info.kind) && typeof this.broadcastQuickState === 'function') {
+      this._aiCheck = null;
+      this._aiHealth = { state: 'error', reason: info.kind, text: info.title, detail: info.hint };
+      this.broadcastQuickState();
+      if (info.kind === 'offline') this.checkAiHealth({ delay: 60000 });
+    }
   },
 
   broadcastScreenshotError(message) {

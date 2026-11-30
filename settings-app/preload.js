@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('knowly', {
   openUrl: (url) => ipcRenderer.invoke('open:url', url),
   openMainApp: () => ipcRenderer.invoke('app:open-main'),
   tourDone: () => ipcRenderer.invoke('tour:done'),
+  aboutInfo: () => ipcRenderer.invoke('diag:info'),
+  copyDiagnostics: () => ipcRenderer.invoke('diag:copy'),
   whisperStatus: () => ipcRenderer.invoke('whisper:status'),
   whisperDownload: (model) => ipcRenderer.invoke('whisper:download', model),
   onWhisperProgress: (callback) => ipcRenderer.on('whisper:progress', (_e, info) => callback(info))

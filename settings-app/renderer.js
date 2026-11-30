@@ -1497,6 +1497,15 @@
 
   function bindAppActions() {
     $('#startTour').addEventListener('click', startTour);
+    $('#copyDiagnostics').addEventListener('click', (event) => withBusy(event.currentTarget, async () => {
+      const result = await window.knowly.copyDiagnostics();
+      toast(result && result.ok ? 'Діагностику скопійовано: вставте її в повідомлення про помилку.' : 'Не вдалося зібрати діагностику', result && result.ok ? undefined : 'bad');
+    }));
+    window.knowly.aboutInfo().then((info) => {
+      $('#aboutVersion').textContent = info.packaged ? info.version : `${info.version} · dev`;
+      $('#aboutElectron').textContent = `${info.versions.electron} · Chromium ${info.versions.chrome} · Node ${info.versions.node}`;
+      $('#aboutOs').textContent = `${info.os.release} ${info.os.arch}`;
+    }).catch(() => {});
     $('#openKnowly').addEventListener('click', async () => {
       const result = await window.knowly.openMainApp();
       toast(result && result.ok ? 'Запускаю KnOwly…' : `Не вдалося запустити KnOwly: ${(result && result.message) || ''}`, result && result.ok ? undefined : 'bad');

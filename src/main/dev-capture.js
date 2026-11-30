@@ -185,6 +185,15 @@ async function runCapture({ windowManager, logger, dir, ctrl }) {
       if (tw) await shot(tw, 'transcripts');
     }
 
+    // KNOWLY_CAPTURE_ERROR='<provider error text>': how an AI error looks (core/errors.js) on the bar and in the chat
+    if (process.env.KNOWLY_CAPTURE_ERROR && ctrl && ctrl.broadcastLLMError) {
+      await js(chat, "document.getElementById('chatMessages').innerHTML = ''");
+      ctrl.broadcastLLMError(process.env.KNOWLY_CAPTURE_ERROR);
+      await wait(900);
+      await shot(main, 'error-bar');
+      await shot(chat, 'error-chat');
+    }
+
     // KNOWLY_CAPTURE_DUMP=1: list interface text left untranslated (src/ui/i18n-audit.js)
     if (process.env.KNOWLY_CAPTURE_DUMP) {
       const { AUDIT_JS } = require('../ui/i18n-audit');

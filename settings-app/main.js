@@ -411,6 +411,71 @@ ipcMain.handle('usage:set-price', (_e, key, price) => {
   return usageView(Usage.setPrice(USAGE_PATH, key, clean && Object.keys(clean).length ? clean : null));
 });
 ipcMain.handle('usage:clear', () => { Usage.clear(USAGE_PATH); return usageView(); });
+
+// ── «Про програму»: versions and the diagnostics report (src/core/diagnostics.js) ──
+function aboutInfo() {
+  const os = require('os');
+  return {
+    version: require('../package.json').version,
+    packaged: app.isPackaged,
+    versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node },
+    os: { release: os.release(), arch: process.arch, locale: app.getLocale() }
+  };
+}
+function recentLogLines(limit = 60) {
+  const day = Usage.dayKey();
+  const lines = [];
+  for (const name of [`error-${day}.log`, `application-${day}.log`]) {
+    try {
+      const text = fs.readFileSync(path.join(LOGS_DIR, name), 'utf8');
+      // one line per entry (the winston JSON details are left out)
+      lines.push(...text.split(/\r?\n/).filter((l) => /^\d{4}-\d\d-\d\d /.test(l)).slice(-limit / 2));
+    } catch (_) { /* no log today */ }
+  }
+  return lines;
+}
+function diagnosticsReport() {
+  const env = readEnvFile(ENV_PATH);
+  const prefs = readUserSettings(USER_SETTINGS_PATH);
+  const provider = providers.PROVIDERS[env.LLM_PROVIDER] ? env.LLM_PROVIDER : 'gemini';
+  const modelEnv = providers.modelEnvFor(provider);
+  const speechProvider = env.SPEECH_PROVIDER || 'whisper';
+  const stt = sttCatalog.CATALOG[speechProvider];
+  const usage = Usage.read(USAGE_PATH);
+  const month = Usage.dayKey().slice(0, 7);
+  let day = 0;
+  let monthTotal = 0;
+  for (const [d, rows] of Object.entries(usage.days || {})) {
+    for (const [key, row] of Object.entries(rows)) {
+      const cost = Pricing.costOf(key, row, usage.prices) || 0;
+      if (d === Usage.dayKey()) day += cost;
+      if (d.startsWith(month)) monthTotal += cost;
+    }
+  }
+  const kb = new PromptLoader(KNOWLEDGE_DIR).getSkills().map((s) => {
+    let size = 0;
+    try { size = fs.statSync(path.join(KNOWLEDGE_DIR, `${s.id}.md`)).size; } catch (_) { /* no file */ }
+    return { id: s.id, size };
+  });
+  return require('../src/core/diagnostics').buildReport({
+    ...aboutInfo(),
+    env,
+    prefs,
+    ai: { provider, model: env[modelEnv] || '(за замовчуванням)' },
+    speech: { provider: speechProvider, model: stt ? env[stt.modelEnv] || stt.defaultModel : env.WHISPER_MODEL || 'auto' },
+    knowledge: kb,
+    usage: { day, month: monthTotal },
+    paths: { config: path.dirname(ENV_PATH), knowledge: KNOWLEDGE_DIR, logs: LOGS_DIR },
+    logs: recentLogLines(),
+    home: require('os').homedir()
+  });
+}
+ipcMain.handle('diag:info', () => aboutInfo());
+ipcMain.handle('diag:copy', () => {
+  const text = diagnosticsReport();
+  require('electron').clipboard.writeText(text);
+  return { ok: true, lines: text.split('\n').length };
+});
 ipcMain.handle('kb:create', (_e, name) => {
   try { return createKnowledge(name); } catch (error) { return { ok: false, message: error.message }; }
 });
