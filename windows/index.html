@@ -66,6 +66,14 @@
       .command-item.active { color: var(--accent-text); }
       .command-item.recording { background: var(--rec); color: #fff; animation: rec-breathe 2s ease-in-out infinite; }
       @keyframes rec-breathe { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--rec) 22%, transparent); } }
+      /* Voice level (src/ui/voice-level.js): the ring and the icon follow the
+         loudness while someone speaks; the slow breathing is for silence */
+      #micButton.recording.speaking {
+        animation: none;
+        box-shadow: 0 0 0 calc(2px + var(--voice, 0) * 5px) color-mix(in srgb, var(--rec) calc(18% + var(--voice, 0) * 22%), transparent);
+        transition: box-shadow 60ms linear;
+      }
+      #micButton.recording i { transform: scale(calc(1 + var(--voice, 0) * 0.22)); transition: transform 60ms linear; }
       .command-item i { transition: transform var(--dur-fast) var(--ease); }
       .command-item:active i { transform: scale(0.9); }
       #barToast.show { animation: toast-in var(--dur) var(--ease); }
@@ -432,6 +440,7 @@
     <script src="../src/core/appearance.js"></script>
     <script src="../src/ui/glass.js"></script>
     <script src="../src/ui/tooltips.js"></script>
+    <script src="../src/ui/voice-level.js"></script>
     <script src="../src/ui/main-window.js"></script>
     <script src="../src/core/shortcuts.js"></script>
     <script src="../src/core/bar-items.js"></script>

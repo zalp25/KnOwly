@@ -742,6 +742,7 @@ class MainWindowUI {
 
             source.connect(scriptNode);
             scriptNode.connect(audioContext.destination);
+            if (window.KnowlyVoiceLevel) window.KnowlyVoiceLevel.attach('mic', audioContext, source, this.micButton);
 
             logger.info('Renderer audio capture started', { component: 'MainWindowUI' });
         } catch (error) {
@@ -757,6 +758,7 @@ class MainWindowUI {
     }
 
     _stopRendererAudioCapture() {
+        if (window.KnowlyVoiceLevel) window.KnowlyVoiceLevel.detach('mic');
         try {
             if (this._scriptNode) {
                 this._scriptNode.disconnect();
@@ -833,6 +835,7 @@ class MainWindowUI {
             mute.gain.value = 0;
             scriptNode.connect(mute);
             mute.connect(audioContext.destination);
+            if (window.KnowlyVoiceLevel) window.KnowlyVoiceLevel.attach('system', audioContext, source, this.micButton);
 
             logger.info('System audio capture started', { component: 'MainWindowUI' });
         } catch (error) {
@@ -845,6 +848,7 @@ class MainWindowUI {
     }
 
     _stopSystemAudioCapture() {
+        if (window.KnowlyVoiceLevel) window.KnowlyVoiceLevel.detach('system');
         try {
             if (this._systemScriptNode) {
                 this._systemScriptNode.disconnect();
