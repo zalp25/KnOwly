@@ -59,7 +59,8 @@ const ENV_KEYS = [
   ...sttCatalog.envKeys()
 ];
 const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode',
-  'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin', 'idleFade', 'idleOpacity', 'uiLanguage'];
+  'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin', 'idleFade', 'idleOpacity', 'uiLanguage',
+  'settingsGhostMode'];
 const providers = require('../src/services/providers');
 const Shortcuts = require('../src/core/shortcuts');
 const { createStore } = require('../src/core/knowledge-store');
@@ -331,6 +332,7 @@ function saveState({ env = {}, prefs = {} }) {
     fs.mkdirSync(path.dirname(USER_SETTINGS_PATH), { recursive: true });
     writeUserSettings(USER_SETTINGS_PATH, prefUpdates);
   }
+  if (typeof prefUpdates.settingsGhostMode === 'boolean') applyCaptureProtection(prefUpdates.settingsGhostMode);
   return { ok: true, saved: [...Object.keys(envUpdates), ...Object.keys(prefUpdates)] };
 }
 
@@ -611,6 +613,32 @@ ipcMain.handle('window:reopen', (event, page, draft) => {
   return true;
 });
 
+/**
+ * «Ховати й KnOwly Settings з демонстрації екрана» (settingsGhostMode, on by
+ * default): the window holds API keys. Dev captures keep it visible.
+ */
+function captureProtected(prefs) {
+  return prefs.settingsGhostMode !== false && !process.env.KNOWLY_SETTINGS_CAPTURE;
+}
+function applyCaptureProtection(on) {
+  const value = on && !process.env.KNOWLY_SETTINGS_CAPTURE;
+  BrowserWindow.getAllWindows().forEach((w) => { if (!w.isDestroyed()) w.setContentProtection(value); });
+}
+
+/** «Відкрити KnOwly»: the main app (a running one just shows its windows: single instance). */
+function openMainApp() {
+  const args = app.isPackaged ? [] : [PROJECT_DIR];
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  try {
+    spawn(process.execPath, args, { env, detached: true, stdio: 'ignore', cwd: app.isPackaged ? path.dirname(process.execPath) : PROJECT_DIR }).unref();
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: error.message };
+  }
+}
+ipcMain.handle('app:open-main', () => openMainApp());
+
 function createWindow({ bounds } = {}) {
   let saved = readUserSettings(USER_SETTINGS_PATH);
   if (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_SETTINGS_CAPTURE_LOOK) {
@@ -639,6 +667,7 @@ function createWindow({ bounds } = {}) {
     }
   });
   win.removeMenu();
+  win.setContentProtection(captureProtected(saved));
   win.knowlyBackdrop = backdrop; // fixed for this window's life
   if (backdrop) {
     // Electron 29 / Windows: a maximized window loses its backdrop for good

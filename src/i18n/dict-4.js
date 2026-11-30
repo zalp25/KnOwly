@@ -37,5 +37,15 @@
     "Розпізнавання недоступне: перевірте ключ і з'єднання в KnOwly Settings → Слухання.": ['Speech recognition unavailable: check the key and connection in KnOwly Settings → Listening.', 'Распознавание недоступно: проверьте ключ и соединение в KnOwly Settings → Прослушивание.'],
     'OpenAI-сумісний сервер': ['OpenAI-compatible server', 'OpenAI-совместимый сервер'],
     'Відкрити KnOwly Settings': ['Open KnOwly Settings', 'Открыть KnOwly Settings'],
+    ", а тут угорі — «Видно на записі екрана»; клік по позначці вмикає режим знову.": [", and here at the top «Visible to screen capture»; click the mark to turn the mode back on.", ", а здесь вверху — «Видно на записи экрана»; клик по отметке снова включает режим."],
+    "Видно на записі екрана": ["Visible to screen capture", "Видно на записи экрана"],
+    "Це вікно видно на скріншотах, у записі екрана й під час демонстрації (разом із ключами API). Клік — сховати.": ["This window shows in screenshots, screen recordings and screen sharing (with your API keys). Click to hide it.", "Это окно видно на скриншотах, в записи экрана и во время демонстрации (вместе с ключами API). Клик — скрыть."],
+    "Ховати й KnOwly Settings з демонстрації екрана": ["Hide KnOwly Settings from screen sharing too", "Скрывать и KnOwly Settings из демонстрации экрана"],
+    "Це вікно (з вашими ключами API) теж не видно на скріншотах, у записі й під час демонстрації. Вимкніть, якщо треба показати налаштування іншим: угорі з'явиться позначка «Видно на записі екрана».": ["This window (with your API keys) does not show in screenshots, recordings or screen sharing either. Turn off to show the settings to others: a «Visible to screen capture» mark appears at the top.", "Это окно (с вашими ключами API) тоже не видно на скриншотах, в записи и во время демонстрации. Выключите, если нужно показать настройки другим: вверху появится отметка «Видно на записи экрана»."],
+    "Відкрити KnOwly": ["Open KnOwly", "Открыть KnOwly"],
+    "Запустити панель KnOwly (або показати, якщо вже запущено)": ["Start the KnOwly bar (or show it if it is already running)", "Запустить панель KnOwly (или показать, если уже запущена)"],
+    "Запускаю KnOwly…": ["Starting KnOwly…", "Запускаю KnOwly…"],
+    "Не вдалося запустити KnOwly: {0}": ["Could not start KnOwly: {0}", "Не удалось запустить KnOwly: {0}"],
+    "KnOwly Settings знову сховано з демонстрації екрана.": ["KnOwly Settings is hidden from screen sharing again.", "KnOwly Settings снова скрыт из демонстрации экрана."],
   });
 })(typeof window !== 'undefined' ? window : null);

@@ -35,11 +35,14 @@
       <button class="nav-item" data-page="startup"><span class="tile t-green"><i class="fa-solid fa-power-off"></i></span><span>Запуск</span></button>
 
       <div class="sidebar-spacer"></div>
+      <button class="nav-item nav-action" id="openKnowly" title="Запустити панель KnOwly (або показати, якщо вже запущено)"><span class="tile t-blue"><i class="fa-solid fa-play"></i></span><span>Відкрити KnOwly</span></button>
       <button class="nav-item" data-page="about"><span class="tile t-gray"><i class="fa-solid fa-circle-info"></i></span><span>Про програму</span></button>
     </nav>
 
     <div class="main">
-    <header class="toolbar"><h1 class="toolbar-title" id="toolbarTitle">Підключення</h1></header>
+    <header class="toolbar"><h1 class="toolbar-title" id="toolbarTitle">Підключення</h1>
+      <button class="capture-badge" id="captureBadge" hidden title="Це вікно видно на скріншотах, у записі екрана й під час демонстрації (разом із ключами API). Клік — сховати."><i class="fa-solid fa-eye"></i><span>Видно на записі екрана</span></button>
+    </header>
     <main class="content">
       <!-- ── Підключення ─────────────────────────────────────────── -->
       <section class="page active" id="page-connections">
@@ -549,7 +552,11 @@
             <div><b>Ховати KnOwly з демонстрації екрана</b><p>Панель, чат, відповідь і підказки не видно на скріншотах, у записі екрана й під час демонстрації (Zoom, Teams, Meet, OBS…). Вимкніть, щоб показати KnOwly іншим.</p></div>
             <label class="switch"><input type="checkbox" data-pref="ghostMode"><span></span></label>
           </div>
-          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Коли режим вимкнено, на панелі горить <i class="fa-solid fa-circle-exclamation"></i>; клік по ньому вмикає режим знову.</span></p>
+          <div class="toggle-row">
+            <div><b>Ховати й KnOwly Settings з демонстрації екрана</b><p>Це вікно (з вашими ключами API) теж не видно на скріншотах, у записі й під час демонстрації. Вимкніть, якщо треба показати налаштування іншим: угорі з'явиться позначка «Видно на записі екрана».</p></div>
+            <label class="switch"><input type="checkbox" data-pref="settingsGhostMode"><span></span></label>
+          </div>
+          <p class="hint"><i class="fa-solid fa-circle-info"></i><span>Коли режим вимкнено, на панелі горить <i class="fa-solid fa-circle-exclamation"></i>, а тут угорі — «Видно на записі екрана»; клік по позначці вмикає режим знову.</span></p>
         </div>
       </section>
 
