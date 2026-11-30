@@ -1490,7 +1490,13 @@
     if (badge) badge.hidden = original['pref:settingsGhostMode'] !== 'false';
   }
 
+  function startTour() {
+    if (!window.KnowlyTour) return;
+    window.KnowlyTour.start({ onDone: () => window.knowly.tourDone().catch(() => {}) });
+  }
+
   function bindAppActions() {
+    $('#startTour').addEventListener('click', startTour);
     $('#openKnowly').addEventListener('click', async () => {
       const result = await window.knowly.openMainApp();
       toast(result && result.ok ? 'Запускаю KnOwly…' : `Не вдалося запустити KnOwly: ${(result && result.message) || ''}`, result && result.ok ? undefined : 'bad');
@@ -1542,6 +1548,7 @@
     renderCatalog();
     ['gemini', 'anthropic', 'openai'].forEach((p) => loadCatalog(p));
     if (data.startPage) goPage(data.startPage);
+    if (data.tour) startTour();
     loadWhisperStatus(); // torch check takes a few seconds; the page does not wait
   }
 

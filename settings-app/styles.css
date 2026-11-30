@@ -855,3 +855,36 @@ html[data-theme="light"] .modal-box textarea { background: transparent; }
 .note-terms-list .tag { font-size: var(--fs-xs); }
 .note-terms-list .tag.more { color: var(--text-3); }
 .note-terms .hint { margin-bottom: var(--sp-1); }
+
+/* ───────── Guided tour (tour.js) ───────── */
+.tour { position: fixed; inset: 0; z-index: 80; animation: tour-in var(--dur) var(--ease); }
+.tour.closing { opacity: 0; transition: opacity 160ms var(--ease); }
+@keyframes tour-in { from { opacity: 0; } }
+/* the spotlight: a hole in the scrim around the explained place */
+.tour-spot {
+  position: fixed;
+  border-radius: var(--r-lg);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px var(--scrim);
+  pointer-events: none;
+  transition: left var(--dur) var(--ease), top var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease);
+}
+.tour.centered .tour-spot { box-shadow: 0 0 0 9999px var(--scrim); }
+.tour-card {
+  position: fixed;
+  padding: 16px 18px 14px;
+  border-radius: var(--r-xl);
+  background: rgb(var(--popover-rgb));
+  box-shadow: var(--shadow-lg), inset 0 1px 0 var(--highlight);
+  transition: left var(--dur) var(--ease), top var(--dur) var(--ease), opacity var(--dur-fast) var(--ease);
+}
+.tour.moving .tour-card { opacity: 0.4; }
+.tour-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.tour-count { color: var(--text-3); font: var(--fw-medium) var(--fs-xs) var(--font); }
+.tour-skip { border: 0; background: none; color: var(--text-2); font: var(--fw-medium) var(--fs-xs) var(--font); cursor: pointer; padding: 2px 4px; border-radius: var(--r-sm); }
+.tour-skip:hover { color: var(--text); background: var(--hover); }
+.tour-title { margin: 0 0 6px; font: var(--fw-strong) var(--fs-lg) var(--font-display); }
+.tour-text { margin: 0 0 14px; color: var(--text-2); line-height: 1.5; }
+.tour-nav { display: flex; align-items: center; gap: 8px; }
+.tour-dots { display: flex; gap: 4px; margin-right: auto; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--separator); transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+.tour-dots i.on { background: var(--accent); transform: scale(1.25); }

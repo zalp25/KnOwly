@@ -60,7 +60,7 @@ const ENV_KEYS = [
 ];
 const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode',
   'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin', 'idleFade', 'idleOpacity', 'uiLanguage',
-  'settingsGhostMode'];
+  'settingsGhostMode', 'tourShown'];
 const providers = require('../src/services/providers');
 const Shortcuts = require('../src/core/shortcuts');
 const { createStore } = require('../src/core/knowledge-store');
@@ -73,6 +73,9 @@ const pageArg = (argv) => {
   return hit ? String(hit).slice(7).replace(/[^a-z]/g, '') : null;
 };
 const START_PAGE = pageArg(process.argv);
+// The guided tour (tour.js): asked for by the installer (--tour) or never shown
+// yet; offered once per start (window:reopen must not show it again).
+let tourPending = process.argv.includes('--tour');
 let startPage = START_PAGE; // window:reopen keeps the page that was open
 let pendingDraft = null; // unsaved edits carried into a reopened window
 
@@ -309,6 +312,7 @@ function loadState() {
     shortcuts: Shortcuts.ACTIONS,
     sttCatalog: sttCatalog.publicCatalog(),
     startPage,
+    tour: takeTour(prefs),
     draft: takeDraft(),
     paths: { env: ENV_PATH, settings: USER_SETTINGS_PATH, knowledge: KNOWLEDGE_DIR, logs: LOGS_DIR },
     platform: process.platform,
@@ -639,6 +643,19 @@ function openMainApp() {
 }
 ipcMain.handle('app:open-main', () => openMainApp());
 
+function takeTour(prefs) {
+  const show = !process.env.KNOWLY_SETTINGS_CAPTURE && (tourPending || prefs.tourShown !== true);
+  tourPending = false;
+
+  return show && !tourDoneThisRun;
+}
+let tourDoneThisRun = false;
+ipcMain.handle('tour:done', () => {
+  tourDoneThisRun = true;
+  writeUserSettings(USER_SETTINGS_PATH, { tourShown: true });
+  return { ok: true };
+});
+
 function createWindow({ bounds } = {}) {
   let saved = readUserSettings(USER_SETTINGS_PATH);
   if (process.env.KNOWLY_SETTINGS_CAPTURE && process.env.KNOWLY_SETTINGS_CAPTURE_LOOK) {
@@ -733,7 +750,8 @@ function createWindow({ bounds } = {}) {
         }
         const pages = (process.env.KNOWLY_SETTINGS_CAPTURE_PAGES || 'connections,model,answers,speech,requests,appearance,bar,shortcuts,startup,knowledge,about').split(',');
         for (const page of pages) {
-          await win.webContents.executeJavaScript(`document.querySelector('[data-page="${page}"]').click()`);
+          // "current": capture as it is (e.g. a tour step opened by KNOWLY_SETTINGS_CAPTURE_EVAL)
+          if (page !== 'current') await win.webContents.executeJavaScript(`document.querySelector('[data-page="${page}"]').click()`);
           await wait(400);
           // KNOWLY_SETTINGS_CAPTURE_SCREEN=1: grab the screen instead of the page,
           // so a Windows backdrop (Acrylic / Mica) shows in the picture
