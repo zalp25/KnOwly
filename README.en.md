@@ -14,12 +14,12 @@
   <img src="docs/screenshots/en/overlay-quick-ai.png" alt="KnOwly bar with quick settings" width="760">
 </p>
 
-> **Version 0.5.0**, for Windows 10/11 (64-bit) only. The app is still young, so expect bugs: please report them in Issues (the "Copy diagnostics" button in KnOwly Settings → About helps).
+> **Version 0.6.0**, for Windows 10/11 (64-bit) only. The app is still young, so expect bugs: please report them in Issues (the "Copy diagnostics" button in KnOwly Settings → About helps).
 
 ## Contents
 
 - [Screenshots](#screenshots)
-- [What's new in 0.6 (in progress)](#whats-new-in-06-in-progress)
+- [What's new in 0.6](#whats-new-in-06)
 - [What's new in 0.5](#whats-new-in-05)
 - [What's new in 0.3](#whats-new-in-03)
 - [Installation](#installation)
@@ -47,10 +47,12 @@
 
 The settings app is shown under [KnOwly Settings](#knowly-settings). Screenshots use demo data.
 
-## What's new in 0.6 (in progress)
+## What's new in 0.6
 
 - **`Ctrl+←` / `Ctrl+→` work in other programs again** (word jumps): KnOwly takes them only in click-through mode.
 - **KnOwly in the Windows hidden icons (tray):** click to show / hide, right-click for chat, settings, updates and "Quit KnOwly".
+- **Real transparency:** «Opacity» now goes down to 0% and also fades the glass borders, chip wells and highlight; text and icons get a thin outline in the opposite colour, so they read over any background.
+- **The yellow "!"** (KnOwly is visible to screen capture) pulses.
 - **Your chat messages are on the left** with an accent bar; a screenshot shows as a "Screenshot" chip.
 
 ## What's new in 0.5
