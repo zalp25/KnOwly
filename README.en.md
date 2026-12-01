@@ -19,6 +19,7 @@
 ## Contents
 
 - [Screenshots](#screenshots)
+- [What's new in 0.6 (in progress)](#whats-new-in-06-in-progress)
 - [What's new in 0.5](#whats-new-in-05)
 - [What's new in 0.3](#whats-new-in-03)
 - [Installation](#installation)
@@ -45,6 +46,11 @@
 | <img src="docs/screenshots/en/overlay-listening.png" alt="Listening" width="300"> | <img src="docs/screenshots/en/overlay-requests.png" alt="Requests" width="300"> | <img src="docs/screenshots/en/transcripts.png" alt="Transcript history" width="260"> |
 
 The settings app is shown under [KnOwly Settings](#knowly-settings). Screenshots use demo data.
+
+## What's new in 0.6 (in progress)
+
+- **`Ctrl+←` / `Ctrl+→` work in other programs again** (word jumps): KnOwly takes them only in click-through mode.
+- **Your chat messages are on the left** with an accent bar; a screenshot shows as a "Screenshot" chip.
 
 ## What's new in 0.5
 
@@ -231,7 +237,7 @@ The full list is behind the **ℹ** button on the bar. Change any of them in KnO
 | `Alt+A` | Click-through (on / off) |
 | `Ctrl+Alt+↑/↓` | Less / more transparent |
 | `Ctrl+↑/↓` | Previous / next knowledge base |
-| `Ctrl+←/→` | Move the windows (in click-through mode) |
+| `Ctrl+←/→` | Move the windows (only in click-through mode; otherwise the combination stays free for other programs) |
 | `Ctrl+Shift+\` | Clear the conversation |
 | — | Transcript history, next answer style, save the answer to notes, windows always on top (assign your own) |
 
