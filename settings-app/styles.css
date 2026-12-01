@@ -890,3 +890,18 @@ html[data-theme="light"] .modal-box textarea { background: transparent; }
 .tour-dots { display: flex; gap: 4px; margin-right: auto; }
 .tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--separator); transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
 .tour-dots i.on { background: var(--accent); transform: scale(1.25); }
+
+/* ───────── List modal: versions of a base, the trash ───────── */
+.modal-box.list-box { width: min(560px, calc(100vw - 48px)); height: auto; max-height: min(560px, calc(100vh - 80px)); }
+.modal-head .spacer { flex: 1; }
+.modal-title { margin: 0; font: var(--fw-strong) var(--fs-md) var(--font); }
+.list-note { margin: 0; padding: 12px 16px 4px; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.45; }
+.list-rows { overflow-y: auto; padding: 8px 16px 16px; }
+.list-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.list-row + .list-row { box-shadow: inset 0 0.5px 0 var(--separator); }
+.list-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.list-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
+.list-text span { color: var(--text-3); font-size: var(--fs-xs); }
+.list-empty { margin: 8px 0; color: var(--text-3); }
+.count-badge { margin-left: 6px; min-width: 16px; height: 16px; padding: 0 5px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-text); font-size: var(--fs-xs); line-height: 16px; text-align: center; }
+.count-badge[hidden] { display: none; }

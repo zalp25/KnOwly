@@ -592,6 +592,7 @@
   // ── Knowledge bases ─────────────────────────────────────────────────
 
   async function renderKnowledge() {
+    renderTrashCount();
     knowledge = await window.knowly.listKnowledge();
     const list = $('#kbList');
     list.textContent = '';
@@ -666,6 +667,83 @@
 
   // In-app editor
   let editing = null; // { id, content }
+  // ── Versions and the trash (knowledge-store.js: .history, .trash) ──
+  const when = (t) => (Number.isFinite(t) ? new Date(t).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+  const kb = (n) => `${Math.max(1, Math.round((n || 0) / 1024))} КБ`;
+  function closeList() { $('#listModal').hidden = true; }
+  function showList({ icon, title, note, rows, empty }) {
+    $('#listModalIcon').className = `fa-solid ${icon}`;
+    $('#listModalTitle').textContent = title;
+    $('#listModalNote').textContent = note;
+    const box = $('#listModalRows');
+    box.textContent = '';
+    if (!rows.length) box.appendChild(el('p', { class: 'list-empty', text: empty }));
+    rows.forEach((row) => {
+      const line = el('div', { class: 'list-row' });
+      const text = el('div', { class: 'list-text' });
+      text.append(el('b', { text: row.label }), el('span', { text: row.meta }));
+      const button = el('button', { class: 'btn small', text: row.action });
+      button.addEventListener('click', () => withBusy(button, row.run));
+      line.append(text, button);
+      box.appendChild(line);
+    });
+    $('#listModal').hidden = false;
+  }
+  async function showVersions() {
+    if (!editing) return;
+    const id = editing.id;
+    const result = await window.knowly.knowledgeHistory(id);
+    const versions = (result && result.versions) || [];
+    showList({
+      icon: 'fa-clock-rotate-left',
+      title: `Версії «${id}»`,
+      note: 'KnOwly зберігає попередній текст перед кожною зміною (останні 10). Відкрита версія з\'явиться в редакторі; «Зберегти» відновить її, а поточний текст теж стане версією.',
+      empty: 'Версій ще немає: вони з\'являються після першої зміни бази.',
+      rows: versions.map((v) => ({
+        label: when(v.time),
+        meta: kb(v.size),
+        action: 'Відкрити',
+        run: async () => {
+          const version = await window.knowly.knowledgeVersion(id, v.version);
+          if (!version.ok) { toast(version.message, 'bad'); return; }
+          if (!editing || editing.id !== id) return;
+          $('#kbEditText').value = version.content;
+          updateEditorMeta();
+          closeList();
+          toast(`Показано версію від ${when(v.time)}. «Зберегти» відновить її.`);
+        }
+      }))
+    });
+  }
+  async function showTrash() {
+    const result = await window.knowly.knowledgeTrash();
+    const items = (result && result.items) || [];
+    showList({
+      icon: 'fa-trash-can',
+      title: 'Кошик',
+      note: 'Видалені бази (останні 30). Відновлена база повертається в список під своєю назвою.',
+      empty: 'Кошик порожній.',
+      rows: items.map((item) => ({
+        label: item.id,
+        meta: `видалено ${when(item.time)} · ${kb(item.size)}`,
+        action: 'Відновити',
+        run: async () => {
+          const back = await window.knowly.restoreKnowledge(item.key);
+          if (!back.ok) { toast(back.message, 'bad'); return; }
+          await renderKnowledge();
+          toast(`Базу «${back.id}» відновлено.`);
+          showTrash();
+        }
+      }))
+    });
+  }
+  async function renderTrashCount() {
+    const result = await window.knowly.knowledgeTrash().catch(() => null);
+    const n = result && result.items ? result.items.length : 0;
+    $('#kbTrashCount').hidden = !n;
+    $('#kbTrashCount').textContent = String(n);
+  }
+
   async function openEditor(id) {
     const result = await window.knowly.readKnowledge(id);
     if (!result.ok) { toast(result.message, 'bad'); return; }
@@ -1246,8 +1324,12 @@
     $('#kbEditClose').addEventListener('click', () => closeEditor());
     $('#kbEditor').addEventListener('mousedown', (e) => { if (e.target.id === 'kbEditor') closeEditor(); });
     $('#kbEditExternal').addEventListener('click', () => { if (editing) window.knowly.openKnowledge(editing.id); });
+    $('#kbEditHistory').addEventListener('click', showVersions);
+    $('#kbTrash').addEventListener('click', showTrash);
+    $('#listModalClose').addEventListener('click', closeList);
+    $('#listModal').addEventListener('mousedown', (e) => { if (e.target.id === 'listModal') closeList(); });
     $('#kbEditDelete').addEventListener('click', async () => {
-      if (!editing || !window.confirm(`Видалити базу «${editing.id}»? Файл буде переміщено в кошик.`)) return;
+      if (!editing || !window.confirm(`Видалити базу «${editing.id}»? Її можна буде відновити: «Бази знань» → «Кошик».`)) return;
       const result = await window.knowly.deleteKnowledge(editing.id);
       if (!result.ok) { toast(result.message, 'bad'); return; }
       const id = editing.id;
@@ -1255,6 +1337,7 @@
       renderKnowledge();
       toast(`Базу «${id}» переміщено в кошик.`);
     });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#listModal').hidden) { e.stopPropagation(); closeList(); } }, true);
     $('#kbEditText').addEventListener('keydown', (e) => {
       if (e.key === 'Tab') { e.preventDefault(); $('#kbEditText').setRangeText('  ', $('#kbEditText').selectionStart, $('#kbEditText').selectionEnd, 'end'); updateEditorMeta(); }
     });

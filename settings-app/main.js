@@ -487,16 +487,13 @@ ipcMain.handle('kb:write', safe((_e, id, content) => knowledgeStore.write(id, co
 ipcMain.handle('kb:append', safe((_e, id, note) => knowledgeStore.append(id, note || {})));
 ipcMain.handle('kb:rename', safe((_e, id, name) => knowledgeStore.rename(id, name)));
 ipcMain.handle('kb:import', safe((_e, files) => ({ ok: true, results: knowledgeStore.importFiles(files) })));
-ipcMain.handle('kb:delete', async (_e, id) => {
-  try {
-    const file = knowledgeStore.fileOf(id);
-    if (!fs.existsSync(file)) return { ok: false, message: 'Базу не знайдено' };
-    await shell.trashItem(file); // to the Recycle Bin, not gone forever
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, message: error.message };
-  }
-});
+// Delete = KnOwly's own trash (knowledge/.trash), restorable on «Бази знань» → «Кошик»
+ipcMain.handle('kb:delete', safe((_e, id) => knowledgeStore.remove(id)));
+ipcMain.handle('kb:trash', safe(() => ({ ok: true, items: knowledgeStore.trash() })));
+ipcMain.handle('kb:restore', safe((_e, key) => knowledgeStore.restoreTrash(key)));
+// Versions: the text before every change (knowledge/.history/<id>)
+ipcMain.handle('kb:history', safe((_e, id) => ({ ok: true, versions: knowledgeStore.history(id) })));
+ipcMain.handle('kb:version', safe((_e, id, version) => knowledgeStore.readVersion(id, version)));
 ipcMain.handle('kb:pick', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const res = await dialog.showOpenDialog(win, {

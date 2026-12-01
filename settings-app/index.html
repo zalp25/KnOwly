@@ -419,6 +419,7 @@
             <div><h2>Бази</h2><p>Кружечок — база під час запуску KnOwly.</p></div>
             <div class="head-actions">
               <button class="btn ghost small" id="kbImport"><i class="fa-solid fa-file-import"></i>Імпорт…</button>
+              <button class="btn ghost small" id="kbTrash" title="Видалені бази: їх можна відновити"><i class="fa-regular fa-trash-can"></i>Кошик<span class="count-badge" id="kbTrashCount" hidden></span></button>
               <button class="btn ghost small" id="openKnowledge"><i class="fa-regular fa-folder-open"></i>Папка</button>
             </div>
           </div>
@@ -706,6 +707,20 @@
   <div class="toast" id="toast"></div>
 
   <!-- Knowledge base editor -->
+  <!-- Versions of a base / the trash (renderer.js showList) -->
+  <div class="modal" id="listModal" hidden>
+    <div class="modal-box list-box">
+      <div class="modal-head">
+        <i class="fa-solid fa-clock-rotate-left" id="listModalIcon"></i>
+        <h3 class="modal-title" id="listModalTitle"></h3>
+        <span class="spacer"></span>
+        <button class="icon-btn" id="listModalClose" title="Закрити (Esc)"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="list-note" id="listModalNote"></p>
+      <div class="list-rows" id="listModalRows"></div>
+    </div>
+  </div>
+
   <div class="modal" id="kbEditor" hidden>
     <div class="modal-box">
       <div class="modal-head">
@@ -717,6 +732,7 @@
       <textarea id="kbEditText" spellcheck="true"></textarea>
       <div class="modal-foot">
         <button class="btn ghost small" id="kbEditExternal"><i class="fa-solid fa-arrow-up-right-from-square"></i>У зовнішньому редакторі</button>
+        <button class="btn ghost small" id="kbEditHistory" title="Попередні версії цієї бази (останні 10)"><i class="fa-solid fa-clock-rotate-left"></i>Версії</button>
         <button class="btn ghost small danger" id="kbEditDelete"><i class="fa-regular fa-trash-can"></i>Видалити</button>
         <span class="spacer"></span>
         <button class="btn ghost" id="kbEditCancel">Скасувати</button>
