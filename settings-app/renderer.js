@@ -148,6 +148,7 @@
     values['pref:settingsGhostMode'] = state.prefs.settingsGhostMode === false ? 'false' : 'true'; // on by default
     values['pref:autoUpdate'] = state.prefs.autoUpdate === false ? 'false' : 'true'; // on by default
     values['pref:startupSplash'] = state.prefs.startupSplash === false ? 'false' : 'true'; // on by default
+    values['pref:trayIcon'] = state.prefs.trayIcon === false ? 'false' : 'true'; // on by default
     values['pref:theme'] = look.theme;
     values['pref:material'] = look.material;
     values['pref:radius'] = look.radius;
@@ -469,7 +470,7 @@
         const name = key.slice(5);
         prefs[name] = ['favoriteModels', 'shortcuts', 'barLayout'].includes(name) ? JSON.parse(value)
           : ['textScale', 'idleOpacity'].includes(name) ? Number(value)
-          : ['ghostMode', 'settingsGhostMode', 'autoUpdate', 'startupSplash', 'reducedMotion', 'launchAtLogin', 'idleFade'].includes(name) ? value === 'true' : value;
+          : ['ghostMode', 'settingsGhostMode', 'autoUpdate', 'startupSplash', 'trayIcon', 'reducedMotion', 'launchAtLogin', 'idleFade'].includes(name) ? value === 'true' : value;
       } else {
         env[key] = typeof value === 'string' ? value.trim() : value;
         if (key === 'SYSTEM_AUDIO_MODE') env.CAPTURE_SYSTEM_AUDIO = value === 'mic' ? 'false' : 'true';

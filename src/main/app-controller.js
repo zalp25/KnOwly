@@ -179,6 +179,7 @@ class AppController {
       this.checkUsageLimit();
       this.checkAiHealth({ delay: 1500 });
       this.startUpdateChecks();
+      this.applyTray();
     });
   }
 
@@ -218,6 +219,7 @@ class AppController {
 
   quit() {
     logger.info('Quit requested');
+    this.destroyTray();
     windowManager.destroyAllWindows();
     this.hotkeys.unregisterAll();
     app.quit();
@@ -306,7 +308,8 @@ Object.assign(
   require('./quick-settings'),
   require('./preferences'),
   require('./spending'),
-  require('./updates')
+  require('./updates'),
+  require('./tray')
 );
 
 module.exports = AppController;
