@@ -156,6 +156,7 @@ class AppController {
       trace.span('deferred: speech initializeClient', () => speechService.initializeClient());
       this.checkUsageLimit();
       this.checkAiHealth({ delay: 1500 });
+      this.startUpdateChecks();
     });
   }
 
@@ -279,7 +280,8 @@ Object.assign(
   require('./voice'),
   require('./quick-settings'),
   require('./preferences'),
-  require('./spending')
+  require('./spending'),
+  require('./updates')
 );
 
 module.exports = AppController;

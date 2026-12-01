@@ -144,6 +144,24 @@
         -webkit-app-region: no-drag;
       }
       .ghost-off[hidden] { display: none; }
+      /* A KnOwly update (main updates.js): click = download, then restart and install */
+      .update-badge {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: var(--r-pill);
+        color: var(--accent-text);
+        font: var(--fw-medium) var(--fs-xs) var(--font);
+        cursor: pointer;
+        -webkit-app-region: no-drag;
+      }
+      .update-badge i { font-size: 14px; }
+      .update-badge:hover { background: var(--hover); }
+      .update-badge.ready i { animation: chip-pulse 1.6s infinite; }
+      .update-badge[hidden] { display: none; }
       .ghost-off:hover { filter: brightness(1.15); }
 
       [data-bar].bar-hidden { display: none !important; }
@@ -324,6 +342,7 @@
       </div>
       <span id="barToast"></span>
       <div class="command-separator" data-bar-end></div>
+      <div class="update-badge" id="updateBadge" hidden><i class="fas fa-circle-down"></i><span id="updateBadgeText"></span></div>
       <div class="ghost-off" id="ghostOffBadge" hidden title="Режим-привид вимкнено: KnOwly видно на скріншотах і демонстрації екрана.&#10;Клік — увімкнути (сховати з демонстрації).">
         <i class="fas fa-circle-exclamation"></i>
       </div>

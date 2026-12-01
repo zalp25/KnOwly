@@ -74,10 +74,32 @@
     }
   }
 
+  // ↓ next to the status dot: a KnOwly update (main updates.js)
+  const updateBadge = document.getElementById('updateBadge');
+  if (updateBadge) updateBadge.addEventListener('click', () => { if (interactive()) api.barAction('update'); });
+  function renderUpdate(u) {
+    if (!updateBadge) return;
+    const show = !!(u && u.state && u.state !== 'none');
+    const text = !show ? '' : u.state === 'downloading' ? `${u.percent || 0}%` : u.state === 'ready' ? 'Оновити' : '';
+    const tip = !show ? ''
+      : u.state === 'available' ? `Доступна нова версія KnOwly ${u.version} (у вас ${u.current}).\nКлік — завантажити`
+      : u.state === 'downloading' ? `Завантажую KnOwly ${u.version || ''}…`
+      : `KnOwly ${u.version} завантажено.\nКлік — перезапустити й оновити (або оновиться під час наступного виходу)`;
+    const changed = updateBadge.hidden === show || document.getElementById('updateBadgeText').textContent !== text;
+    updateBadge.hidden = !show;
+    updateBadge.classList.toggle('ready', !!(u && u.state === 'ready'));
+    document.getElementById('updateBadgeText').textContent = text;
+    if (tip) updateBadge.setAttribute('data-tip', tip); else updateBadge.removeAttribute('data-tip');
+    if (changed && window.mainWindowUI && window.mainWindowUI.resizeWindowToContent) {
+      setTimeout(() => window.mainWindowUI.resizeWindowToContent(), 30);
+    }
+  }
+
   function render(state) {
     if (!state) return;
     apply(state.barLayout);
     renderGhost(state.ghostMode);
+    renderUpdate(state.update);
     applyHotkeys(state.hotkeys);
     if (styleSelect && state.answerStyle && document.activeElement !== styleSelect) {
       styleSelect.value = state.answerStyle;

@@ -112,5 +112,18 @@
     "Видалити базу «{0}»? Її можна буде відновити: «Бази знань» → «Кошик».": ["Delete base «{0}»? You can restore it: «Knowledge bases» → «Trash».", "Удалить базу «{0}»? Её можно будет восстановить: «Базы знаний» → «Корзина»."],
     "Версію не знайдено": ["Version not found", "Версия не найдена"],
     "У кошику цього немає": ["This is not in the trash", "Этого нет в корзине"],
+    "Оновлення": ["Updates", "Обновления"],
+    "Перевіряти оновлення": ["Check for updates", "Проверять обновления"],
+    "Встановлений KnOwly раз на кілька годин дивиться, чи є нова версія на GitHub. Нічого не завантажується без вас: на панелі з'являється": ["The installed KnOwly checks GitHub for a new version every few hours. Nothing is downloaded without you: the bar shows", "Установленный KnOwly раз в несколько часов проверяет, есть ли новая версия на GitHub. Ничего не скачивается без вас: на панели появляется"],
+    ", клік — завантажити, ще клік — перезапустити й оновити. Перевірити вручну: правий клік по панелі → «Перевірити оновлення».": [", click to download, click again to restart and update. To check by hand: right-click the bar → «Check for updates».", ", клик — скачать, ещё клик — перезапустить и обновить. Проверить вручную: правый клик по панели → «Проверить обновления»."],
+    "Перевірити оновлення": ["Check for updates", "Проверить обновления"],
+    "Доступна нова версія KnOwly {0} (у вас {1}).\nКлік — завантажити": ["A new KnOwly version {0} is available (you have {1}).\nClick to download", "Доступна новая версия KnOwly {0} (у вас {1}).\nКлик — скачать"],
+    "Завантажую KnOwly {0}…": ["Downloading KnOwly {0}…", "Скачиваю KnOwly {0}…"],
+    "KnOwly {0} завантажено.\nКлік — перезапустити й оновити (або оновиться під час наступного виходу)": ["KnOwly {0} is downloaded.\nClick to restart and update (or it updates the next time you quit)", "KnOwly {0} скачан.\nКлик — перезапустить и обновить (или обновится при следующем выходе)"],
+    "Оновлення KnOwly {0} готове: клік по ↓ на панелі — перезапустити й оновити": ["KnOwly update {0} is ready: click ↓ on the bar to restart and update", "Обновление KnOwly {0} готово: клик по ↓ на панели — перезапустить и обновить"],
+    "Не вдалося перевірити або завантажити оновлення": ["Could not check for or download the update", "Не удалось проверить или скачать обновление"],
+    "Оновлення вимкнено (KnOwly Settings → Про програму)": ["Updates are off (KnOwly Settings → About)", "Обновления выключены (KnOwly Settings → О программе)"],
+    "Оновлення працюють лише у встановленій версії": ["Updates work only in the installed version", "Обновления работают только в установленной версии"],
+    "У вас остання версія KnOwly ({0})": ["You have the latest KnOwly ({0})", "У вас последняя версия KnOwly ({0})"],
   });
 })(typeof window !== 'undefined' ? window : null);

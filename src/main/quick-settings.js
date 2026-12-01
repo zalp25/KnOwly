@@ -161,6 +161,7 @@ module.exports = {
       aiStatus: this.aiStatus(provider),
       aiEffort: AiEffort.level(),
       usageLimit: this.usageLimitForQuickState(),
+      update: this.updateForQuickState(),
       speech: {
         provider: speechService.provider || process.env.SPEECH_PROVIDER || 'whisper',
         providers: this.speechProviders(),
@@ -425,6 +426,8 @@ module.exports = {
     template.push({ type: 'separator' });
     template.push({ label: t('Налаштувати панель…'), click: () => this.openSettingsApp('bar') });
     template.push({ label: t('Скинути панель'), click: () => this.updateBarLayout({ reset: true }) });
+    template.push({ type: 'separator' });
+    template.push({ label: t('Перевірити оновлення'), click: () => this.checkForUpdates({ manual: true }).catch(() => {}) });
     Menu.buildFromTemplate(template).popup({ window: BrowserWindow.fromWebContents(sender) || undefined });
     return true;
   },
@@ -437,6 +440,8 @@ module.exports = {
     if (action === 'settings') return this.openSettingsApp();
     if (action === 'bar') return this.openSettingsApp('bar');
     if (action === 'ghostOn') return this.setGhostMode(true);
+    if (action === 'update') return this.updateAction();
+    if (action === 'checkUpdates') return this.checkForUpdates({ manual: true }).catch(() => null);
     return null;
   }
 };
