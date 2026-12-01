@@ -7,7 +7,9 @@
 
   function applyOpacity(value) {
     const v = Number(value);
-    if (Number.isFinite(v)) root.style.setProperty('--glass-alpha', String(Math.min(1, Math.max(0.2, v))));
+    // 0 % = no visible surface; 0.01 keeps the window clickable (fully
+    // transparent pixels let clicks through on Windows)
+    if (Number.isFinite(v)) root.style.setProperty('--glass-alpha', String(Math.min(1, Math.max(0.01, v))));
   }
 
   // KnOwly Settings → Вигляд. Overlay windows are always transparent: the

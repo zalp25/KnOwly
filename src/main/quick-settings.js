@@ -23,7 +23,7 @@ const logger = require('../core/logger').createServiceLogger('QUICK');
 
 const STYLE_LABELS = { normal: 'звичайно', brief: 'коротко', simple: 'просто', exam: 'як на іспиті', full: 'детально' };
 
-const clampOpacity = (v) => Math.min(1, Math.max(0.2, v));
+const clampOpacity = (v) => Math.min(1, Math.max(0, v)); // 0 % = only text and icons (glass.js keeps the window clickable)
 
 module.exports = {
   /** "auto" = answer at once, "input" = attach the shot to the chat input. */

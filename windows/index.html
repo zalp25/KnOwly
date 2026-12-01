@@ -32,12 +32,11 @@
         min-width: 60px; /* the bar can collapse to about one icon */
         border-radius: var(--r-pill);
         background: var(--surface);
-        box-shadow: inset 0 0 0 0.5px var(--border-strong), inset 0 1px 0 var(--highlight);
+        /* glass details fade with «Непрозорість» (glass.css --*-g); text and
+           icons carry a thin outline in the opposite colour (glass.css body) */
+        box-shadow: inset 0 0 0 0.5px var(--border-strong-g), inset 0 1px 0 var(--highlight-g);
         color: var(--text);
         font: var(--fw-medium) var(--fs-sm) var(--font);
-        /* A soft halo in the surface colour keeps text and icons readable when
-           the bar is very transparent over busy content */
-        text-shadow: 0 0 1px rgba(var(--surface-rgb), 0.9), 0 0 6px rgba(var(--surface-rgb), 0.85);
         flex-wrap: nowrap;
         overflow: visible;
         -webkit-app-region: drag;
@@ -111,7 +110,7 @@
         height: 18px;
         margin: 0 4px;
         flex-shrink: 0;
-        background: var(--separator);
+        background: var(--separator-g);
       }
 
       #infoButton { padding: 0; }
@@ -144,6 +143,9 @@
         -webkit-app-region: no-drag;
       }
       .ghost-off[hidden] { display: none; }
+      /* pulses: KnOwly is visible in screen shares right now */
+      .ghost-off i { animation: ghost-pulse 1.4s ease-in-out infinite; }
+      @keyframes ghost-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.82); opacity: 0.55; } }
       /* A KnOwly update (main updates.js): click = download, then restart and install */
       .update-badge {
         display: flex;
@@ -421,7 +423,7 @@
     <div class="qs-page" data-page="window">
       <div class="qs-section">Прозорість</div>
       <div class="qs-row"><label>Непрозорість</label>
-        <div class="qs-inline"><input type="range" id="qsOpacity" min="20" max="100" step="1" /><span class="qs-value" id="qsOpacityVal"></span></div></div>
+        <div class="qs-inline"><input type="range" id="qsOpacity" min="0" max="100" step="1" /><span class="qs-value" id="qsOpacityVal"></span></div></div>
       <div class="qs-note">Ctrl+Alt+↑ / ↓ — менш / більш прозоро. Alt+A — кліки крізь вікно (вимкнути тим самим Alt+A). Ctrl+Shift+V — показати / сховати. Комбінації можна змінити в KnOwly Settings.</div>
       <div class="qs-hr"></div>
       <div class="qs-section">Режим-привид</div>
