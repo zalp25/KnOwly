@@ -74,7 +74,9 @@
       "!docs/**/*",
       "!test/**/*",
       "!assets/icons/logo-source.png",
-      "!assets/installer/**/*"
+      "!assets/installer/**/*",
+      "!knowledge/.history/**/*",
+      "!knowledge/.trash/**/*"
     ],
     "asarUnpack": [
       "assets/icons/**/*",
