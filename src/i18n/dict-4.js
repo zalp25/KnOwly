@@ -125,5 +125,8 @@
     "Оновлення вимкнено (KnOwly Settings → Про програму)": ["Updates are off (KnOwly Settings → About)", "Обновления выключены (KnOwly Settings → О программе)"],
     "Оновлення працюють лише у встановленій версії": ["Updates work only in the installed version", "Обновления работают только в установленной версии"],
     "У вас остання версія KnOwly ({0})": ["You have the latest KnOwly ({0})", "У вас последняя версия KnOwly ({0})"],
+    "запускається…": ["is starting…", "запускается…"],
+    "Вікно запуску з прогресом": ["Start-up window with progress", "Окно запуска с прогрессом"],
+    "Якщо KnOwly запускається довше за третину секунди (перший запуск, повільний диск), посередині екрана видно, що він вантажиться. Це вікно ніколи не потрапляє в запис чи демонстрацію екрана.": ["If KnOwly takes longer than a third of a second to start (first start, slow disk), the middle of the screen shows that it is loading. This window never appears in a screen recording or share.", "Если KnOwly запускается дольше трети секунды (первый запуск, медленный диск), посередине экрана видно, что он загружается. Это окно никогда не попадает в запись или демонстрацию экрана."],
   });
 })(typeof window !== 'undefined' ? window : null);

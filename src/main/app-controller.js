@@ -9,7 +9,8 @@
  *   spending.js        cost under each answer, spending limit
  */
 const path = require('path');
-const { app, session, clipboard } = require('electron');
+const { app, session, clipboard, nativeTheme } = require('electron');
+const splash = require('./splash');
 const speechService = require('../services/speech.service');
 const appAudio = require('../services/app-audio.service');
 const windowManager = require('../managers/window.manager');
@@ -85,6 +86,8 @@ class AppController {
       // Theme and window material (KnOwly Settings → Вигляд): also fixed
       // before the windows exist.
       this.prepareLook();
+      // Start-up window with a progress bar (only on a slow start; never in a screen share)
+      this.openSplash();
       // Where the bar was dragged last time (null = centred at the top)
       const savedBar = prefs.get().barPosition;
       if (savedBar && Number.isFinite(savedBar.dx) && Number.isFinite(savedBar.dy)) windowManager.barAnchor = { dx: savedBar.dx, dy: savedBar.dy };
@@ -97,8 +100,11 @@ class AppController {
       trace.span('setupGlobalShortcuts', () => this.setupGlobalShortcuts());
       trace.span('updateAppIcon', () => this.updateAppIcon(DEFAULT_IDENTITY));
       trace.mark('bar ready');
+      splash.barReady();
+      splash.progress(0.6);
 
       await windowManager.whenAllWindows();
+      splash.progress(0.9);
       trace.span('applyTextScale', () => this.applyTextScale());
       this.applyLoginItem();
       // Icon and title for the windows created after the bar.
@@ -113,6 +119,7 @@ class AppController {
       try { this.firstRun.markCompleted(); } catch (_) { /* sentinel only */ }
       sessionManager.addEvent('Application started');
       trace.mark('onAppReady done');
+      splash.finish();
       logger.info('Application initialized');
       // Dev aid: KNOWLY_CAPTURE=<dir> saves README screenshots and quits.
       if (process.env.KNOWLY_CAPTURE) {
@@ -120,8 +127,23 @@ class AppController {
       }
     } catch (error) {
       this.starting = false;
+      splash.finish();
       logger.error('Application initialization failed', { error: error.message, stack: error.stack });
       app.quit();
+    }
+  }
+
+  /** The start-up window (src/main/splash.js), in the user's theme and accent. */
+  openSplash() {
+    if (process.env.KNOWLY_CAPTURE || prefs.get().startupSplash === false) return;
+    try {
+      const { normalizeAppearance } = require('../core/appearance');
+      const look = normalizeAppearance(prefs.get());
+      const dark = nativeTheme.shouldUseDarkColors;
+      splash.open({ dark, accent: look.accentColors[dark ? 'dark' : 'light'] });
+      splash.progress(0.15);
+    } catch (error) {
+      logger.warn('Start-up window failed', { error: error.message });
     }
   }
 

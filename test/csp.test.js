@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const pages = ['windows/chat.html', 'windows/index.html', 'windows/llm-response.html', 'windows/tooltip.html', 'windows/transcripts.html', 'settings-app/index.html'];
+const pages = ['windows/chat.html', 'windows/index.html', 'windows/llm-response.html', 'windows/tooltip.html', 'windows/transcripts.html', 'windows/splash.html', 'settings-app/index.html'];
 
 for (const page of pages) {
   test(page, () => {
