@@ -147,6 +147,15 @@ function addMessage(text, type = 'user', skipPersist = false) {
   // Format assistant messages as markdown
   if (type === 'assistant') {
     textDiv.innerHTML = formatMarkdown(text);
+  } else if (type === 'user' && /^\[скріншот ×\d+\]/.test(String(text || ''))) {
+    // "[скріншот ×2] question" → a camera chip + the question
+    const [, count, rest] = /^\[скріншот ×(\d+)\]\s*([\s\S]*)$/.exec(String(text));
+    const chip = document.createElement('span');
+    chip.className = 'shot-chip';
+    const icon = document.createElement('i');
+    icon.className = 'fas fa-camera';
+    chip.append(icon, document.createTextNode(Number(count) > 1 ? `Скріншоти: ${count}` : 'Скріншот'));
+    textDiv.append(chip, document.createTextNode(rest));
   } else {
     textDiv.textContent = text;
   }

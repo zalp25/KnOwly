@@ -1,6 +1,6 @@
 {
   "name": "Knowly",
-  "version": "0.6.0-alpha.1",
+  "version": "0.6.0-alpha.2",
   "description": "KnOwly — AI study assistant (fork of OpenCluely)",
   "main": "src/main/boot.js",
   "scripts": {

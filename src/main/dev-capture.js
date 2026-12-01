@@ -156,6 +156,8 @@ async function runCapture({ windowManager, logger, dir, ctrl }) {
 
     windowManager.showChatWindow();
     await js(chat, "document.getElementById('chatMessages').innerHTML = ''");
+    // KNOWLY_CAPTURE_CHAT_USER='<text>': a typed message of yours above the demo (e.g. '[скріншот ×1] Що тут?')
+    if (process.env.KNOWLY_CAPTURE_CHAT_USER) await js(chat, `addMessage(${JSON.stringify(process.env.KNOWLY_CAPTURE_CHAT_USER)}, 'user', true)`);
     chat.webContents.send('transcription-received', { text: D.QUESTION });
     await wait(300);
     chat.webContents.send('transcription-llm-response', { response: D.ANSWER, isTranscriptionResponse: true, metadata: { timing: { planMs: 280, firstTokenMs: 840, totalMs: 2710, usage: { cost: 0.0021, input: 3400, output: 410, cacheRead: 0 } } } });
