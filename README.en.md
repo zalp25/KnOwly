@@ -14,14 +14,15 @@
   <img src="docs/screenshots/en/overlay-quick-ai.png" alt="KnOwly bar with quick settings" width="760">
 </p>
 
-> **Alpha (0.5.0-alpha).** The latest release is 0.3.0; 0.4.0 is being prepared for release, 0.5.0 is in progress. The core works, but expect bugs. Please report them in Issues.
+> **Version 0.5.0**, for Windows 10/11 (64-bit) only. The app is still young, so expect bugs: please report them in Issues (the "Copy diagnostics" button in KnOwly Settings → About helps).
 
 ## Contents
 
 - [Screenshots](#screenshots)
-- [What's new in 0.4–0.5 (in progress)](#whats-new-in-0405-in-progress)
+- [What's new in 0.5](#whats-new-in-05)
 - [What's new in 0.3](#whats-new-in-03)
 - [Installation](#installation)
+- [Updates](#updates)
 - [API keys](#api-keys)
 - [KnOwly Settings](#knowly-settings)
 - [Features](#features)
@@ -45,19 +46,30 @@
 
 The settings app is shown under [KnOwly Settings](#knowly-settings). Screenshots use demo data.
 
-## What's new in 0.4–0.5 (in progress)
+## What's new in 0.5
 
-- **Electron 45** instead of 29 (current security updates): the bar appears in about 0.36 s instead of 0.61 s. The 32-bit Windows build is gone.
-- **Stop an AI answer:** a Stop button in the chat and the answer window, `Esc`, or `Ctrl+Shift+X`. The connection closes at once, so the rest of the answer is not billed; the part already written stays, marked "Stopped".
-- **KnOwly Settings in the installer:** `Ctrl+,` in the installed app opens the full settings app (the same exe in its own window), not the old small window.
-- **Notes in the installed app** live in `%APPDATA%\Knowly\knowledge` and can be edited freely.
-- **First start without a key** opens KnOwly Settings → Connections once.
-- **Real provider logos** (Gemini, Claude, OpenAI, OpenRouter, DeepSeek, Groq, Ollama, LM Studio, Azure, Soniox, ElevenLabs, Speechmatics) in the settings, lists and bar chips; visible in dark and light themes.
-- **Voice requests wait for a real pause:** long, fast speech is no longer split into several requests.
-- **Cost under every answer** ("≈ $0,0012 (3,1K → 420)") and a **spending limit** per day / month: the AI chip turns orange at 80% and red over the limit. Warning only; requests are never blocked.
-- **Speech vocabulary from your notes:** terms of the selected knowledge base (headings, bold text, code, acronyms such as SQL or PostgreSQL) tell the recognizer how to spell them. The switch and the term list are in KnOwly Settings → Listening.
-- **Better term recognition:** acronyms (SQL, NoSQL, C++, API…) are sent to the recognizer with how they sound, and the AI repairs "noisy" words by sound and writes one line "Understood as: …" instead of reasoning aloud.
-- **Cloud speech model choice** (for example Speechmatics Enhanced / Standard / Melia) in quick settings.
+**At work**
+- **AI thinking level:** Auto / Low / Medium / High / Max, in quick settings (AI tab → "Thinking") and in KnOwly Settings → AI models. Raise it for hard tasks and code (more accurate, but slower and pricier). Works with Claude, Gemini and OpenAI-compatible reasoning models.
+- **You see at once when something will not work:** on start KnOwly checks the chosen AI service for free (no tokens). No key, a rejected key or no internet turns the AI chip on the bar red, and its tooltip says what to fix. The speech chip turns red without a key too.
+- **Errors you can act on:** instead of the service's raw text, what happened and what to do, and a click opens the right settings page.
+- **Stop an answer:** Stop in the chat and the answer window, `Esc` or `Ctrl+Shift+X`; the rest is not billed.
+- **Cost under every answer** and a **spending limit** per day / month (warning only).
+- **Speech vocabulary from your notes:** terms of the selected base (SQL, PostgreSQL, section names) tell the recognizer how to spell them.
+- **The mic button "breathes" with your voice**, so you see the sound arrives.
+- **Settings (gear) button on the bar** by default.
+
+**KnOwly Settings**
+- **A tour of the settings** after installing: where to paste the key, what each page does. Repeat it in About → "Show the tour".
+- **The settings window hides from screen capture too** (it shows your keys); when that is off, "Visible to screen capture" shows at the top.
+- **"Open KnOwly"** right from the settings menu.
+- **Note versions** (the last 10 per base) and a **trash** for deleted bases.
+- **Diagnostics:** versions and "Copy diagnostics" for a bug report (no keys).
+
+**Install and updates**
+- **New installer:** folder choice, desktop shortcut checkboxes (KnOwly and KnOwly Settings), and at the end "Start KnOwly" and "Open the settings with a tour". KnOwly Settings is in the Start menu now.
+- **Updates from GitHub, with your confirmation:** a ↓ appears on the bar, click to download, click again to restart and update.
+- **Start-up window with progress** on a slow start; never visible in a screen capture.
+- **Electron 45** (current security updates, faster start), 64-bit Windows only; windows without inline scripts (stricter protection against harmful HTML).
 
 ## What's new in 0.3
 
@@ -80,9 +92,12 @@ Full list of changes: [CHANGELOG.md](CHANGELOG.md) (in Ukrainian).
 
 Requires 64-bit Windows 10 or 11.
 
-1. Download `KnOwly-Setup-<version>.exe` from **Releases** and run it.
-2. Windows may show "Windows protected your PC" (the app is not signed yet): **More info → Run anyway**.
-3. Start KnOwly from the shortcut. On the first start without a key, KnOwly Settings → Connections opens: paste an AI key; see [API keys](#api-keys). Later `Ctrl+,` opens the settings.
+1. Download `KnOwly-Setup-<version>.exe` from **Releases** and run it. (There is also `KnOwly-Portable-<version>.exe`: no install, but no automatic updates.)
+2. The installer is not code-signed yet, so Windows may show "Windows protected your PC": **More info → Run anyway**.
+3. Installer steps: welcome → folder (no administrator rights needed) → **desktop shortcuts** (KnOwly, KnOwly Settings) → install → **"Start KnOwly"** and **"Open KnOwly Settings with a short tour"**.
+4. The tour shows where to paste an AI key (the easiest is a free Gemini key, see [API keys](#api-keys)). Later `Ctrl+,` or the gear on the bar opens the settings.
+
+Settings, keys and notes are stored separately (`%APPDATA%\Knowly`), so updating or uninstalling the app never touches them.
 
 ### Option 2. From source
 
@@ -100,6 +115,10 @@ npm run settings     # KnOwly Settings
 > Don't close the black console window: it closes the app too.
 
 **Speed tip.** Don't keep the code folder in OneDrive: thousands of `node_modules` files get synced and scanned by the antivirus, and start-up takes 5–30 s instead of a second. Put it somewhere like `C:\dev\knowly`. Adding the folder to Microsoft Defender exclusions makes it faster still (only for code you trust): `Add-MpPreference -ExclusionPath "C:\dev\knowly"` in an administrator PowerShell.
+
+## Updates
+
+The installed KnOwly checks GitHub by itself (40 s after start, then every 6 h) and **downloads nothing without you**: a ↓ appears next to the status dot on the bar. Click to download (the percent shows), click again and KnOwly restarts updated; if you do not click, the update installs the next time you quit. Check by hand: right-click the bar → "Check for updates". Turn off: KnOwly Settings → About → "Check for updates". The portable exe and running from source do not update themselves.
 
 ### Local Whisper (optional)
 
@@ -136,15 +155,17 @@ A separate settings app: `Ctrl+,` or the "All settings" button in KnOwly (from s
 | Page | What's there |
 |---|---|
 | <img src="docs/screenshots/en/settings-connections.png" alt="Connections" width="420"> | **Connections.** Keys for Gemini, Claude, OpenAI-compatible services and cloud speech, with a test button. |
-| <img src="docs/screenshots/en/settings-model.png" alt="AI models" width="420"> | **AI models.** The active provider and a live model list with speed checks. Models marked ★ appear in quick settings. |
+| <img src="docs/screenshots/en/settings-model.png" alt="AI models" width="420"> | **AI models.** The active provider, the thinking level and a live model list with speed checks. Models marked ★ appear in quick settings. |
 | <img src="docs/screenshots/en/settings-answers.png" alt="Answers" width="420"> | **Answers.** Answer language, style (normal / brief / simple / exam / full), level, self-check mode, length, specialization, programming language and token saving. |
 | <img src="docs/screenshots/en/settings-speech.png" alt="Listening" width="420"> | **Listening.** Microphone, PC sound or both (optionally one app: Zoom, Teams, a browser). Recognition engine and model, languages; for Whisper, GPU or CPU and model download. |
 | <img src="docs/screenshots/en/settings-requests.png" alt="Voice & screenshots" width="420"> | **Voice & screenshots.** Send at once or into the chat box, pause after a phrase, the "questions only" filter, where answers appear (chat, on-screen window, both), screenshots on the AI's request. |
-| <img src="docs/screenshots/en/settings-knowledge.png" alt="Knowledge bases" width="420"> | **Knowledge bases.** The built-in "No notes" option, creating, an editor, importing `.md` / `.txt` (button or drag and drop), quick notes. |
+| <img src="docs/screenshots/en/settings-knowledge.png" alt="Knowledge bases" width="420"> | **Knowledge bases.** The built-in "No notes" option, creating, an editor with **versions**, importing `.md` / `.txt` (button or drag and drop), quick notes, a **trash** for deleted bases. |
 | <img src="docs/screenshots/en/settings-usage.png" alt="Costs" width="420"> | **Costs.** Requests, tokens, speech minutes and the approximate cost per model; prices can be corrected. |
-| <img src="docs/screenshots/en/settings-appearance.png" alt="Appearance" width="420"> | **Appearance.** Interface language, theme, accent, material, transparency, corner radius, density, code theme, text size, idle fade, ghost mode (windows hidden from screen recording). |
+| <img src="docs/screenshots/en/settings-appearance.png" alt="Appearance" width="420"> | **Appearance.** Interface language, theme, accent, material, transparency, corner radius, density, code theme, text size, idle fade, ghost mode (windows hidden from screen recording), separately for KnOwly and for the settings window. |
 | <img src="docs/screenshots/en/settings-bar.png" alt="Bar" width="420"> | **Bar.** Order and visibility of the bar buttons (drag and drop). |
 | <img src="docs/screenshots/en/settings-shortcuts.png" alt="Hotkeys" width="420"> | **Hotkeys.** Change, disable or reset any combination; KnOwly warns about conflicts with Windows and other apps. |
+
+Two more pages: **Startup** (with Windows, the start-up window with progress) and **About** (versions, "Copy diagnostics", updates, "Show the tour"). At the bottom of the menu: **"Open KnOwly"**.
 
 ## Features
 
@@ -154,8 +175,10 @@ A separate settings app: `Ctrl+,` or the "All settings" button in KnOwly (from s
 - **Vocabulary from your notes:** terms of the selected knowledge base go to the recognizer first, so a spoken "S-Q-L" becomes SQL, not "heap".
 - **The AI decides whether it needs a screenshot:** a short planning request checks whether the question is about the screen ("what's wrong here?"). KnOwly's own windows never appear in the capture.
 - **Several AI providers:** Gemini, Claude (Haiku, Sonnet, Opus, Fable), any OpenAI-compatible API. Each keeps its own key.
+- **Thinking level** (Auto … Max): how long the model thinks before answering.
+- **A red chip means the service will not work:** no key, key rejected, no connection (checked on start, for free).
 - **Quick settings on the bar** (`Ctrl+Shift+K`): provider and model, key, connection test, what to listen to, speech engine and model, where answers go, transparency.
-- **Ghost mode:** KnOwly's windows are protected from screen capture (invisible in screen sharing and recordings).
+- **Ghost mode:** KnOwly's windows are protected from screen capture (invisible in screen sharing and recordings). KnOwly Settings hides with its own switch.
 - **Stop an answer:** the Stop button, `Esc` or `Ctrl+Shift+X`; the part already written stays.
 - **Conversation memory** for follow-up questions, and a **"To notes"** button under each answer.
 - **Code highlighting** for any language, and formulas.
@@ -219,6 +242,7 @@ You rarely need to edit it by hand: everything is in KnOwly Settings. Main varia
 | Variable | Purpose |
 |---|---|
 | `LLM_PROVIDER` | `gemini` (default), `anthropic` or `openai` |
+| `AI_EFFORT` | Thinking level: `auto` (default), `low`, `medium`, `high`, `max` |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini key and model |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Claude key and model (default `claude-haiku-5-5`) |
 | `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY`… | An OpenAI-compatible service; separate keys `OPENROUTER_API_KEY`, `DEEPSEEK_API_KEY`, `GROQ_API_KEY` |
@@ -239,7 +263,7 @@ Appearance, interface language, hotkeys and the button order are stored in `know
 
 ## Privacy
 
-- **Network:** only the chosen AI provider and, if chosen, the speech service. No telemetry or analytics.
+- **Network:** only the chosen AI provider, the speech service if chosen, and GitHub for update checks (can be turned off). No telemetry or analytics.
 - **Screenshots and audio** go to the chosen services for processing; local Whisper works offline. Temporary audio files are deleted right away.
 - **Stored locally:** logs (`~/.KnOwly/logs`, 14–30 days), cost statistics (`usage.json`), notes (`knowledge/` or `%APPDATA%\Knowly\knowledge`).
 - **Window protection:** AI answers go through an HTML sanitizer; every window has a Content-Security-Policy and runs sandboxed; the main process accepts commands only from KnOwly's own pages. TLS is verified for every service.
@@ -249,6 +273,8 @@ Appearance, interface language, hotkeys and the button order are stored in `know
 
 | Problem | What to do |
 |---|---|
+| The AI or speech chip is red | Hover it: the tooltip says what is wrong (no key, key rejected, no connection). A click opens quick settings |
+| "Windows protected your PC" when installing | The installer is not signed: **More info → Run anyway** |
 | `Node.js not found` | Install Node.js LTS and restart the computer (to refresh PATH) |
 | A console but no window | Wait 5–10 s on the first start. Otherwise delete `node_modules` and run the `.bat` again |
 | The windows "disappeared" | `Ctrl+Shift+V` brings hidden windows back |
@@ -259,7 +285,7 @@ Appearance, interface language, hotkeys and the button order are stored in `know
 | An answer is too long or off-topic | `Esc` in a KnOwly window or `Ctrl+Shift+X` stops it |
 | The installed app doesn't see the key | The key must be in `%APPDATA%\Knowly\.env` |
 
-Logs: `%USERPROFILE%\.KnOwly\logs`. When adding log lines to a bug report, make sure they contain no keys.
+Logs: `%USERPROFILE%\.KnOwly\logs`. For a bug report, the easiest is **KnOwly Settings → About → "Copy diagnostics"**: versions, settings and the latest log lines, without keys.
 
 ## For developers
 
@@ -271,24 +297,27 @@ npm run check:secrets      # no keys in git
 npm run build:win          # Windows installer (secret checks before and after)
 ```
 
-**Releases.** A `vX.Y.Z` tag (with a hyphen = pre-release) runs GitHub Actions: Windows and Linux builds, secret checks, the release.
+**Releases.** A `vX.Y.Z` tag (with a hyphen = pre-release) runs GitHub Actions: tests, the Windows build (installer + portable), secret checks, the release. The release text is this version's section of CHANGELOG.md (`scripts/release-notes.js`), and `latest.yml` next to the installer feeds the updater.
 
 **Layout.**
 ```
 src/main/        boot.js (entry: KnOwly, or KnOwly Settings with --knowly-settings), main process: app-controller.js (start-up, hotkeys), answers.js (AI, screenshots),
-                 voice.js (voice, transcript history), quick-settings.js, preferences.js, ipc.js
-src/core/        shared logic: config, .env, knowledge bases, prompts, language, look, usage and prices
+                 voice.js (voice, transcript history), quick-settings.js (+ provider check), preferences.js, spending.js (costs),
+                 updates.js (updates), splash.js (start-up window), ipc.js
+src/core/        shared logic: config, .env, migrations, knowledge bases (with versions and trash), prompts, language, look,
+                 usage and prices, thinking level (ai-effort.js), error explanations (errors.js), diagnostics
 src/services/    AI providers (llm/: requests, planning, transport, diagnostics), speech recognition
                  (speech/: streams, Whisper; stt/: Soniox, ElevenLabs, Speechmatics, Azure)
 src/i18n/        interface dictionaries (Ukrainian → English, Russian)
 src/styles/      design tokens (tokens.css) and shared components
 src/ui/, windows/  window scripts and pages
-settings-app/    the separate KnOwly Settings app
+settings-app/    the separate KnOwly Settings app (tour.js: the tour)
+scripts/         start, tests, smoke test, secret check, installer pages (post-install-nsis.nsh), release notes
 knowledge/       knowledge bases (*.md, not in git)
 test/            unit tests (*.test.js) and test notes (fixtures/)
 ```
 
-README screenshots: `KNOWLY_CAPTURE=<dir>` (KnOwly) and `KNOWLY_SETTINGS_CAPTURE=<dir>` (KnOwly Settings) with `KNOWLY_CAPTURE_LOOK='{"uiLanguage":"en"}'`.
+README screenshots: `KNOWLY_CAPTURE=<dir>` (KnOwly) and `KNOWLY_SETTINGS_CAPTURE=<dir>` (KnOwly Settings) with `KNOWLY_CAPTURE_LOOK='{"uiLanguage":"en"}'`. Update checks against a local server: `KNOWLY_UPDATE_FEED=<URL of a folder with latest.yml>`.
 
 ## Changes from OpenCluely
 
