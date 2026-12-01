@@ -60,7 +60,10 @@ jobs:
           # Code signing is opt-in: no certificate secrets are set, so the
           # builder must not look for one (an empty CSC_LINK is an error).
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npm run build:win -- --publish never
+        # electron-builder itself must get --publish never: `npm run build:win -- …`
+        # passes it to the last command of that script, and on a tag the builder
+        # then tries to publish (needs a token). The release job uploads instead.
+        run: node scripts/check-secrets.js && npx electron-builder --win --publish never && node scripts/check-secrets.js --dist
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
