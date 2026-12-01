@@ -2,7 +2,7 @@
 <html>
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
     <title>KnOwly</title>
     <link href="../src/styles/tokens.css" rel="stylesheet" />
     <link href="../src/styles/common.css" rel="stylesheet" />
@@ -426,12 +426,7 @@
 
     <script src="../src/core/provider-icons.js"></script>
     <script src="../src/ui/select.js"></script>
-    <script>
-      // Styled dropdowns: pickers on the bar are text + chevron, quick settings use fields.
-      // data-kselect-grow: the window grows for an open menu (main-window.js resizeWindowToContent).
-      document.body.setAttribute('data-kselect-grow', '');
-      window.KnowlySelect.autoEnhance(document, (s) => (s.closest('.command-item') ? 'plain' : 'field'));
-    </script>
+    <script src="../src/ui/bar-selects.js"></script>
     <script src="../src/core/i18n.js"></script>
     <script src="../src/i18n/dict-1.js"></script>
     <script src="../src/i18n/dict-2.js"></script>

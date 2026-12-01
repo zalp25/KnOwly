@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
   <title>KnOwly tooltip</title>
   <!-- Tooltips of KnOwly's windows (src/managers/window.manager.js → showTooltip).
        A protected window of its own: native tooltips leaked into screen shares. -->
@@ -36,13 +36,6 @@
 </head>
 <body>
   <div id="tip"></div>
-  <script>
-    window.renderTip = (text) => {
-      const tip = document.getElementById('tip');
-      tip.textContent = text;
-      const r = tip.getBoundingClientRect();
-      return { width: r.width, height: r.height };
-    };
-  </script>
+  <script src="../src/ui/tooltip-page.js"></script>
 </body>
 </html>
