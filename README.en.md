@@ -50,6 +50,7 @@ The settings app is shown under [KnOwly Settings](#knowly-settings). Screenshots
 ## What's new in 0.6 (in progress)
 
 - **`Ctrl+←` / `Ctrl+→` work in other programs again** (word jumps): KnOwly takes them only in click-through mode.
+- **KnOwly in the Windows hidden icons (tray):** click to show / hide, right-click for chat, settings, updates and "Quit KnOwly".
 - **Your chat messages are on the left** with an accent bar; a screenshot shows as a "Screenshot" chip.
 
 ## What's new in 0.5
