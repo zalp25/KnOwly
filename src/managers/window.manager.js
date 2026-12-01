@@ -649,6 +649,7 @@ class WindowManager {
 
   setInteractive(interactive) {
     this.isInteractive = interactive;
+    if (typeof this.onInteractionChanged === 'function') this.onInteractionChanged(interactive);
     this.windows.forEach((window) => {
       if (window.isDestroyed()) return;
       this.applyInteraction(window);

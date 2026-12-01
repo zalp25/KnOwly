@@ -42,3 +42,12 @@ test('conflicts: duplicates, reserved combinations, overrides', () => {
   const overridden = S.effective({ stopAnswer: '' });
   assert.equal(overridden.stopAnswer, '', 'an empty override switches the hotkey off');
 });
+
+test('moving the windows (Ctrl+←/→) is taken only in click-through mode: no "all programs" warning for it', () => {
+  const all = S.effective({});
+  assert.equal(S.ACTIONS.find((a) => a.id === 'moveLeft').when, 'clickThrough');
+  assert.deepEqual(S.conflicts('moveLeft', 'CommandOrControl+Left', all), []);
+  // the same combination on an always-on action still warns
+  assert.ok(S.conflicts('screenshot', 'CommandOrControl+Left', { ...all, moveLeft: '' })
+    .some((c) => c.level === 'warn' && /перехопить/.test(c.text)));
+});

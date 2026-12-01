@@ -11,11 +11,33 @@ class HotkeyRegistry {
   constructor() {
     this.status = {};
     this.overridesJson = '{}';
+    this.clickThrough = false; // actions with when: 'clickThrough' are registered only then
+    this.handlers = {};
+  }
+
+  /** Click-through on / off: (un)register the actions that only work then. */
+  setClickThrough(on) {
+    if (this.clickThrough === !!on) return;
+    this.clickThrough = !!on;
+    Shortcuts.ACTIONS.filter((a) => a.when === 'clickThrough').forEach((action) => {
+      const status = this.status[action.id];
+      const handler = this.handlers[action.id];
+      if (!status || !status.accelerator || !handler) return;
+      if (this.clickThrough) {
+        let ok = false;
+        try { ok = globalShortcut.register(status.accelerator, handler); } catch (_) { /* invalid */ }
+        this.status[action.id] = { ...status, ok };
+      } else {
+        try { globalShortcut.unregister(status.accelerator); } catch (_) { /* not registered */ }
+        this.status[action.id] = { ...status, ok: true };
+      }
+    });
   }
 
   /** (Re)register every action. `handlers` maps action id → function. */
   register(handlers, overrides) {
     this.overridesJson = JSON.stringify(overrides || {});
+    this.handlers = handlers || {};
     const combos = Shortcuts.effective(overrides);
     globalShortcut.unregisterAll();
     this.status = {};
@@ -28,6 +50,12 @@ class HotkeyRegistry {
         return;
       }
       const norm = Shortcuts.normalize(accelerator);
+      // only while clicks go through the windows (setClickThrough)
+      if (action.when === 'clickThrough' && !this.clickThrough) {
+        used.add(norm);
+        this.status[action.id] = { accelerator, ok: true };
+        return;
+      }
       let ok = false;
       if (!used.has(norm)) {
         try {

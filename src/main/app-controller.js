@@ -229,6 +229,9 @@ class AppController {
 
   /** Register the global hotkeys; called again when the overrides change. */
   setupGlobalShortcuts() {
+    // Ctrl+←/→ (move the windows) exist only in click-through mode (src/main/shortcuts.js)
+    this.hotkeys.clickThrough = !windowManager.isInteractive;
+    windowManager.onInteractionChanged = (interactive) => this.hotkeys.setClickThrough(!interactive);
     const moveOrNavigate = (dx, dy, skillDirection) => () => {
       if (windowManager.isInteractive && skillDirection) this.navigateSkill(skillDirection);
       else if (!windowManager.isInteractive) windowManager.moveBoundWindows(dx, dy);

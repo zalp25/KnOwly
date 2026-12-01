@@ -128,5 +128,7 @@
     "запускається…": ["is starting…", "запускается…"],
     "Вікно запуску з прогресом": ["Start-up window with progress", "Окно запуска с прогрессом"],
     "Якщо KnOwly запускається довше за третину секунди (перший запуск, повільний диск), посередині екрана видно, що він вантажиться. Це вікно ніколи не потрапляє в запис чи демонстрацію екрана.": ["If KnOwly takes longer than a third of a second to start (first start, slow disk), the middle of the screen shows that it is loading. This window never appears in a screen recording or share.", "Если KnOwly запускается дольше трети секунды (первый запуск, медленный диск), посередине экрана видно, что он загружается. Это окно никогда не попадает в запись или демонстрацию экрана."],
+    "{0}. KnOwly перехопить її в усіх програмах": ["{0}. KnOwly will take it over in every program", "{0}. KnOwly перехватит её во всех программах"],
+    "Скріншоти: {0}": ["Screenshots: {0}", "Скриншоты: {0}"],
   });
 })(typeof window !== 'undefined' ? window : null);

@@ -27,8 +27,11 @@
     { id: 'clickThrough', def: 'Alt+A', title: 'Кліки крізь вікно (вкл / викл)', group: 'Вікна' },
     { id: 'opacityMore', def: 'CommandOrControl+Alt+Up', title: 'Менш прозоро', group: 'Вікна' },
     { id: 'opacityLess', def: 'CommandOrControl+Alt+Down', title: 'Більш прозоро', group: 'Вікна' },
-    { id: 'moveLeft', def: 'CommandOrControl+Left', title: 'Посунути вікна вліво (коли кліки йдуть крізь вікно)', group: 'Вікна' },
-    { id: 'moveRight', def: 'CommandOrControl+Right', title: 'Посунути вікна вправо (коли кліки йдуть крізь вікно)', group: 'Вікна' },
+    // when: 'clickThrough' = registered only while clicks go through the windows,
+    // so the combination stays free for other programs the rest of the time
+    // (Ctrl+←/→ is "one word left / right" in every text field).
+    { id: 'moveLeft', def: 'CommandOrControl+Left', title: 'Посунути вікна вліво (коли кліки йдуть крізь вікно)', group: 'Вікна', when: 'clickThrough' },
+    { id: 'moveRight', def: 'CommandOrControl+Right', title: 'Посунути вікна вправо (коли кліки йдуть крізь вікно)', group: 'Вікна', when: 'clickThrough' },
     { id: 'alwaysOnTop', def: '', title: 'Повернути вікна KnOwly поверх усіх', group: 'Вікна' },
 
     { id: 'kbPrev', def: 'CommandOrControl+Up', title: 'Попередня база знань (у режимі «крізь вікно» — вікна вгору)', group: 'Контекст' },
@@ -149,7 +152,11 @@
         out.push({ level: 'error', text: `Уже використовується в KnOwly: «${a.title}»` });
       }
     });
+    const action = ACTIONS.find((a) => a.id === id);
+    const onlyClickThrough = !!(action && action.when === 'clickThrough');
     RESERVED.forEach(([acc, text, level]) => {
+      // taken only in click-through mode: other programs keep it otherwise
+      if (onlyClickThrough && level !== 'block') return;
       if (normalize(acc) === n) out.push({ level: level === 'block' ? 'error' : 'warn', text: `${text}${level === 'block' ? '' : '. KnOwly перехопить її в усіх програмах'}` });
     });
     if (n.split('+').includes('Win')) {
