@@ -184,7 +184,6 @@ module.exports = {
       barLayout: BarItems.normalize(settings.barLayout),
       appearance: normalizeAppearance(settings),
       uiLanguage: I18n.getLanguage(), // set from prefs in prepareLook / applyLook
-      ghostMode: windowManager.contentProtection,
       hotkeys: this.hotkeys.list()
     };
   },
@@ -201,10 +200,6 @@ module.exports = {
   setQuickSetting(patch = {}) {
     if (patch.bar && typeof patch.bar === 'object') {
       this.updateBarLayout(patch.bar);
-      return this.getQuickState();
-    }
-    if (typeof patch.ghostMode === 'boolean') {
-      this.setGhostMode(patch.ghostMode);
       return this.getQuickState();
     }
 
@@ -369,24 +364,6 @@ module.exports = {
     }
   },
 
-  // ── Ghost mode: hidden from screen capture ──────────────────────────────
-
-  /** knowly-settings.json → ghostMode (KnOwly Settings → Вигляд). On unless turned off. */
-  savedGhostMode() {
-    return prefs.get().ghostMode !== false;
-  },
-
-  /** On: KnOwly's windows are invisible in screenshots and screen shares. Off: they show. */
-  setGhostMode(on, { persist = true } = {}) {
-    const ghost = !!on;
-    windowManager.setContentProtection(ghost);
-    if (persist && this.savedGhostMode() !== ghost) {
-      try { prefs.set({ ghostMode: ghost }); } catch (error) { logger.warn('Failed to save ghost mode', { error: error.message }); }
-    }
-    this.broadcastQuickState();
-    return ghost;
-  },
-
   // ── Bar layout ──────────────────────────────────────────────────────────
 
   /** { hide: id } | { show: id } | { reset: true } | { showAll: true } */
@@ -439,7 +416,6 @@ module.exports = {
     if (action === 'notes') return this.saveAnswerToKnowledge();
     if (action === 'settings') return this.openSettingsApp();
     if (action === 'bar') return this.openSettingsApp('bar');
-    if (action === 'ghostOn') return this.setGhostMode(true);
     if (action === 'update') return this.updateAction();
     if (action === 'checkUpdates') return this.checkForUpdates({ manual: true }).catch(() => null);
     return null;

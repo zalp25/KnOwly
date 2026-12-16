@@ -1,8 +1,7 @@
 /**
  * The start-up window: a small card with the owl and a progress bar while
- * KnOwly starts (windows/splash.html). Always hidden from screen capture
- * (content protection, whatever the ghost mode), never in the taskbar, does
- * not take focus. Off with knowly-settings.json `startupSplash: false`
+ * KnOwly starts (windows/splash.html). Never in the taskbar, does not take
+ * focus. Off with knowly-settings.json `startupSplash: false`
  * (KnOwly Settings → Запуск).
  *
  * Only a slow start gets it: the window is created SHOW_AFTER_MS after app
@@ -57,8 +56,6 @@ function create() {
       backgroundColor: '#00000000',
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
     });
-    // never in a screen share or recording (the dev capture below needs it off)
-    win.setContentProtection(!process.env.KNOWLY_SPLASH_CAPTURE);
     win.setAlwaysOnTop(true, 'screen-saver');
     win.loadFile(path.join(__dirname, '..', '..', 'windows', 'splash.html'), {
       query: { theme: options.dark ? 'dark' : 'light', accent: options.accent || '', label: require('../i18n').t('запускається…') }

@@ -144,8 +144,6 @@
     const look = window.KnowlyAppearance.normalizeAppearance(state.prefs);
     values['pref:accent'] = look.accent;
     values['pref:textScale'] = String(look.textScale);
-    values['pref:ghostMode'] = state.prefs.ghostMode === false ? 'false' : 'true'; // on by default
-    values['pref:settingsGhostMode'] = state.prefs.settingsGhostMode === false ? 'false' : 'true'; // on by default
     values['pref:autoUpdate'] = state.prefs.autoUpdate === false ? 'false' : 'true'; // on by default
     values['pref:startupSplash'] = state.prefs.startupSplash === false ? 'false' : 'true'; // on by default
     values['pref:trayIcon'] = state.prefs.trayIcon === false ? 'false' : 'true'; // on by default
@@ -470,7 +468,7 @@
         const name = key.slice(5);
         prefs[name] = ['favoriteModels', 'shortcuts', 'barLayout'].includes(name) ? JSON.parse(value)
           : ['textScale', 'idleOpacity'].includes(name) ? Number(value)
-          : ['ghostMode', 'settingsGhostMode', 'autoUpdate', 'startupSplash', 'trayIcon', 'reducedMotion', 'launchAtLogin', 'idleFade'].includes(name) ? value === 'true' : value;
+          : ['autoUpdate', 'startupSplash', 'trayIcon', 'reducedMotion', 'launchAtLogin', 'idleFade'].includes(name) ? value === 'true' : value;
       } else {
         env[key] = typeof value === 'string' ? value.trim() : value;
         if (key === 'SYSTEM_AUDIO_MODE') env.CAPTURE_SYSTEM_AUDIO = value === 'mic' ? 'false' : 'true';
@@ -1380,7 +1378,6 @@
       original = { ...current };
       updateSavebar();
       renderShortcuts();
-      renderCaptureBadge();
       if (needsReopen && window.knowly.reopen) {
         // A new material: this window is recreated with it (same page and place)
         const active = $('.nav-item.active');
@@ -1570,12 +1567,6 @@
     if (button) button.click();
   }
 
-  // «Видно на записі екрана»: the saved settingsGhostMode is off (main.js applies it)
-  function renderCaptureBadge() {
-    const badge = $('#captureBadge');
-    if (badge) badge.hidden = original['pref:settingsGhostMode'] !== 'false';
-  }
-
   function startTour() {
     if (!window.KnowlyTour) return;
     window.KnowlyTour.start({ onDone: () => window.knowly.tourDone().catch(() => {}) });
@@ -1596,16 +1587,6 @@
       const result = await window.knowly.openMainApp();
       toast(result && result.ok ? 'Запускаю KnOwly…' : `Не вдалося запустити KnOwly: ${(result && result.message) || ''}`, result && result.ok ? undefined : 'bad');
     });
-    $('#captureBadge').addEventListener('click', async () => {
-      const result = await window.knowly.save({ env: {}, prefs: { settingsGhostMode: true } });
-      if (!result.ok) return;
-      original['pref:settingsGhostMode'] = 'true';
-      current['pref:settingsGhostMode'] = 'true';
-      fillForm();
-      updateSavebar();
-      renderCaptureBadge();
-      toast('KnOwly Settings знову сховано з демонстрації екрана.');
-    });
   }
 
   async function init() {
@@ -1624,7 +1605,6 @@
     bindWhisper();
     bindAppActions();
     fillForm();
-    renderCaptureBadge();
     if (data.draft) updateSavebar(); // a reopened window keeps the unsaved edits
     renderShortcuts();
     renderBar();

@@ -97,7 +97,7 @@ function registerIpc(ctrl) {
     return { success: true };
   });
   handle('get-window-stats', () => windowManager.getWindowStats());
-  // Tooltips drawn in a capture-protected window (src/ui/glass.js)
+  // Tooltips drawn in a window of their own (src/ui/tooltips.js)
   on('tooltip-show', (event, data) => {
     const r = data && data.rect;
     if (!r || typeof data.text !== 'string') return;

@@ -63,17 +63,6 @@
     });
   }
 
-  // "!" next to the status dot while ghost mode is off (KnOwly shows in screen shares)
-  const ghostBadge = document.getElementById('ghostOffBadge');
-  if (ghostBadge) ghostBadge.addEventListener('click', () => { if (interactive()) api.barAction('ghostOn'); });
-  function renderGhost(on) {
-    if (!ghostBadge || typeof on !== 'boolean' || ghostBadge.hidden === on) return;
-    ghostBadge.hidden = on;
-    if (window.mainWindowUI && window.mainWindowUI.resizeWindowToContent) {
-      setTimeout(() => window.mainWindowUI.resizeWindowToContent(), 30);
-    }
-  }
-
   // ↓ next to the status dot: a KnOwly update (main updates.js)
   const updateBadge = document.getElementById('updateBadge');
   if (updateBadge) updateBadge.addEventListener('click', () => { if (interactive()) api.barAction('update'); });
@@ -98,7 +87,6 @@
   function render(state) {
     if (!state) return;
     apply(state.barLayout);
-    renderGhost(state.ghostMode);
     renderUpdate(state.update);
     applyHotkeys(state.hotkeys);
     if (styleSelect && state.answerStyle && document.activeElement !== styleSelect) {

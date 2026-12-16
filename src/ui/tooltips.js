@@ -1,7 +1,6 @@
-// Tooltips of KnOwly's windows. A native `title` tooltip is a separate OS
-// window without screen-capture protection, so it showed up in screen shares
-// even when KnOwly itself did not. Every `title` is moved to `data-tip`
-// (the moment it is set) and the main process draws it in a protected window
+// Tooltips of KnOwly's windows, styled like the rest of the app. Every
+// `title` is moved to `data-tip` (the moment it is set) and the main process
+// draws it in a window of its own
 // (window.manager.js → showTooltip).
 (function () {
   const api = window.electronAPI;

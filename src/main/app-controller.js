@@ -80,13 +80,10 @@ class AppController {
         logger.warn('First-run check failed', { error: error.message });
       }
 
-      // Ghost mode (KnOwly Settings → Вигляд): decided before the windows
-      // exist, so they never flash into a screen share.
-      windowManager.contentProtection = this.savedGhostMode();
       // Theme and window material (KnOwly Settings → Вигляд): also fixed
       // before the windows exist.
       this.prepareLook();
-      // Start-up window with a progress bar (only on a slow start; never in a screen share)
+      // Start-up window with a progress bar (only on a slow start)
       this.openSplash();
       // Where the bar was dragged last time (null = centred at the top)
       const savedBar = prefs.get().barPosition;

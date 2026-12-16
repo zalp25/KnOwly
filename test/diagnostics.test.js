@@ -9,7 +9,7 @@ const facts = {
   versions: { electron: '45.5.0', chrome: '142', node: '22' },
   os: { release: '10.0.26200', arch: 'x64', locale: 'uk' },
   env: { GEMINI_API_KEY: KEY, ANTHROPIC_API_KEY: '', LLM_PROVIDER: 'gemini', AI_EFFORT: 'high' },
-  prefs: { settingsVersion: 2, ghostMode: true },
+  prefs: { settingsVersion: 2 },
   ai: { provider: 'gemini', model: 'gemini-3.5-flash' },
   speech: { provider: 'soniox', model: 'stt-rt' },
   knowledge: [{ id: 'A', size: 2048 }, { id: 'B', size: 1024 }],

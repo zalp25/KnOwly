@@ -128,24 +128,6 @@
       .status-dot.non-interactive { background: var(--err); box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 22%, transparent); }
       .status-dot.error { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
 
-      /* Ghost mode off: KnOwly is visible in screen shares */
-      .ghost-off {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        width: 22px;
-        height: 22px;
-        /* Bright amber in both themes (the light --warn is a dark orange) */
-        color: #ff9f0a;
-        font-size: 14px;
-        cursor: pointer;
-        -webkit-app-region: no-drag;
-      }
-      .ghost-off[hidden] { display: none; }
-      /* pulses: KnOwly is visible in screen shares right now */
-      .ghost-off i { animation: ghost-pulse 1.4s ease-in-out infinite; }
-      @keyframes ghost-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.82); opacity: 0.55; } }
       /* A KnOwly update (main updates.js): click = download, then restart and install */
       .update-badge {
         display: flex;
@@ -164,7 +146,6 @@
       .update-badge:hover { background: var(--hover); }
       .update-badge.ready i { animation: chip-pulse 1.6s infinite; }
       .update-badge[hidden] { display: none; }
-      .ghost-off:hover { filter: brightness(1.15); }
 
       [data-bar].bar-hidden { display: none !important; }
       .chip-logo { display: inline-flex; flex: none; }
@@ -345,9 +326,6 @@
       <span id="barToast"></span>
       <div class="command-separator" data-bar-end></div>
       <div class="update-badge" id="updateBadge" hidden><i class="fas fa-circle-down"></i><span id="updateBadgeText"></span></div>
-      <div class="ghost-off" id="ghostOffBadge" hidden title="Режим-привид вимкнено: KnOwly видно на скріншотах і демонстрації екрана.&#10;Клік — увімкнути (сховати з демонстрації).">
-        <i class="fas fa-circle-exclamation"></i>
-      </div>
       <div class="status-dot non-interactive" id="statusDot"></div>
     </div>
 
@@ -425,11 +403,6 @@
       <div class="qs-row"><label>Непрозорість</label>
         <div class="qs-inline"><input type="range" id="qsOpacity" min="0" max="100" step="1" /><span class="qs-value" id="qsOpacityVal"></span></div></div>
       <div class="qs-note">Ctrl+Alt+↑ / ↓ — менш / більш прозоро. Alt+A — кліки крізь вікно (вимкнути тим самим Alt+A). Ctrl+Shift+V — показати / сховати. Комбінації можна змінити в KnOwly Settings.</div>
-      <div class="qs-hr"></div>
-      <div class="qs-section">Режим-привид</div>
-      <div class="qs-row"><label>Демонстрація</label>
-        <div class="qs-seg" id="qsGhost"><button data-v="on">Сховати KnOwly</button><button data-v="off">Показувати</button></div></div>
-      <div class="qs-note">«Сховати» — KnOwly не видно на скріншотах, у записі й на демонстрації екрана. Коли KnOwly видно, на панелі горить знак оклику.</div>
       <div class="qs-hr"></div>
       <div class="qs-section">Панель</div>
       <div id="qsHiddenRow" style="display:none">

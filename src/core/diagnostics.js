@@ -51,7 +51,6 @@ function buildReport(facts) {
   add('Рівень роздумів', env.AI_EFFORT || 'auto');
   add('Розпізнавання', facts.speech ? `${facts.speech.provider}${facts.speech.model ? ' · ' + facts.speech.model : ''}` : '');
   add('Що слухати', env.SYSTEM_AUDIO_MODE || 'mic');
-  add('Режим-привид', prefs.ghostMode === false ? 'вимкнено' : 'увімкнено');
   const keys = Object.keys(env).filter((k) => SECRET_KEY.test(k)).sort();
   add('Ключі', keys.length ? keys.map((k) => `${k}=${env[k] ? 'задано' : 'немає'}`).join(', ') : 'немає');
   lines.push('');

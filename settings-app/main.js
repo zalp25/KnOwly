@@ -58,9 +58,9 @@ const ENV_KEYS = [
   'SPEECH_LANGUAGES', 'SPEECH_VOCAB', 'SPEECH_VOCAB_FROM_NOTES', 'USAGE_LIMIT_DAY', 'USAGE_LIMIT_MONTH',
   ...sttCatalog.envKeys()
 ];
-const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale', 'ghostMode',
+const PREF_KEYS = ['activeSkill', 'codingLanguage', 'favoriteModels', 'shortcuts', 'barLayout', 'accent', 'textScale',
   'theme', 'material', 'radius', 'density', 'codeTheme', 'reducedMotion', 'launchAtLogin', 'idleFade', 'idleOpacity', 'uiLanguage',
-  'settingsGhostMode', 'tourShown', 'autoUpdate', 'startupSplash', 'trayIcon'];
+  'tourShown', 'autoUpdate', 'startupSplash', 'trayIcon'];
 const providers = require('../src/services/providers');
 const Shortcuts = require('../src/core/shortcuts');
 const { createStore } = require('../src/core/knowledge-store');
@@ -336,7 +336,6 @@ function saveState({ env = {}, prefs = {} }) {
     fs.mkdirSync(path.dirname(USER_SETTINGS_PATH), { recursive: true });
     writeUserSettings(USER_SETTINGS_PATH, prefUpdates);
   }
-  if (typeof prefUpdates.settingsGhostMode === 'boolean') applyCaptureProtection(prefUpdates.settingsGhostMode);
   return { ok: true, saved: [...Object.keys(envUpdates), ...Object.keys(prefUpdates)] };
 }
 
@@ -679,18 +678,6 @@ ipcMain.handle('window:reopen', (event, page, draft) => {
   return true;
 });
 
-/**
- * «Ховати й KnOwly Settings з демонстрації екрана» (settingsGhostMode, on by
- * default): the window holds API keys. Dev captures keep it visible.
- */
-function captureProtected(prefs) {
-  return prefs.settingsGhostMode !== false && !process.env.KNOWLY_SETTINGS_CAPTURE;
-}
-function applyCaptureProtection(on) {
-  const value = on && !process.env.KNOWLY_SETTINGS_CAPTURE;
-  BrowserWindow.getAllWindows().forEach((w) => { if (!w.isDestroyed()) w.setContentProtection(value); });
-}
-
 /** «Відкрити KnOwly»: the main app (a running one just shows its windows: single instance). */
 function openMainApp() {
   const args = app.isPackaged ? [] : [PROJECT_DIR];
@@ -746,7 +733,6 @@ function createWindow({ bounds } = {}) {
     }
   });
   win.removeMenu();
-  win.setContentProtection(captureProtected(saved));
   win.knowlyBackdrop = backdrop; // fixed for this window's life
   if (backdrop) {
     // Electron 29 / Windows: a maximized window loses its backdrop for good

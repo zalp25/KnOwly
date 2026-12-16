@@ -170,7 +170,7 @@ A separate settings app: `Ctrl+,` or the "All settings" button in KnOwly (from s
 | <img src="docs/screenshots/en/settings-requests.png" alt="Voice & screenshots" width="420"> | **Voice & screenshots.** Send at once or into the chat box, pause after a phrase, the "questions only" filter, where answers appear (chat, on-screen window, both), screenshots on the AI's request. |
 | <img src="docs/screenshots/en/settings-knowledge.png" alt="Knowledge bases" width="420"> | **Knowledge bases.** The built-in "No notes" option, creating, an editor with **versions**, importing `.md` / `.txt` (button or drag and drop), quick notes, a **trash** for deleted bases. |
 | <img src="docs/screenshots/en/settings-usage.png" alt="Costs" width="420"> | **Costs.** Requests, tokens, speech minutes and the approximate cost per model; prices can be corrected. |
-| <img src="docs/screenshots/en/settings-appearance.png" alt="Appearance" width="420"> | **Appearance.** Interface language, theme, accent, material, transparency, corner radius, density, code theme, text size, idle fade, ghost mode (windows hidden from screen recording), separately for KnOwly and for the settings window. |
+| <img src="docs/screenshots/en/settings-appearance.png" alt="Appearance" width="420"> | **Appearance.** Interface language, theme, accent, material, transparency, corner radius, density, code theme, text size, idle fade. |
 | <img src="docs/screenshots/en/settings-bar.png" alt="Bar" width="420"> | **Bar.** Order and visibility of the bar buttons (drag and drop). |
 | <img src="docs/screenshots/en/settings-shortcuts.png" alt="Hotkeys" width="420"> | **Hotkeys.** Change, disable or reset any combination; KnOwly warns about conflicts with Windows and other apps. |
 
@@ -187,7 +187,6 @@ Two more pages: **Startup** (with Windows, the start-up window with progress) an
 - **Thinking level** (Auto … Max): how long the model thinks before answering.
 - **A red chip means the service will not work:** no key, key rejected, no connection (checked on start, for free).
 - **Quick settings on the bar** (`Ctrl+Shift+K`): provider and model, key, connection test, what to listen to, speech engine and model, where answers go, transparency.
-- **Ghost mode:** KnOwly's windows are protected from screen capture (invisible in screen sharing and recordings). KnOwly Settings hides with its own switch.
 - **Stop an answer:** the Stop button, `Esc` or `Ctrl+Shift+X`; the part already written stays.
 - **Conversation memory** for follow-up questions, and a **"To notes"** button under each answer.
 - **Code highlighting** for any language, and formulas.

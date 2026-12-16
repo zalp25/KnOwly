@@ -58,9 +58,9 @@
     },
     {
       page: 'appearance',
-      target: () => row('[data-pref="ghostMode"]'),
-      title: 'Режим-привид',
-      text: 'Коли увімкнено, KnOwly не видно на скріншотах, у записі екрана й під час демонстрації (Zoom, Teams, Meet, OBS). Тут же — тема, акцент, прозорість і мова інтерфейсу.'
+      target: () => card('[data-pref="theme"]'),
+      title: 'Вигляд',
+      text: 'Тема, акцент, прозорість і мова інтерфейсу.'
     },
     {
       page: 'shortcuts',

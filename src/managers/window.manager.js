@@ -4,8 +4,8 @@
  * separate KnOwly Settings app (the old built-in window is in archive/settings-window/).
  * (The onboarding wizard is archived in archive/onboarding/ and never opens.)
  *
- * All windows are frameless, always on top, hidden from the taskbar and
- * protected from screen capture. The bar and the answer window are "bound":
+ * All windows are frameless, always on top and hidden from the taskbar.
+ * The bar and the answer window are "bound":
  * they move together as one column at the top of the active display.
  */
 const path = require('path');
@@ -91,7 +91,6 @@ class WindowManager {
     this.currentDisplay = null;
     this.screenWatcher = null;
     this.hiddenWindowTypes = null;
-    this.contentProtection = true; // ghost mode: hidden from screen capture
     this.tooltipWindow = null;
     this.bindWindows = true; // bar + answer window move as one column
     // Where the user put the bar: offset from the work area's top-left, or
@@ -381,20 +380,11 @@ class WindowManager {
     this.rememberBarPosition();
   }
 
-  /** Always on top, on every desktop, out of the taskbar and out of screen captures. */
+  /** Always on top, on every desktop and out of the taskbar. */
   applyStealthMeasures(window) {
     pinOnTop(window);
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     window.setSkipTaskbar(true);
-    try {
-      window.setContentProtection(this.contentProtection);
-      if (process.platform === 'linux' && !this._warnedNoContentProtection) {
-        this._warnedNoContentProtection = true;
-        logger.warn('Screen-capture protection is unavailable on Linux (Electron limitation): the overlay is visible in screen shares.');
-      }
-    } catch (_) {
-      logger.debug('Content protection not supported on this platform');
-    }
 
     // Other apps (and Alt+Tab) can push the window down: re-pin it after the
     // events that cause that, and periodically while it is visible.
@@ -412,22 +402,9 @@ class WindowManager {
     }, ON_TOP_INTERVAL_MS);
   }
 
-  /** Ghost mode on / off: KnOwly hidden from (or shown in) screenshots and screen shares. */
-  setContentProtection(on) {
-    this.contentProtection = !!on;
-    const all = [...this.windows.values(), this.tooltipWindow];
-    all.forEach((win) => {
-      if (!win || win.isDestroyed()) return;
-      try { win.setContentProtection(this.contentProtection); } catch (_) { /* unsupported platform */ }
-    });
-    logger.info('Content protection changed', { on: this.contentProtection });
-  }
-
   // ── Tooltips ────────────────────────────────────────────────────────────
-  // Native `title` tooltips are separate OS windows without content
-  // protection: they showed up in screen shares even in ghost mode. The
-  // pages hand their tooltips over (src/ui/glass.js) and this window, which
-  // is protected like the rest, draws them. It is a window of its own because
+  // The pages hand their tooltips over (src/ui/glass.js) and this window
+  // draws them, styled like the rest of KnOwly. It is a window of its own because
   // the bar is only 35px tall.
 
   async ensureTooltipWindow() {
@@ -443,7 +420,6 @@ class WindowManager {
         webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false }
       });
       win.setIgnoreMouseEvents(true);
-      try { win.setContentProtection(this.contentProtection); } catch (_) { /* unsupported platform */ }
       win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
       await win.loadFile(path.join(app.getAppPath(), 'windows/tooltip.html'));
       this.tooltipWindow = win;
@@ -670,9 +646,8 @@ class WindowManager {
       window.setResizable(false);
       // No forwarding: forwarded mouse moves make the page react to hover,
       // so the cursor turned into a hand / text cursor over buttons and
-      // fields, and native `title` tooltips popped up. Those tooltips are
-      // separate OS windows without content protection, so they showed up
-      // in screen shares. Without forwarding the window is fully inert.
+      // fields, and native `title` tooltips popped up. Without forwarding
+      // the window is fully inert.
       window.setIgnoreMouseEvents(true);
     }
   }
