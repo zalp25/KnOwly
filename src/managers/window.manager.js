@@ -2,8 +2,8 @@
  * KnOwly's windows: the overlay bar (main), the answer window under it
  * (llmResponse), the chat, the built-in settings and the onboarding wizard.
  *
- * All windows are frameless, always on top, hidden from the taskbar and
- * protected from screen capture. The bar and the answer window are "bound":
+ * All windows are frameless, always on top and hidden from the taskbar.
+ * The bar and the answer window are "bound":
  * they move together as one column at the top of the active display.
  */
 const path = require('path');
@@ -285,20 +285,11 @@ class WindowManager {
     mainWindow.setPosition(Math.round(x + deltaX), Math.round(y + deltaY));
   }
 
-  /** Always on top, on every desktop, out of the taskbar and out of screen captures. */
+  /** Always on top, on every desktop and out of the taskbar. */
   applyStealthMeasures(window) {
     pinOnTop(window);
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     window.setSkipTaskbar(true);
-    try {
-      window.setContentProtection(true);
-      if (process.platform === 'linux' && !this._warnedNoContentProtection) {
-        this._warnedNoContentProtection = true;
-        logger.warn('Screen-capture protection is unavailable on Linux (Electron limitation): the overlay is visible in screen shares.');
-      }
-    } catch (_) {
-      logger.debug('Content protection not supported on this platform');
-    }
 
     // Other apps (and Alt+Tab) can push the window down: re-pin it after the
     // events that cause that, and periodically while it is visible.
